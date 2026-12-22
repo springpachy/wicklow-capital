@@ -28,6 +28,7 @@ export class Game {
   dealer = -1
   turn = -1
   number = 0
+  shuffleSource = null
   street = 'Waiting'
   result = ''
   price = 0
