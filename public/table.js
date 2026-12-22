@@ -9,7 +9,9 @@ const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
 // Seats 7, 0 and 1 share the couch and seat 2 is on its leg. The two ends point at the side wall and window.
-export const seats=[[0,.58],[-.68,.56],[-1.14,0],[-.68,-.56],[0,-.58],[.68,-.56],[1.14,0],[.68,.56]]
+// Seats 3 and 5 sit toward the table's corners, clear of seat 4 by the fireplace.
+// Seat 2 sits a little to its own right of the table's end, on the middle of its cushion.
+export const seats=[[0,.58],[-.68,.56],[-1.14,.2],[-.84,-.52],[0,-.58],[.78,-.527],[1.14,0],[.68,.56]]
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
 const spots=[]
@@ -265,25 +267,26 @@ function pokerCase(){
   }
   const handle=ring(set,leather,w/2+.004,.03,0,.034,.006)
   handle.scale.set(.55,1.3,1)
-  // Chips stand on edge, half sunk in the foam. Some slots are part empty.
-  const turn=new T.Matrix4().makeRotationX(pi/2),spin=new T.Matrix4(),length=35
-  const fill=[[0,35],[1,35],[2,24],[3,13],[0,0]],second=[[1,35],[0,19],[2,8]]
-  for(const [rows,side] of [[fill,-1],[second,1]])rows.forEach(([kind,count],i)=>{
-    const x=-.1+i*.05,z=side*.108
-    box(set,slot,x,.0628,z,.044,.0006,length*.0053+.006)
+  // Chips stand on edge, half sunk in the foam, in rows across the case. Some
+  // slots are part empty.
+  const turn=new T.Matrix4().makeRotationZ(pi/2),spin=new T.Matrix4(),length=46,start=-length*.0053/2
+  const rows=[[0,46],[1,46],[1,31],[2,46],[2,19],[0,0],[3,14]]
+  rows.forEach(([kind,count],i)=>{
+    const z=-.193+i*.05
+    box(set,slot,0,.0628,z,length*.0053+.006,.0006,.044)
     if(!count)return
     const row=new T.InstancedMesh(chipShape,chipSets[kind],count)
     for(let n=0;n<count;n++){
       const mat=spin.makeRotationY(n*2.12).premultiply(turn)
-      mat.setPosition(x,.063,z-length*.0053/2+(n+.5)*.0053)
+      mat.setPosition(start+(n+.5)*.0053,.063,z)
       row.setMatrixAt(n,mat)
     }
     row.castShadow=row.receiveShadow=true
     set.add(row)
   })
-  for(const z of [.063,.153]){
-    box(set,0xfff6e3,.1,.068,z,.058,.016,.083,.002)
-    plane(set,face(null),.1,.0764,z,.056,.081,true)
+  for(const x of [-.055,.055]){
+    box(set,0xfff6e3,x,.068,.172,.083,.016,.058,.002)
+    plane(set,face(null),x,.0764,.172,.056,.081,true).rotation.z=pi/2
   }
   shadow(set,0,.001,0,.48,.66)
 }
@@ -357,9 +360,13 @@ export function syncTable(g){
     zyn.visible=i===g.zyn
     // Set the markers farther in on the ends to clear the curved rail.
     const end=i===2 || i===6
-    dealer.position.z=end?-.113:-.035
-    zyn.position.z=end?-.113:-.035
-    zyn.position.x=dealer.visible?-.232:-.142
+    dealer.position.z=zyn.position.z=end?-.113:i===5?-.12:-.035
+    // Seat 2's chips take the space on seat 1's left, so its markers go past its
+    // own chips on the right. Seat 6's chips do the same to seat 5, whose markers
+    // go in front of its cards.
+    const [near,far]=i===1?[.335,.425]:i===5?[-.03,.07]:[-.142,-.232]
+    dealer.position.x=near
+    zyn.position.x=dealer.visible?far:near
     const hand=p && !p.folded && i!==g.you?p.cards:[]
     for(const set of [cards,four])set.forEach((show,j)=>show(hand.length===set.length?hand[j]:undefined))
   })

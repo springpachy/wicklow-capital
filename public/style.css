@@ -158,3 +158,45 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #shuffleTitle{cursor:pointer;color:var(--gold);padding:11px 0}
 #shuffleDetail{color:#d6cfd1;margin-bottom:10px}
 #frameHash:not(:empty){display:block;font-size:12px;margin-bottom:12px;user-select:text;overflow-wrap:anywhere}
+
+#moving{position:absolute;bottom:100%;left:0;display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:4px 4px 4px 14px;border:1px solid #fbe1b833;border-radius:30px;background:#100e17ed;font-size:13px;white-space:nowrap}
+#moving button{min-height:32px;padding:0 13px;border-radius:30px;color:var(--gold)}
+#seatMap{width:min(560px,96vw);padding:26px 18px}
+#seatMap p{margin:0}
+#seatClose{position:absolute;right:10px;top:2px;width:44px;padding:0;border:0;margin:0;font-size:25px;background:none}
+#seatPlan{--r:140px;position:relative;height:calc(var(--r)*2 + 92px);margin-top:8px}
+#seatPlan .felt{position:absolute;inset:calc(50% - var(--r)*.58) calc(50% - var(--r)*.58);border-radius:50%;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
+#seatPlan>small{position:absolute;color:#a79fa6;font-size:12px}
+#seatPlan .far{top:0;left:50%;transform:translateX(-50%)}
+#seatPlan .side{right:0;top:calc(50% - 48px)}
+#seatPlan button{position:absolute;transform:translate(-50%,-50%);width:94px;min-height:46px;margin:0;padding:3px 6px;font-size:14px;line-height:1.2;opacity:1}
+#seatPlan button span{display:block;overflow:hidden;text-overflow:ellipsis}
+#seatPlan button small{display:block;font-size:11px;color:var(--gold)}
+#seatPlan button:disabled{cursor:default;filter:none;color:#d6cfd1}
+#seatPlan .free{border:1px dashed var(--gold);color:var(--gold);background:#f0c77c14}
+#seatPlan .mine{background:#4b3d2a;border-color:var(--gold)}
+#seatPlan .next{border-color:var(--gold)}
+@media(max-width:700px) and (orientation:portrait){
+  #moving{margin-bottom:50px}
+}
+@media(max-width:480px){
+  #seatPlan{--r:117px}
+  #seatPlan button{width:78px;font-size:13px}
+}
+#prefs{margin:14px 0;text-align:left;font-size:14px}
+#prefs h2{font:22px Wicklow;margin:0 0 6px}
+.pref{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-radius:12px}
+.pref label{margin:0}
+.pref output{color:var(--gold)}
+.pref input[type=range]{accent-color:var(--gold);padding:0;margin:8px 0}
+.pref button{min-height:36px;margin-top:4px;font-size:13px}
+#dialog.previewing{background:none;border-color:#0000;scrollbar-color:#0000 #0000}
+#dialog.previewing::backdrop{background:none;backdrop-filter:none}
+#dialog.previewing #form{visibility:hidden}
+#dialog.previewing #fovRow{visibility:visible;background:#18161fee;box-shadow:0 0 0 10px #18161fee}
+#prefTabs{display:flex;gap:4px;margin-bottom:16px;padding:4px;border:1px solid #fff3d525;border-radius:14px}
+#prefTabs button{flex:1;min-height:40px;margin:0;border:0;border-radius:10px;background:none}
+#prefTabs [aria-selected=true]{background:#fff3d51f;color:var(--gold)}
+#dialog.audioOpen :is(#primary,#bombPractice,#switchSeat,#corner,#other){display:none}
+#audioPrefs .pref{margin-bottom:12px}
+#muteAll{min-height:40px;margin-top:0;font-size:13px}

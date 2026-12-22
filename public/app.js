@@ -2,7 +2,7 @@ import {sessionBook} from './book.js'
 import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
-import {buildRoom,tableArea} from './room.js'
+import {buildRoom,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
 import {buildTable,syncTable,seats,angle} from './table.js'
 
 const $=id=>document.getElementById(id)
@@ -15,8 +15,8 @@ renderer.shadowMap.autoUpdate=false
 buildRoom()
 buildTable()
 
-let overview=false
-let state, yaw=0, pitch=0, drag, frame, socket, audio, muted=false
+let overview=false, glide
+let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
 const ledger=sessionBook(send)
 const seatKey=code=>'wicklow-seat-'+code
@@ -47,10 +47,78 @@ function place(e,x,y,z){
   e.style.left=Math.max(pad,Math.min(innerWidth-pad,(v.x+1)*innerWidth/2))+'px'
   e.style.top=(1-v.y)*50+'%'
 }
+// Where the camera sits around the table, as an angle. Eases between seats after a move.
+function seatAngle(){
+  const to=angle(seats[state?.you||0])
+  if(!glide)return to
+  const t=(performance.now()-glide.start)/450
+  if(t>=1){
+    glide=null
+    return to
+  }
+  const turn=Math.atan2(Math.sin(to-glide.from),Math.cos(to-glide.from))
+  return glide.from+turn*t*t*(3-2*t)
+}
+// The laundry room door swings on a stiff spring. Every click turns it around at
+// once, even in mid-swing, and it bounces when it hits the frame or its stop.
+let doorShut=false, swing, lastSlap
+const pointer=new T.Raycaster()
+function onDoor(e){
+  // The door moves out from under the pointer, so more clicks in the same spot
+  // count until the pointer or the view moves away.
+  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30)return true
+  lastSlap=null
+  pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+  // Check the door and its doorway first, then that nothing stands in front.
+  const hit=pointer.intersectObjects([laundryHinge,laundryOpening])[0]
+  if(!hit)return false
+  const own=o=>o===laundryOpening || o.parent===laundryHinge
+  return !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
+}
+function slapDoor(e){
+  doorShut=!doorShut
+  lastSlap={x:e.clientX,y:e.clientY}
+  swing??={speed:0,at:performance.now()}
+  swing.landed=false
+  doorMoves(doorShut)
+  // The push gets it moving on the very next frame.
+  swing.speed=doorShut?7:-7
+  draw()
+}
+function moveDoor(){
+  if(!swing)return
+  const now=performance.now(),to=doorShut?0:doorOpen
+  let time=Math.min(.05,(now-swing.at)/1000),turn=laundryHinge.rotation.y,{speed}=swing
+  swing.at=now
+  for(;time>0;time-=.002){
+    speed+=((to-turn)*430-speed*19)*.002
+    turn+=speed*.002
+    const past=turn>0?0:turn<doorOpen-.09?doorOpen-.09:null
+    if(past===null)continue
+    if(!swing.landed){swing.landed=true;doorLands(doorShut,Math.abs(speed))}
+    turn=past
+    speed*=-.38
+  }
+  swing.speed=speed
+  if(Math.abs(to-turn)<.002 && Math.abs(speed)<.05){turn=to;swing=null}
+  laundryHinge.rotation.y=turn
+  renderer.shadowMap.needsUpdate=true
+}
+// The fire keeps moving while it's in view, at a calm frame rate to save power.
+const still=matchMedia('(prefers-reduced-motion: reduce)')
+const hearth=new T.Box3().setFromObject(flames), sight=new T.Frustum(), lens=new T.Matrix4()
+let flicker
+burn(2)
+function keepBurning(){
+  sight.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  if(flicker || still.matches || !sight.intersectsBox(hearth))return
+  flicker=setTimeout(()=>{flicker=null;draw()},45)
+}
 function render(){
   frame=null
-  const [x,z]=seats[state?.you||0]
-  const a=angle([x,z])
+  moveDoor()
+  if(!still.matches)burn(performance.now()/1000%3600)
+  const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
   if(overview){
     // From the fireplace/window corner looking diagonally toward the side wall.
@@ -66,7 +134,8 @@ function render(){
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
     const index=(i-state.you+8)%8
-    if(yaw || pitch) place(tag,sx,1.055,sz)
+    // Facing the table, every name stays on screen, however far in the view is zoomed.
+    if(yaw || pitch || glide) place(tag,sx,1.055,sz)
     else {
       const portrait=innerWidth/innerHeight<.98
       const [left,top]=portrait?
@@ -78,12 +147,22 @@ function render(){
     }
   }
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
+  if(glide || swing)draw()
+  keepBurning()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
+// A field of view chosen in the table menu, in degrees, kept on this device.
+// Without one, the default depends on the shape of the window.
+const validFov=n=>n>=50 && n<=100
+let savedFov=Number(localStorage.getItem('fov'))
+const baseFov=()=>validFov(savedFov)?savedFov:camera.aspect<1?82:Math.max(72,Math.min(82,110/camera.aspect))
+function setFov(){
+  camera.fov=baseFov()*zoom
+  camera.updateProjectionMatrix()
+}
 function resize(){
   camera.aspect=innerWidth/innerHeight
-  camera.fov=camera.aspect<1?67:Math.max(56,Math.min(66,89/camera.aspect))
-  camera.updateProjectionMatrix()
+  setFov()
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.setSize(innerWidth,innerHeight,false)
   draw()
@@ -93,17 +172,47 @@ resize()
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   drag=[e.clientX,e.clientY,yaw,pitch]
+  press=[e.clientX,e.clientY]
 }
 canvas.onpointermove=e=>{
-  if(!drag)return
-  yaw=drag[2]+(e.clientX-drag[0])*.005
-  pitch=Math.min(1.36,Math.max(-.91,drag[3]+(e.clientY-drag[1])*.004))
+  if(!drag){
+    canvas.style.cursor=onDoor(e)?'pointer':''
+    return
+  }
+  // Once the pointer has moved this far, it's a look around and not a click.
+  if(press && Math.hypot(e.clientX-press[0],e.clientY-press[1])>5){
+    press=lastSlap=null
+    canvas.style.cursor=''
+  }
+  // Turn less per pixel when zoomed in, so the view stays easy to aim.
+  const turn=Math.min(1,zoom)
+  yaw=drag[2]+(e.clientX-drag[0])*.005*turn
+  pitch=Math.min(1.36,Math.max(-.91,drag[3]+(e.clientY-drag[1])*.004*turn))
   $('reset').hidden=false
   draw()
 }
-canvas.onlostpointercapture=()=>drag=null
+canvas.onpointerup=e=>{
+  if(press && e.button===0 && onDoor(e))slapDoor(e)
+  press=null
+}
+canvas.onlostpointercapture=()=>drag=press=null
+// Scroll up narrows the field of view, scroll down widens it. A trackpad pinch
+// arrives as ctrl+wheel with small deltas.
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault()
+  if(!e.deltaY)return
+  const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
+  const step=Math.max(-120,Math.min(120,pixels))*(e.ctrlKey?.01:.001)
+  const base=baseFov()
+  lastSlap=null
+  zoom=Math.min(100/base,Math.max(20/base,zoom*Math.exp(step)))
+  setFov()
+  if(drag)drag=[e.clientX,e.clientY,yaw,pitch]
+  draw()
+},{passive:false})
 function changeView(wide){
   overview=wide
+  lastSlap=null
   yaw=pitch=0
   document.body.classList.toggle('overview',wide)
   $('reset').textContent=wide?'Return to seat':'↺ Center view'
@@ -111,23 +220,258 @@ function changeView(wide){
   draw()
 }
 function center(){changeView(false)}
+function showFov(){
+  $('fov').value=Math.round(baseFov())
+  $('fovValue').textContent=$('fov').value+'°'
+  $('fov').ariaValueText=$('fov').value+' degrees'
+  $('fovReset').hidden=!validFov(savedFov)
+  $('zoomReset').hidden=zoom===1
+}
+function chooseFov(degrees){
+  savedFov=degrees
+  if(degrees)localStorage.setItem('fov',degrees)
+  else localStorage.removeItem('fov')
+  zoom=1
+  setFov()
+  showFov()
+  draw()
+}
+// The Audio tab shows only sound controls. The view, seat and practice buttons
+// go with the View tab, which is where the menu always opens.
+const prefTabs=[$('viewTab'),$('audioTab')]
+function openTab(tab){
+  for(const t of prefTabs){
+    const on=t===tab
+    t.ariaSelected=on
+    t.tabIndex=on?0:-1
+    $(t.getAttribute('aria-controls')).hidden=!on
+  }
+  const audioOpen=tab===$('audioTab')
+  $('dialog').classList.toggle('audioOpen',audioOpen)
+  // Otherwise Enter on a slider would press the hidden Center view button.
+  $('primary').disabled=audioOpen
+}
+for(const tab of prefTabs){
+  tab.onclick=()=>openTab(tab)
+  tab.onkeydown=e=>{
+    const last=prefTabs.length-1,at=prefTabs.indexOf(tab)
+    const to={ArrowRight:at<last?at+1:0,ArrowLeft:at?at-1:last,Home:0,End:last}[e.key]
+    if(to===undefined)return
+    e.preventDefault()
+    openTab(prefTabs[to])
+    prefTabs[to].focus()
+  }
+}
+openTab(prefTabs[0])
+// Clear the menu out of the way while the slider moves, so the room shows.
+let fovHeld=false, fovTimer
+function previewFov(){
+  clearTimeout(fovTimer)
+  dialog.classList.add('previewing')
+  if(!fovHeld)fovTimer=setTimeout(()=>dialog.classList.remove('previewing'),700)
+}
+$('fov').onpointerdown=()=>{fovHeld=true}
+$('fov').onpointerup=$('fov').onpointercancel=()=>{
+  fovHeld=false
+  if(dialog.classList.contains('previewing'))previewFov()
+}
+$('fov').oninput=()=>{
+  chooseFov(Number($('fov').value))
+  previewFov()
+}
+// Undo any scroll zoom and go back to the default field of view.
+$('zoomReset').onclick=()=>{
+  zoom=1
+  setFov()
+  showFov()
+  draw()
+  previewFov()
+  $('fov').focus()
+}
+$('fovReset').onclick=()=>{
+  chooseFov(0)
+  previewFov()
+  $('fov').focus()
+}
 $('corner').onclick=()=>{dialog.close();changeView(true)}
 $('reset').onclick=center
+// Every sound is made in code. They all pass through one volume control, so the
+// sound button mutes them together.
+let mix, hiss, slam
+// Each kind of sound has its own level from 0 to 100, kept on this device. At 50
+// it plays as designed.
+const levels={fire:50,door:50,chime:50}, channels={}
+for(const kind in levels){
+  const saved=localStorage.getItem('volume-'+kind)
+  if(saved!==null && saved>=0 && saved<=100)levels[kind]=+saved
+}
+// The fire only plays while the game is the window in use. The others still play
+// in the background, so a player hears that it's their turn.
+let focused=document.hasFocus()
+const loudness=kind=>kind==='fire' && (!focused || document.hidden)?0:levels[kind]/50
+function noise(seconds,shape){
+  const buffer=audio.createBuffer(1,Math.round(seconds*audio.sampleRate),audio.sampleRate)
+  shape(buffer.getChannelData(0),audio.sampleRate)
+  return buffer
+}
+// A low rumble with scattered crackles and a few bigger pops. Crackles wrap from
+// the end to the start and the rumble is blended there, so the loop has no seam.
+function crackle(data,rate){
+  const n=data.length,blend=rate>>1,bed=new Float32Array(n+blend)
+  let low=0,slow=0
+  for(let i=0;i<bed.length;i++){
+    low+=(Math.random()*2-1-low)*.035
+    slow+=(Math.random()-.5-slow)*.0004
+    bed[i]=low*(.8+slow*25)
+  }
+  for(let i=0;i<n;i++){
+    const t=Math.min(1,i/blend)
+    data[i]=(i<blend?bed[i]*Math.sqrt(t)+bed[n+i]*Math.sqrt(1-t):bed[i])*.55
+  }
+  const pop=(at,size,length)=>{
+    let last=0
+    const tone=.25+Math.random()*.6
+    for(let i=0;i<length*6;i++){
+      last+=(Math.random()*2-1-last)*tone
+      data[(at+i)%n]+=last*size*Math.exp(-i/length)*Math.min(1,i/6)
+    }
+  }
+  for(let t=0;t<n/rate;t+=-Math.log(1-Math.random())/9)pop(Math.floor(t*rate),.06+Math.random()**3*.3,rate*(.0008+Math.random()*.0025))
+  for(let t=1;t<n/rate;t+=1.2+Math.random()*2.6)pop(Math.floor(t*rate),.28+Math.random()*.17,rate*(.004+Math.random()*.005))
+}
+function wakeSound(){
+  if(!audio){
+    audio=new AudioContext()
+    const limit=audio.createDynamicsCompressor()
+    limit.threshold.value=-10;limit.ratio.value=8;limit.attack.value=.002;limit.release.value=.12
+    mix=audio.createGain()
+    // Loud peaks round off below full scale, so the slam can't distort when turned up.
+    const half=audio.createGain(),ceiling=audio.createWaveShaper()
+    half.gain.value=.5
+    ceiling.curve=Float32Array.from({length:2049},(_,i)=>{
+      const x=i/512-2,over=Math.abs(x)-.6
+      return over>0?Math.sign(x)*(.6+.35*Math.tanh(over/.35)):x
+    })
+    mix.connect(limit).connect(half).connect(ceiling).connect(audio.destination)
+    for(const kind in levels){
+      channels[kind]=audio.createGain()
+      channels[kind].gain.value=loudness(kind)
+      channels[kind].connect(mix)
+    }
+    hiss=noise(1,data=>{for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1})
+    const fire=audio.createBufferSource(),level=audio.createGain()
+    fire.buffer=noise(14,crackle);fire.loop=true
+    level.gain.setValueAtTime(0,audio.currentTime)
+    level.gain.linearRampToValueAtTime(.12,audio.currentTime+1.5)
+    fire.connect(level).connect(channels.fire);fire.start()
+    setVolume()
+  }
+  if(audio.state!=='running')audio.resume()
+}
+function setVolume(){mix?.gain.setTargetAtTime(muted?0:1,audio.currentTime,.015)}
+function setLevel(kind){
+  const gain=channels[kind]?.gain
+  if(!gain)return
+  gain.cancelScheduledValues(audio.currentTime)
+  // Only the fire is mid-sound when its level moves, so only it needs a fade.
+  if(kind==='fire')gain.setTargetAtTime(loudness(kind),audio.currentTime,.03)
+  else gain.setValueAtTime(loudness(kind),audio.currentTime)
+}
+addEventListener('blur',()=>{focused=false;setLevel('fire')})
+addEventListener('focus',()=>{focused=true;setLevel('fire')})
+document.addEventListener('visibilitychange',()=>setLevel('fire'))
+// A burst of filtered noise that slides from one pitch to another.
+function brush(out,at,length,type,from,to,size,q=1){
+  const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),level=audio.createGain()
+  source.buffer=hiss;filter.type=type;filter.Q.value=q
+  filter.frequency.setValueAtTime(from,at);filter.frequency.exponentialRampToValueAtTime(to,at+length)
+  level.gain.setValueAtTime(0,at)
+  level.gain.linearRampToValueAtTime(size,at+Math.min(.004,length*.2))
+  level.gain.exponentialRampToValueAtTime(.0001,at+length)
+  source.connect(filter).connect(level).connect(out)
+  source.start(at,Math.random()*.6,length+.02)
+}
+function knock(out,at,length,from,to,size){
+  const osc=audio.createOscillator(),level=audio.createGain()
+  osc.frequency.setValueAtTime(from,at);osc.frequency.exponentialRampToValueAtTime(to,at+length*.6)
+  level.gain.setValueAtTime(0,at)
+  level.gain.linearRampToValueAtTime(size,at+.003)
+  level.gain.exponentialRampToValueAtTime(.0001,at+length)
+  osc.connect(level).connect(out)
+  osc.start(at);osc.stop(at+length+.02)
+}
+// The handle clicks and the door swishes the moment it's clicked.
+function doorMoves(shutting){
+  if(!mix || muted)return
+  const at=audio.currentTime,pitch=.92+Math.random()*.16
+  if(!shutting){
+    brush(channels.door,at,.018,'bandpass',2600*pitch,1900*pitch,.8,3)
+    brush(channels.door,at+.028,.02,'bandpass',1500*pitch,1200*pitch,.6,3)
+    knock(channels.door,at,.05,320*pitch,190*pitch,.16)
+  }
+  else knock(channels.door,at,.045,240*pitch,150*pitch,.13)
+  brush(channels.door,at,.13,'bandpass',shutting?500:380,shutting?1300:850,shutting?.2:.24,.8)
+}
+// The slam comes when the door really lands. A new one cuts off the last, so
+// fast clicking stays crisp.
+function doorLands(shut,speed){
+  if(!mix || muted)return
+  const at=audio.currentTime,force=Math.min(1,speed/14)*.6,pitch=.94+Math.random()*.12
+  slam?.gain.setTargetAtTime(0,at,.008)
+  slam=audio.createGain();slam.gain.value=force;slam.connect(channels.door)
+  if(shut){
+    knock(slam,at,.26,150*pitch,52*pitch,.95)
+    knock(slam,at,.09,310*pitch,170*pitch,.35)
+    brush(slam,at,.09,'lowpass',2400*pitch,300,.75)
+    brush(slam,at+.022,.016,'bandpass',2300*pitch,1700*pitch,.55,3)
+  }else{
+    knock(slam,at,.13,190*pitch,95*pitch,.4)
+    brush(slam,at,.05,'lowpass',900*pitch,250,.3)
+  }
+}
 function chime(){
-  if(!audio||muted)return
+  if(!mix || muted)return
   const osc=audio.createOscillator(),vol=audio.createGain()
-  osc.connect(vol).connect(audio.destination)
+  osc.connect(vol).connect(channels.chime)
   osc.frequency.value=620
   vol.gain.setValueAtTime(.08,audio.currentTime)
   vol.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.18)
   osc.start();osc.stop(audio.currentTime+.19)
 }
-addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()})
-$('sound').onclick=()=>{
-  muted=!muted
+// Browsers keep sound off until the first click, tap or key press.
+for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,wakeSound,true)
+function mute(on){
+  muted=on
+  setVolume()
+  $('muteAll').textContent=muted?'Turn sound on':'Mute all sounds'
   $('sound').ariaLabel=muted?'Enable sound':'Mute sound'
   $('waves').setAttribute('d',muted?'M16 10l5 5m0-5-5 5':'M16 8q4 4 0 8M19 5q7 7 0 14')
+}
+$('sound').onclick=$('muteAll').onclick=()=>{
+  mute(!muted)
   chime()
+}
+for(const kind in levels){
+  const slider=$(kind+'Volume')
+  const show=()=>{
+    $(kind+'Level').textContent=levels[kind]?levels[kind]+'%':'Off'
+    slider.ariaValueText=$(kind+'Level').textContent
+  }
+  slider.value=levels[kind]
+  show()
+  slider.oninput=()=>{
+    levels[kind]=+slider.value
+    localStorage.setItem('volume-'+kind,levels[kind])
+    show()
+    // Moving a slider is asking to hear something, so it ends the overall mute.
+    if(muted && levels[kind])mute(false)
+    setLevel(kind)
+  }
+  // Let go to hear a sample. The fire is always playing.
+  slider.onchange=()=>{
+    if(kind==='door')doorLands(true,14)
+    if(kind==='chime')chime()
+  }
 }
 
 function send(type,extra={}){
@@ -220,6 +564,9 @@ function show(g){
   showShuffle(g)
   if(state?.room!==g.room)center()
   if(g.turn===g.you && state?.turn!==g.you)chime()
+  if(state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    glide={from:seatAngle(),start:performance.now()}
+  }
   state=g
   if(g.room){
     sessionStorage.setItem(seatKey(g.room),token)
@@ -237,6 +584,8 @@ function show(g){
   $('boardReadout').textContent=g.trigger?'Double-board PLO · '+g.trigger:
     g.queued?'Suited flop · PLO bomb pot next':''
   $('mode').textContent=g.room?'Private table':'Practice'
+  $('moving').hidden=me.moving===undefined
+  if($('seatMap').open)seatPlan()
   $('pot').hidden=!g.pot
   $('pot').replaceChildren('Pot',el('b',pretty(g.pot)))
   $('hand').replaceChildren()
@@ -279,6 +628,10 @@ function modal(title,desc,primary,submit,opts={}){
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
   $('corner').hidden=!menu
+  $('prefs').hidden=!menu
+  openTab($('viewTab'))
+  showFov()
+  $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
   $('bombPractice').hidden=!menu || !!room
   $('buyRow').hidden=!opts.buy
   $('buy').disabled=!opts.buy
@@ -345,6 +698,42 @@ $('bombPractice').onclick=()=>freshPractice(true)
 $('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.','Center view',()=>{
   center();dialog.close()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
+function seatPlan(){
+  const {players,you,turn}=state
+  const mine=players[you].moving
+  const closed=!!state.ledger.closed
+  let open=0
+  $('seatPlan').replaceChildren(el('div',undefined,'felt'),el('small','Fireplace','far'),el('small','Glass doors','side'))
+  // A diagram, not a plan: the seats keep their order but are evenly spaced.
+  players.forEach((p,i)=>{
+    const turnTo=i*Math.PI/4
+    const reserved=!p && players.find(q=>q?.moving===i)
+    const free=!p && !reserved && !closed
+    if(free)open++
+    const b=el('button',undefined,i===you?'mine':i===mine?'next':free?'free':'')
+    b.type='button'
+    b.append(el('span',p?p.name:reserved?reserved.name:'Open'))
+    const note=i===you?'Your seat':i===mine?'Next hand':reserved?'Reserved':p && !p.online?'Away':''
+    if(note)b.append(el('small',note))
+    b.style.left=`calc(50% - var(--r)*${Math.sin(turnTo).toFixed(4)})`
+    b.style.top=`calc(50% + var(--r)*${Math.cos(turnTo).toFixed(4)})`
+    b.disabled=!free && !(i===mine && turn<0)
+    b.onclick=()=>{
+      send('seat',{to:i})
+      $('seatMap').close()
+    }
+    $('seatPlan').append(b)
+  })
+  $('seatHint').textContent=!open?'Every other seat is taken right now.':
+    turn<0?'Tap an open seat to move there now.':'Tap an open seat. You will move when the next hand is dealt.'
+}
+$('switchSeat').onclick=()=>{
+  dialog.close()
+  seatPlan()
+  $('seatMap').showModal()
+}
+$('seatClose').onclick=()=>$('seatMap').close()
+$('stay').onclick=()=>send('seat',{to:state.you})
 function connect(){
   socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)
   socket.onopen=()=>{
@@ -362,7 +751,11 @@ function connect(){
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)
     if(g.history){ledger.csv(g.history);return}
-    if(g.notice){$('toast').textContent=g.notice;return}
+    if(g.notice){
+      $('toast').textContent=g.notice
+      setTimeout(()=>{if($('toast').textContent===g.notice)$('toast').textContent=''},5000)
+      return
+    }
     if(g.error){
       modal('Table unavailable',g.error,'Play practice',practice)
       return

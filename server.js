@@ -37,7 +37,9 @@ function update(g) {
   clearTimeout(g.timer)
   const saved=g.code?save(g):true
   g.players.forEach((p,i)=>{
-    if (p?.socket) send(p.socket,{...g.view(i),room:g.code || '',saved})
+    if (!p?.socket) return
+    p.socket.seat=i
+    send(p.socket,{...g.view(i),room:g.code || '',saved})
   })
   const p = g.players[g.turn]
   if (p?.bot) {
@@ -93,7 +95,9 @@ function join(ws,msg) {
       return send(ws,{error:'That name is already on the ledger. Use a different name or return to your original tab.'})
     seat=g.players.findIndex(p=>p?.token===token)
     if(seat<0){
-      seat=[0,4,2,6,1,5,3,7].find(i=>!g.players[i])
+      const place=g.openSeat()
+      seat=place.seat
+      send(place.bumped?.socket,{notice:'A new player needed the last open seat, so you are staying where you are.'})
       if(seat===undefined && !g.playing){
         const away=g.players.findIndex(p=>!p.online && p.id!==0)
         if(away>=0){
@@ -148,6 +152,11 @@ wss.on('connection',ws=>{
     if(g.ledger.closed)return
     if(msg.type==='rebuy'){
       if(g.rebuy(ws.seat,msg.buyIn))update(g)
+      return
+    }
+    if(msg.type==='seat'){
+      if(g.move(ws.seat,msg.to))update(g)
+      else send(ws,{notice:'That seat is no longer open.'})
       return
     }
     if (msg.type==='deal' ? g.deal() : g.act(ws.seat,msg.type,msg.to)) update(g)
