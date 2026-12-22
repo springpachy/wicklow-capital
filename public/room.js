@@ -160,10 +160,11 @@ function farWall(p){
 }
 
 // Sliding doors fill an opening in the right wall. Behind them, a wooden
-// balcony with guardrails overlooks a painted backdrop of autumn trees.
+// balcony overlooks a painted backdrop of autumn trees. Stairs lead down from
+// its left side, and guardrails close the front and the right.
 const doorway=[1.12,2.16]
 function balcony(p){
-  const map=texture(2048,1194,(c,w,h)=>{
+  const map=texture(3072,1194,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h)
     g.addColorStop(0,'#d3dfe4');g.addColorStop(.5,'#f3dfb4');g.addColorStop(.76,'#d9a35c');g.addColorStop(1,'#a8703c')
     c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -180,24 +181,25 @@ function balcony(p){
     // tree keeps to one family of color, from gold through rust to deep red.
     const crowns=[['#e2a52e99','#f0bf4a99','#c9862588','#f7d77a77'],['#d9702299','#ee923a99','#b4531c88','#f6b45f77'],
       ['#a8321f99','#c9482a99','#7f231c88','#e0714477'],['#b8602a99','#8f451f99','#d98a3c88','#e9b26a77']]
-    for(let j=0;j<110;j++){
-      const near=j/110,x=Math.random()*w,y=Math.random()*h*.5
+    for(let j=0;j<165;j++){
+      const near=j/165,x=Math.random()*w,y=Math.random()*h*.5
       c.fillStyle=near>.5?'#4a352899':'#8a6f5a44'
       c.fillRect(x,y,3+near*11,h*(.7+near*.1)-y)
       leaves(x,y,110+near*50,120,260,7+near*4,near>.5?
         crowns[j%4]:['#dfa95a77','#d98f4f77','#ecc67e77'])
     }
-    for(let j=0;j<70;j++)leaves(Math.random()*w,h*(.74+Math.random()*.06),80,42,150,6,crowns[j%4])
+    for(let j=0;j<105;j++)leaves(Math.random()*w,h*(.74+Math.random()*.06),80,42,150,6,crowns[j%4])
     // Fallen leaves cover the ground.
-    leaves(w/2,h*.92,w*.6,h*.13,5000,5,crowns.flat())
+    leaves(w/2,h*.92,w*.6,h*.13,7500,5,crowns.flat())
     grain(c,w,h,8)
   })
-  plane(p,basic(0xffffff,{map}),0,1.35,-4.6,12,7)
+  // The backdrop curves around so its ends stay hidden from every seat.
+  const backdrop=new T.CylinderGeometry(6,6,7,48,1,true,pi/2,pi)
+  mesh(p,backdrop,basic(0xffffff,{map,side:T.BackSide}),0,1.35,0).scale.z=.8
   const boards=['#a98a68','#9c7e5d','#b39673'].map(color=>basic(color))
   const rail=basic(0x9a6f4a),post=basic(0x7d5637),baluster=basic(0x8a6140)
-  const wide=3.5,deep=1.6,edge=-.13-deep
-  for(let i=0;i<11;i++)box(p,boards[i%3],0,-.07,-.2-i*.145,wide+.1,.05,.137)
-  // The guardrail runs across the front and back to the house on both sides.
+  const left=-1.35,right=1.75,wide=right-left,middle=(left+right)/2,deep=1.6,edge=-.13-deep
+  for(let i=0;i<11;i++)box(p,boards[i%3],middle,-.07,-.2-i*.145,wide+.1,.05,.137)
   const guard=(x,z,length,angle)=>{
     const side=group(p,x,0,z)
     side.rotation.y=angle
@@ -207,9 +209,24 @@ function balcony(p){
     const count=Math.round(length/.115)
     for(let i=1;i<count;i++)box(side,baluster,(i/count-.5)*length,.495,0,.034,.79,.034)
   }
-  guard(0,edge,wide,0)
-  for(const s of [-1,1])guard(s*wide/2,edge+deep/2,deep,pi/2)
-  for(const x of [-wide/2,0,wide/2])box(p,post,x,.49,edge,.09,1.06,.09)
+  guard(middle,edge,wide,0)
+  guard(right,edge+deep/2,deep,pi/2)
+  for(const x of [left,middle,right])box(p,post,x,.49,edge,.09,1.06,.09)
+  // The stairs take up the whole left side, with a sloping handrail on each edge.
+  const count=8,run=.26,rise=.17,slope=Math.atan2(rise,run)
+  const length=count*Math.hypot(run,rise),x=left-count*run/2,drop=count*rise/2
+  for(let i=1;i<=count;i++){
+    box(p,boards[i%3],left-(i-.5)*run,-.07-i*rise,edge+deep/2,run+.03,.045,deep-.06)
+    box(p,post,left-(i-1)*run,-.07-(i-.5)*rise,edge+deep/2,.02,rise,deep-.1)
+  }
+  for(const z of [edge,edge+deep-.07]){
+    box(p,post,x,-.12-drop,z,length,.24,.045).rotation.z=slope
+    box(p,rail,x,.99-drop,z,length+.06,.04,.12).rotation.z=slope
+    box(p,post,x,.92-drop,z,length,.07,.04).rotation.z=slope
+    for(let i=1;i<count*2;i++)box(p,baluster,left-i*run/2,.44-i*rise/2,z,.034,.92,.034)
+    box(p,post,left-count*run,.42-count*rise,z,.09,1.2,.09)
+  }
+  box(p,post,left,.49,edge+deep-.07,.09,1.06,.09)
 }
 function curtain(p,cloth,x,width){
   const height=2.25,folds=5
