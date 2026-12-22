@@ -871,19 +871,20 @@ function seatPlan(){
   const closed=!!state.ledger.closed
   let open=0
   $('seatPlan').replaceChildren(el('div',undefined,'felt'),el('small','Fireplace','far'),el('small','Glass doors','side'))
-  // A diagram, not a plan: the seats keep their order but are evenly spaced.
+  // The seats go evenly around an outline of the table, on the sides where they really are.
   players.forEach((p,i)=>{
-    const turnTo=i*Math.PI/4
+    const [across,down]=[[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1]][i]
+    const corner=across && down
     const reserved=!p && players.find(q=>q?.moving===i)
     const free=!p && !reserved && !closed
     if(free)open++
     const b=el('button',undefined,i===you?'mine':i===mine?'next':free?'free':'')
     b.type='button'
     b.append(el('span',p?p.name:reserved?reserved.name:'Open'))
-    const note=i===you?'Your seat':i===mine?'Next hand':reserved?'Reserved':p && !p.online?'Away':''
+    const note=i===you?'Your seat':i===mine?'Next hand':reserved?'Reserved':p && !p.online?'Away':p?.away?'In the house':''
     if(note)b.append(el('small',note))
-    b.style.left=`calc(50% - var(--r)*${Math.sin(turnTo).toFixed(4)})`
-    b.style.top=`calc(50% + var(--r)*${Math.cos(turnTo).toFixed(4)})`
+    b.style.left=`calc(50% + ${across}*var(${corner?'--corner-x':'--end'}))`
+    b.style.top=`calc(50% + ${down}*var(${corner?'--corner-y':'--side'}))`
     b.disabled=!free && !(i===mine && turn<0) && !(roaming && i===you)
     b.onclick=()=>{
       if(i!==you)send('seat',{to:i})

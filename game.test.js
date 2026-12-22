@@ -210,3 +210,19 @@ test('dealer and ZYN carry on around the table after their seat empties',()=>{
   assert.equal(g.dealer,5)
   assert.equal(g.zyn,2)
 })
+
+test('a player walking around the house keeps the seat but is not dealt in',()=>{
+  const g=new Game()
+  for(const [i,n] of [[0,'A'],[2,'B'],[4,'C']])g.players[i]=player(n)
+  g.players[2].away=true
+  assert.equal(g.deal(),true)
+  assert.equal(g.players[2].cards.length,0)
+  assert.equal(g.players[2].stack,2000)
+  assert.equal(g.view(0).players[2].away,true)
+  while(g.playing)g.act(g.turn,'call')
+  g.players[0].away=true
+  assert.equal(g.deal(),false)
+  g.players[2].away=false
+  assert.equal(g.deal(),true)
+  assert.equal(g.players[2].cards.length,2)
+})

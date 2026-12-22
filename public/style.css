@@ -164,11 +164,15 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #seatMap{width:min(560px,96vw);padding:26px 18px}
 #seatMap p{margin:0}
 #seatClose{position:absolute;right:10px;top:2px;width:44px;padding:0;border:0;margin:0;font-size:25px;background:none}
-#seatPlan{--r:140px;position:relative;height:calc(var(--r)*2 + 92px);margin-top:8px}
-#seatPlan .felt{position:absolute;inset:calc(50% - var(--r)*.58) calc(50% - var(--r)*.58);border-radius:50%;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
+/* The table is drawn at its real 2:1 shape. The seats follow a line a little outside
+   its edge: --end and --side reach its ends and long sides, and the corner values
+   are the points halfway between them along that line. */
+#seatPlan{--table:310px;--end:214px;--side:110px;--corner-x:138px;--corner-y:105px;position:relative;height:calc(var(--side)*2 + 84px);margin-top:8px}
+#seatPlan .felt{position:absolute;left:50%;top:50%;width:var(--table);aspect-ratio:2;transform:translate(-50%,-50%);border-radius:999px;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
 #seatPlan>small{position:absolute;color:#a79fa6;font-size:12px}
 #seatPlan .far{top:0;left:50%;transform:translateX(-50%)}
-#seatPlan .side{right:0;top:calc(50% - 48px)}
+#seatPlan .side{right:0;top:calc(50% - 46px)}
+#seatPlan .felt::after{content:'';position:absolute;inset:14% 8%;border:1px solid #efe1bd66;border-radius:999px}
 #seatPlan button{position:absolute;transform:translate(-50%,-50%);width:94px;min-height:46px;margin:0;padding:3px 6px;font-size:14px;line-height:1.2;opacity:1}
 #seatPlan button span{display:block;overflow:hidden;text-overflow:ellipsis}
 #seatPlan button small{display:block;font-size:11px;color:var(--gold)}
@@ -179,9 +183,14 @@ label{text-align:left;display:block;margin:20px auto 8px}
 @media(max-width:700px) and (orientation:portrait){
   #moving{margin-bottom:50px}
 }
-@media(max-width:480px){
-  #seatPlan{--r:117px}
-  #seatPlan button{width:78px;font-size:13px}
+@media(max-width:600px){
+  #seatPlan{--table:156px;--end:125px;--side:69px;--corner-x:81px;--corner-y:64px}
+  #seatPlan button{width:74px;padding-inline:4px;font-size:13px}
+  #seatPlan>small{font-size:11px;line-height:15px}
+  #seatPlan .side{top:calc(50% - 39px)}
+}
+@media(max-width:350px){
+  #seatPlan{zoom:.84}
 }
 #prefs{margin:14px 0;text-align:left;font-size:14px}
 #prefs h2{font:22px Wicklow;margin:0 0 6px}
