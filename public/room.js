@@ -165,23 +165,36 @@ function couch(){
     grain(c,w,h,40)
   })
   const cloth=material(0xffffff,{map:weave})
-  box(sofa,cloth,0,.265,0,2.56,.285,.92,.065)
-  box(sofa,cloth,0,.582,-.386,2.55,.66,.182,.048)
-  for(const side of [-1,1]){
-    box(sofa,cloth,side*1.21,.458,0,.182,.615,.971,.045)
-    box(sofa,cloth,side*1.21,.751,0,.186,.046,.967,.022)
-    for(const z of [-.35,.35])box(sofa,walnut,side*1.14,.09,z,.088,.18,.088,.015)
-  }
-  for(let i=-1;i<=1;i++){
-    const back=group(sofa,.75*i,.723,-.226)
+  // The leg runs up the side wall. Its local axes match the main section:
+  // x along the cushions, z toward the table.
+  const leg=group(sofa,1.49,0,.64)
+  leg.rotation.y=-pi/2
+  const backCushion=(p,x,width)=>{
+    const back=group(p,x,.723,-.226)
     back.rotation.x=-.17
-    box(back,cloth,0,0,0,.754,.575,.229,.073)
-    box(back,0x574f49,0,.268,.035,.686,.009,.015,.004)
-    box(sofa,cloth,.75*i,.434,.105,.745,.173,.755,.061)
+    box(back,cloth,0,0,0,width,.575,.229,.073)
+    box(back,0x574f49,0,.268,.035,width-.07,.009,.015,.004)
   }
-  const pillow=box(sofa,0x7c2e31,.805,.708,.023,.537,.474,.217,.097)
-  pillow.rotation.set(-.36,-.3,.15)
-  box(sofa,0xddc7a6,.993,.66,.13,.41,.377,.196,.087).rotation.set(-.41,-.73,.16)
+  box(sofa,cloth,.335,.265,0,3.23,.285,.92,.065)
+  box(leg,cloth,.24,.265,0,1.03,.285,.92,.065)
+  box(sofa,cloth,.335,.582,-.386,3.22,.66,.182,.048)
+  box(leg,cloth,-.09,.582,-.386,1.69,.66,.182,.048)
+  box(sofa,cloth,-1.21,.458,0,.182,.615,.971,.045)
+  box(sofa,cloth,-1.21,.751,0,.186,.046,.967,.022)
+  for(const z of [-.35,.35])box(sofa,walnut,-1.14,.09,z,.088,.18,.088,.015)
+  for(const z of [-.35,.35])box(leg,walnut,.66,.09,z,.088,.18,.088,.015)
+  box(sofa,walnut,1.84,.09,-.35,.088,.18,.088,.015)
+  for(let i=-1;i<=1;i++){
+    backCushion(sofa,-.045+.717*i,.722)
+    box(sofa,cloth,-.045+.717*i,.434,.105,.712,.173,.755,.061)
+  }
+  backCushion(sofa,1.33,.6)
+  // One long cushion runs from the corner to the open end, which has no arm.
+  box(leg,cloth,-.065,.434,.105,1.69,.173,.755,.061)
+  for(const x of [-.355,.36])backCushion(leg,x,.71)
+  const pillow=box(sofa,0x7c2e31,1.36,.708,.05,.537,.474,.217,.097)
+  pillow.rotation.set(-.36,-.62,.15)
+  box(sofa,0xddc7a6,1.12,.66,.13,.41,.377,.196,.087).rotation.set(-.41,-.2,.16)
   // Fold a throw over the arm nearest the window.
   const throwGeo=new T.PlaneGeometry(.77,.72,64,48)
   const v=throwGeo.attributes.position
@@ -196,11 +209,51 @@ function couch(){
   const blanket=new T.Mesh(throwGeo,material(0xc9bdb3,{side:T.DoubleSide}))
   blanket.castShadow=blanket.receiveShadow=true
   sofa.add(blanket)
-  shadow(sofa,0,.012,0,3.96,1.97)
+  shadow(sofa,.335,.012,0,4.6,1.97)
+  shadow(leg,.11,.013,0,2.72,1.97)
+}
+// A woven-top bench stands along the side wall, clear of the couch, with room
+// for a chair between it and the table. The poker case sits on benchTop.
+const benchSize=[.42,.45,1.15]
+export const benchTop=group(tableArea,-1.98,benchSize[1]+.004,-1.15)
+function bench(){
+  const [w,h,d]=benchSize
+  const maple=timber('#d3a261'),navy=material(0x26345a,{roughness:.95})
+  const frame=group(benchTop,0,-h-.004,0)
+  const post=.05
+  for(const x of [-1,1])for(const z of [-1,1])
+    box(frame,maple,x*(w-post)/2,h/2,z*(d-post)/2,post,h,post,.006)
+  for(const x of [-1,1])box(frame,maple,x*(w-.03)/2,h-.045,0,.03,.07,d-post,.004)
+  for(const z of [-1,1])box(frame,maple,0,h-.045,z*(d-.03)/2,w-post,.07,.03,.004)
+  box(frame,maple,0,.15,0,w-.03,.022,d-.05,.005)
+  // Wide webbing goes over and under, then wraps the frame between the posts.
+  const across=8,along=24,cell=48
+  const map=texture(across*cell,along*cell,(c,tw,th)=>{
+    c.fillStyle='#10182e';c.fillRect(0,0,tw,th)
+    for(let i=0;i<across;i++)for(let j=0;j<along;j++){
+      const over=(i+j)%2,x=i*cell,y=j*cell
+      const g=over?c.createLinearGradient(x,y,x+cell,y):c.createLinearGradient(x,y,x,y+cell)
+      const [edge,mid]=over?['#1d2949','#3b4d7c']:['#18223f','#2c3b66']
+      g.addColorStop(0,edge);g.addColorStop(.5,mid);g.addColorStop(1,edge)
+      c.fillStyle=g
+      if(over)c.fillRect(x,y+2,cell,cell-4)
+      else c.fillRect(x+2,y,cell-4,cell)
+    }
+    grain(c,tw,th,20)
+  })
+  const tw=w-.036,td=d-.036
+  box(frame,navy,0,h-.006,0,tw,.014,td,.004)
+  plane(frame,material(0xffffff,{map,roughness:.95}),0,h+.0015,0,tw-.004,td-.004,true)
+  const sx=(w-2*post)/(across-1),sz=(d-2*post)/(along-1)
+  for(const s of [-1,1]){
+    for(let i=0;i<across-1;i++)box(frame,navy,(i-(across-2)/2)*sx,h-.028,s*(d/2-.008),sx*.72,.058,.02,.003)
+    for(let j=0;j<along-1;j++)box(frame,navy,s*(w/2-.008),h-.028,(j-(along-2)/2)*sz,.02,.058,sz*.72,.003)
+  }
+  shadow(frame,0,.014,0,.85,1.65)
 }
 function sideWall(p){
   art(p,0,1.81,1.15,.79)
-  const outside=group(p,-2.07,0,.06)
+  const outside=group(p,-2.25,0,.06)
   box(outside,trim,0,1.09,0,1.08,2.18,.08)
   box(outside,0x68211d,0,1.055,.047,.958,2.11,.036)
   box(outside,basic(0xffd8ac),0,1.5,.073,.727,.795,.02)
@@ -254,6 +307,7 @@ export function buildRoom(){
   light(scene,0xffcb8b,2.45,-1.62,1.63,-.81,3.6)
   light(scene,0xffb66a,1.65,1.79,1.89,.84,3)
   couch()
+  bench()
   const floors=[walnut,timber('#503331'),timber('#51362d')]
   for(let i=0;i<29;i++) box(scene,floors[i%3],(i-14)*.18,-.035,0,.178,.07,5.6)
   box(scene,0xc1b095,0,2.75,0,5.2,.06,5.6)
