@@ -138,10 +138,10 @@ function render(){
   if(!still.matches)burn(performance.now()/1000%3600)
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
+  if(roaming)walkOn()
   outdoors.visible=!roaming || place3d==='Kitchen' || place3d===undefined
   for(const far of farRooms)far.visible=!outdoors.visible
   if(roaming){
-    walkOn()
     camera.position.set(-walker.x,walker.eye,2.8-walker.z)
     camera.rotation.set(pitch,yaw,0,'YXZ')
   }else if(overview){

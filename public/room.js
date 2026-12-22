@@ -1,6 +1,7 @@
 ﻿import * as T from 'three'
 import {pi,scene,group,texture,grain,material,mesh,box,cyl,ball,ring,plane,basic,shadow,glow,light,timber} from './model.js'
 import {buildHouse,kitchenEnd} from './house.js'
+import {slab} from './decor.js'
 
 const oak=timber('#79472d'), walnut=timber('#412623'), trim=0xe8d8bd, metal=0x211919
 const brass=material(0xc7934f,{metalness:.36,roughness:.38})
@@ -905,7 +906,7 @@ function cabinetDoor(p,wood,x,y,z,w,h,arch=0){
 }
 function stool(p,x,z){
   const o=group(p,x,0,z),wood=0xc79a63,steel=material(0xb9b2a6,{metalness:.5,roughness:.3})
-  box(o,wood,0,.665,0,.4,.035,.34,.017)
+  slab(o,wood,0,.665,0,.41,.032,.35,.1)
   for(const s of [-1,1]){
     for(const t of [-1,1]){
       const leg=cyl(o,wood,s*.165,.325,t*.135,.017,.655)
@@ -920,8 +921,10 @@ function stool(p,x,z){
 // refrigerator side on the left to the office side on the right, and -z runs
 // away from the poker room. The rest of the house, in house.js, starts past it.
 function kitchen(p){
-  const honey=timber('#b9762f'),paint=0xc9bfb3,white=material(0xeeeae4,{roughness:.6})
+  const honey=timber('#c08445'),paint=0xc9bfb3,white=material(0xeeeae4,{roughness:.6})
   const steel=material(0xb4aea6,{metalness:.45,roughness:.32})
+  // The cabinets' grain runs up and down.
+  honey.map.center.set(.5,.5);honey.map.rotation=pi/2
   const left=-3.7,right=1.15,back=-3.5,thick=.12,high=2.6,mid=(left+right)/2,span=right-left
   planks(p,mid,(back-thick)/2,span,thick-back,260)
   // The ceiling stops inside the wall so it doesn't show in the poker room.

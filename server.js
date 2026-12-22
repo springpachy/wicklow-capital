@@ -8,7 +8,7 @@ import {Game, player, practice} from './game.js'
 
 import {BUY_IN, validAmount} from './public/stakes.js'
 
-const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','house.js','walk.js','table.js','model.js'].map(f=>['/'+f,'public/'+f]))
+const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','house.js','walk.js','decor.js','table.js','model.js'].map(f=>['/'+f,'public/'+f]))
 for (const f of ['three.module.js','three.core.js']) files.set('/'+f,'node_modules/three/build/'+f)
 files.set('/rounded.js','node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js')
 for (const f of ['dm-sans','cormorant-garamond']) {
