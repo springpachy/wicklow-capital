@@ -46,8 +46,7 @@ function awayTime(g){
   return Math.max(0,awayTurns.get(g).until-Date.now())
 }
 
-function update(g) {
-  clearTimeout(g.timer)
+function broadcast(g) {
   const awayMs=awayTime(g)
   const saved=g.code?save(g):true
   g.players.forEach((p,i)=>{
@@ -55,6 +54,12 @@ function update(g) {
     p.socket.seat=i
     send(p.socket,{...g.view(i),room:g.code || '',saved,...(i===g.turn && awayMs!==undefined?{awayMs}:{})})
   })
+}
+
+function update(g) {
+  clearTimeout(g.timer)
+  broadcast(g)
+  const awayMs=awayTime(g)
   const p = g.players[g.turn]
   if (p?.bot) {
     g.timer = setTimeout(()=>{
@@ -166,7 +171,9 @@ wss.on('connection',ws=>{
     if(g.ledger.closed)return
     if(msg.type==='away'){
       g.players[ws.seat].away=msg.away===true
-      update(g)
+      // Only the player whose turn it is starts or stops a clock by walking off.
+      if(g.turn===ws.seat)update(g)
+      else broadcast(g)
       return
     }
     if(msg.type==='rebuy'){
@@ -174,7 +181,8 @@ wss.on('connection',ws=>{
       return
     }
     if(msg.type==='seat'){
-      if(g.move(ws.seat,msg.to))update(g)
+      // Reservations do not change whose turn it is or reset their timer.
+      if(g.move(ws.seat,msg.to))broadcast(g)
       else send(ws,{notice:'That seat is no longer open.'})
       return
     }
