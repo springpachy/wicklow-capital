@@ -274,7 +274,7 @@ const touch=matchMedia('(pointer: coarse)')
 // keeps turning while the cursor is near the left or right edge.
 const aiming=()=>document.pointerLockElement===canvas
 const middle=()=>({clientX:innerWidth/2,clientY:innerHeight/2})
-let hadMouse=false, following=false, edge=0
+let runTip=0, hadMouse=false, following=false, edge=0
 let mouseSpeed=Number(localStorage.getItem('mouseSpeed'))
 if(!(mouseSpeed>=25 && mouseSpeed<=300))mouseSpeed=100
 function takeMouse(){
@@ -355,6 +355,9 @@ function setRoaming(on){
   $('roam').hidden=on
   if(on)takeMouse()
   else freeMouse()
+  // The run tip stays for a while of walking, or until the player has run.
+  runTip=on && !touch.matches?10:0
+  $('runHint').hidden=!runTip
   canvas.style.cursor=''
   canvas.ariaLabel=on?'The house. Move the mouse or drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Drag to look around, scroll to zoom.'
   setLevel('fire')
@@ -389,6 +392,10 @@ function walkOn(){
     place3d=name
     $('roomName').textContent=name
     setLevel('fire')
+  }
+  if(runTip>0 && walked.moving){
+    runTip-=walked.running?seconds*8:seconds
+    if(runTip<=0)$('runHint').hidden=true
   }
   if(moving){
     if(Math.hypot(walker.x,walker.z+1.15)>2 && (aiming() || !hadMouse))$('walkHint').hidden=true

@@ -38,7 +38,7 @@ function clear(){
   }
 }
 // Move for some seconds, facing the given way. Returns the turn, and whether
-// anything is still moving.
+// anything is still moving and at a run.
 export function step(seconds,facing){
   const has=k=>Number(keys.has(k))
   let side=has('right')-has('left')+stick.x,on=has('on')-has('back')+stick.y
@@ -58,5 +58,5 @@ export function step(seconds,facing){
     walker.x+=speed.x*seconds/parts;walker.z+=speed.z*seconds/parts
     clear()
   }
-  return {turn:speed.turn*seconds,moving}
+  return {turn:speed.turn*seconds,moving,running:has('fast')>0 && Math.hypot(speed.x,speed.z)>1}
 }
