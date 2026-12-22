@@ -10,8 +10,6 @@ button:hover{filter:brightness(1.25);transform:translateY(-1px)}
 button:active{transform:scale(.97)}
 button.gold,#invite{background:linear-gradient(#f3d493,#e5b769);color:#2c1e12;border-color:#ffde9c}
 #view,#shade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#view{cursor:grab}
-#view:active{cursor:grabbing}
 #shade{background:linear-gradient(#080611bd,transparent 22%,transparent 68%,#090712c9 100%),radial-gradient(ellipse,#0000 50%,#07041255);pointer-events:none}
 header,footer{position:fixed;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header{top:3.6%}
@@ -239,7 +237,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
   /* The top bar has no room for a fifth button. */
   #roam{position:fixed;top:66px;right:3%}
 }
-#reset.aside{left:3%;top:15%;transform:none}
+#reset.aside{left:3%;top:calc(3.6% + 100px);transform:none}
 .overview #doorway{display:none}
 #crosshair{display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;border:1.5px solid #100e17b0;box-sizing:content-box;transform:translate(-50%,-50%);pointer-events:none;z-index:3;transition:width .12s,height .12s}
 .aiming #crosshair{display:block}
@@ -248,4 +246,17 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #mouseRow[hidden]{display:none}
 #runHint{position:fixed;left:50%;bottom:calc(4% + 108px);transform:translateX(-50%);padding:7px 14px;border-radius:20px;background:#100e17c0;color:#f4ead9;font-size:14px;pointer-events:none;white-space:nowrap}
 #runHint[hidden]{display:none}
-#runHint kbd{font:600 12px DM,system-ui;padding:2px 8px;margin:0 3px;border:1px solid #fbe1b866;border-bottom-width:2px;border-radius:6px;color:var(--gold)}
+kbd{font:600 12px DM,system-ui;padding:2px 8px;margin:0 3px;border:1px solid #fbe1b866;border-bottom-width:2px;border-radius:6px;color:var(--gold)}
+
+/* Keys named on buttons and hints, for anyone with a keyboard. */
+button kbd{margin:0 0 0 8px;padding:1px 6px;font-size:11px;border-color:currentColor;color:inherit;opacity:.72}
+@media(pointer:coarse){button kbd{display:none}}
+#lookHint{position:fixed;left:3%;top:calc(3.6% + 68px);font-size:13px;color:#e6dccb;text-shadow:0 1px 4px #000;pointer-events:none}
+#lookHint kbd{margin:0 6px 0 0;background:#100e17a0}
+#lookHint span{margin-right:14px}
+#turnHint{position:fixed;left:50%;top:72%;transform:translateX(-50%);padding:8px 16px;border-radius:22px;border:1px solid var(--gold);background:#100e17e6;font-size:14px;white-space:nowrap;pointer-events:none;z-index:3}
+#turnHint b{color:var(--gold);margin-right:4px}
+#turnHint kbd{margin:0 5px 0 12px}
+#controls.turn #status{color:var(--gold);font-size:17px;font-weight:700}
+.overview #lookHint{display:none}
+@media(max-height:510px){#lookHint{top:52px;font-size:11px}}

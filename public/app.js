@@ -168,8 +168,8 @@ function render(){
   }
   camera.updateMatrixWorld()
   renderer.render(scene,camera)
+  aim()
   if(roaming){
-    aim()
     showDoorway()
     if(doorsMoving())draw()
     keepBurning()
@@ -179,7 +179,7 @@ function render(){
     const [sx,sz]=seats[i]
     const index=(i-state.you+8)%8
     // Facing the table, every name stays on screen, however far in the view is zoomed.
-    if(yaw || pitch || glide) place(tag,sx,1.055,sz)
+    if(yaw || pitch || glide || aiming()) place(tag,sx,1.055,sz)
     else {
       const portrait=innerWidth/innerHeight<.98
       const [left,top]=portrait?
@@ -238,17 +238,20 @@ canvas.onpointermove=e=>{
   const turn=Math.min(1,zoom)
   yaw=drag[2]+(e.clientX-drag[0])*.005*turn
   pitch=Math.min(roaming?1.3:1.36,Math.max(roaming?-1.3:-.91,drag[3]+(e.clientY-drag[1])*.004*turn))
-  if(!roaming)$('reset').hidden=false
+  offCenter()
   draw()
 }
 canvas.onpointerup=e=>{
   const click=press && e.button===0,at=aiming()?middle():e
+  // Someone dragging with the mouse wants to look around, so it takes over from there.
+  const dragged=!press && drag && e.button===0 && e.pointerType==='mouse'
   press=null
+  if(dragged)takeMouse(true)
   if(!click)return
   const door=!onDoorway(at) && onDoor(at)
   if(door)slapDoor(door,at)
   else if(onDoorway(at))roaming?sitDown():getUp()
-  else if(roaming)takeMouse()
+  else if(e.pointerType==='mouse')takeMouse(true)
 }
 canvas.onlostpointercapture=()=>drag=press=null
 // The doorway stays lit while the pointer is on its label.
@@ -273,8 +276,9 @@ function changeView(wide){
   lastSlap=null
   yaw=pitch=0
   document.body.classList.toggle('overview',wide)
-  $('reset').textContent=wide?'Return to seat':'↺ Center view'
+  $('reset').replaceChildren(wide?'Return to seat':'↺ Center view',el('kbd','Z'))
   $('reset').hidden=!wide
+  turnHint()
   draw()
 }
 function center(){changeView(false)}
@@ -282,38 +286,61 @@ function center(){changeView(false)}
 // Walking around the house. The poker room itself is only for sitting: its
 // doorway, or the Return to seat button, puts the player back in their chair.
 const touch=matchMedia('(pointer: coarse)')
-// While walking, the mouse turns the view directly, as in a first-person game.
-// The browser hides the cursor for that, so a crosshair shows what a click hits.
-// Where the browser refuses, the view follows the visible cursor instead, and
-// keeps turning while the cursor is near the left or right edge.
+// The mouse turns the view directly, as in a first-person game, at the table and
+// while walking. The browser hides the cursor for that, so a crosshair shows what
+// a click hits, and Q brings the cursor back for the buttons. Where the browser
+// refuses, dragging still turns the view. While walking, it then follows the
+// visible cursor, and keeps turning while the cursor is near the left or right edge.
 const aiming=()=>document.pointerLockElement===canvas
 const middle=()=>({clientX:innerWidth/2,clientY:innerHeight/2})
 let runTip=0, hadMouse=false, following=false, edge=0
+// Whether the player wants the mouse to turn the view. Menus free the cursor
+// without changing this, so the view comes back when they close.
+let mouseLook=true, letGo=false
 let mouseSpeed=Number(localStorage.getItem('mouseSpeed'))
 if(!(mouseSpeed>=25 && mouseSpeed<=300))mouseSpeed=100
-function takeMouse(){
-  if(!roaming || touch.matches || aiming() || !canvas.requestPointerLock || document.querySelector('dialog[open]'))return
+function takeMouse(asked){
+  if(asked===true)mouseLook=true
+  if(!mouseLook || !(roaming || state) || touch.matches || aiming() || !canvas.requestPointerLock || document.querySelector('dialog[open]'))return
   // Older browsers return nothing here and only report a refusal as an event.
   try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}
 }
-function freeMouse(){if(aiming())document.exitPointerLock()}
+function freeMouse(){
+  if(!aiming())return
+  letGo=true
+  document.exitPointerLock()
+}
+const keyed=(...pairs)=>pairs.map((text,i)=>el(i%2?'span':'kbd',text))
+// A short note on the mouse and the keys, at the table.
+function lookHint(){
+  const on=aiming()
+  $('lookHint').hidden=roaming || touch.matches || !state
+  $('lookHint').replaceChildren(...on?keyed('Q','cursor','M','menu','C','seats'):[(hadMouse?'Click the room':'Click the room to look around with the mouse')+', or press ',el('kbd','Q')])
+}
 function walkHint(){
   $('walkHint').hidden=false
   $('walkHint').textContent=touch.matches?'Use the stick to walk and drag to look.':
-    aiming()?'Walk with W A S D. Press Esc to free the mouse.':
-    hadMouse?'Click the view to look around with the mouse.':
+    aiming()?'Walk with W A S D. Press Q for the cursor or M for the menu.':
+    hadMouse?'Click the view or press Q to look around with the mouse.':
     following?'Walk with W A S D. Move the mouse to look, and to a side to keep turning.':'Walk with W A S D or the arrow keys. Drag to look.'
 }
 document.addEventListener('pointerlockchange',()=>{
   const on=aiming()
   // It can arrive after the player already sat down or opened a menu.
-  if(on && (!roaming || document.querySelector('dialog[open]'))){freeMouse();return}
-  if(on){hadMouse=true;following=false;edge=0}
+  if(on && (!(roaming || state) || document.querySelector('dialog[open]'))){freeMouse();return}
+  if(on){
+    hadMouse=true;following=false;edge=0
+    // A button left in focus would also answer to the keys.
+    if(document.activeElement!==document.body)document.activeElement.blur()
+  }else if(!letGo)mouseLook=false
+  letGo=false
   document.body.classList.toggle('aiming',on)
   drag=press=lastSlap=null
   canvas.style.cursor=''
-  if(!roaming)return
+  lookHint()
   if(!on)pointAtDoorway(false)
+  turnHint()
+  if(!roaming){draw();return}
   walkHint()
   walkNote()
   draw()
@@ -330,12 +357,21 @@ function follow(e){
   const side=e.clientX/innerWidth*2-1
   edge=Math.sign(side)*Math.max(0,Math.abs(side)-.7)/.3
 }
+// Center view is offered once the player has turned well away. With the mouse
+// turning the view it would otherwise never leave the screen.
+const away=()=>Math.cos(yaw)<.8 || Math.abs(pitch)>.5
+function offCenter(){
+  if(roaming || overview)return
+  $('reset').hidden=aiming()?!away():!yaw && !pitch
+  turnHint()
+}
 function look(e){
   // Some browsers report a huge jump now and then. Nobody moves that far at once.
   if(Math.abs(e.movementX)>400 || Math.abs(e.movementY)>400)return
   const turn=.0022*mouseSpeed/100*Math.min(1,zoom)
   yaw-=e.movementX*turn
-  pitch=Math.min(1.3,Math.max(-1.3,pitch-e.movementY*turn))
+  pitch=Math.min(roaming?1.3:1.36,Math.max(roaming?-1.3:-.91,pitch-e.movementY*turn))
+  offCenter()
   draw()
 }
 // Walking changes what the crosshair is on too, so check with every picture.
@@ -367,13 +403,14 @@ function setRoaming(on){
   $('doorway').hidden=true
   overDoorway=false
   $('roam').hidden=on
-  if(on)takeMouse()
-  else freeMouse()
+  // Getting up asks for the mouse. Sitting down keeps it as it was.
+  if(on)takeMouse(true)
+  lookHint()
   // The run tip stays for a while of walking, or until the player has run.
   runTip=on && !touch.matches?10:0
   $('runHint').hidden=!runTip
   canvas.style.cursor=''
-  canvas.ariaLabel=on?'The house. Move the mouse or drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Drag to look around, scroll to zoom.'
+  canvas.ariaLabel=on?'The house. Move the mouse or drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Move the mouse or drag to look around, scroll to zoom.'
   setLevel('fire')
   if(on){
     walkHint()
@@ -462,15 +499,36 @@ $('roam').onclick=getUp
 $('getUp').onclick=()=>{dialog.close();getUp()}
 $('sit').onclick=sitDown
 $('enter').onclick=()=>roaming?sitDown():getUp()
-$('pick').onclick=()=>{
+function openSeats(){
   halt()
   freeMouse()
   seatPlan()
   $('seatMap').showModal()
 }
-const busy=()=>!roaming || !!document.querySelector('dialog[open]')
+$('pick').onclick=openSeats
+const typing=e=>e.target.closest?.('input,select,textarea')
 addEventListener('keydown',e=>{
-  if(busy() || e.ctrlKey || e.metaKey || e.altKey)return
+  if(e.ctrlKey || e.metaKey || e.altKey)return
+  const map=$('seatMap').open
+  if(e.code==='KeyC' && map && !e.repeat){e.preventDefault();$('seatMap').close();return}
+  if(document.querySelector('dialog[open]'))return
+  if(typing(e)){
+    // Enter in the amount sets it. Another Enter then makes the bet.
+    if(e.target===$('size') && e.code.endsWith('Enter')){e.preventDefault();$('size').blur()}
+    if(e.target!==$('amount') || /^(Arrow|Digit|Numpad)/.test(e.code))return
+  }
+  if(!e.repeat){
+    if(e.code==='KeyQ'){
+      if(aiming()){mouseLook=false;freeMouse()}
+      else takeMouse(true)
+      return
+    }
+    if(e.code==='KeyM'){$('settings').click();return}
+  }
+  if(!roaming){
+    if(playKey(e))e.preventDefault()
+    return
+  }
   if(!e.repeat){
     if(e.code==='KeyE' && !$('doorway').hidden || e.code==='KeyR' && aiming()){sitDown();return}
     if(e.code==='KeyC' && !$('doorway').hidden && !$('pick').hidden){$('pick').click();return}
@@ -479,6 +537,76 @@ addEventListener('keydown',e=>{
   e.preventDefault()
   draw()
 })
+// Playing by key. Each betting button names its key. Folding and going all in
+// take a second press, and keys rest for a moment as a turn begins, so a press
+// meant for something else can't act.
+const shortcuts=new Map()
+let turnAt=0, armed
+function label(button,text){button.replaceChildren(text,...button.key?[el('kbd',button.key)]:[])}
+function disarm(){
+  if(!armed)return
+  clearTimeout(armed.timer)
+  label(armed.button,armed.text)
+  armed=null
+}
+function pressButton(button){
+  if(performance.now()-turnAt<450)return
+  const sure=button.sure?.()
+  if(sure && armed?.button!==button){
+    disarm()
+    armed={button,text:button.firstChild.textContent,at:performance.now(),timer:setTimeout(disarm,3000)}
+    label(button,sure)
+    return
+  }
+  if(sure && performance.now()-armed.at<200)return
+  disarm()
+  button.click()
+}
+function playKey(e){
+  const {code}=e
+  if(code==='KeyZ' && !$('reset').hidden){if(!e.repeat)center();return true}
+  if(overview || !state)return false
+  if(code==='KeyE' && !$('doorway').hidden){if(!e.repeat)getUp();return true}
+  if(code==='KeyC'){if(!e.repeat && !state.ledger.closed)openSeats();return true}
+  if(!$('raiseBox').hidden){
+    const way={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[code]
+    if(way){
+      disarm()
+      $('amount').value=+$('amount').value+way*20*(e.shiftKey?5:1)
+      $('amount').oninput()
+      return true
+    }
+    if(code==='KeyA'){disarm();$('all').click();return true}
+    // Typing a number goes straight into the amount.
+    if(/^(Digit|Numpad)\d$/.test(code) && !e.shiftKey){
+      disarm()
+      $('size').value='';$('size').focus()
+      return false
+    }
+  }
+  const enter=code==='Enter' || code==='NumpadEnter'
+  // A focused button already answers to Enter by itself.
+  if(enter && e.target.closest?.('button,summary,a'))return false
+  const button=shortcuts.get(enter?'Enter':code==='Escape' && !$('raiseBox').hidden?'X':code.replace('Key',''))
+  if(!button?.isConnected)return false
+  if(!e.repeat)pressButton(button)
+  return true
+}
+// While the cursor is hidden, a turn is announced by the crosshair with its keys.
+// It fades after a few seconds, unless the player is looking somewhere else.
+let turnTimer
+function turnHint(){
+  const mine=!!state && !roaming && !state.ledger.closed && state.turn===state.you
+  $('controls').classList.toggle('turn',mine)
+  const show=mine && (aiming() || overview) && (overview || away() || performance.now()-turnAt<4000)
+  $('turnHint').hidden=!show
+  clearTimeout(turnTimer)
+  if(!show)return
+  const {call,raise}=state.options
+  $('turnHint').replaceChildren(el('b','Your turn'),...overview?keyed('Z','back to your seat'):
+    keyed('F','fold','V',call?'call '+money(call):'check',...raise?['R',state.price?'raise':'bet']:[]))
+  turnTimer=setTimeout(turnHint,Math.max(100,4050-(performance.now()-turnAt)))
+}
 addEventListener('keyup',e=>pressKey(e.code,false))
 addEventListener('blur',halt)
 $('stick').onpointerdown=e=>{
@@ -777,19 +905,25 @@ for(const kind in levels){
 function send(type,extra={}){
   if(socket.readyState===1) socket.send(JSON.stringify({type,...extra}))
 }
-function action(text,click,primary=false){
-  const b=el('button',text,primary?'gold':'')
+function action(text,click,primary=false,key='',sure){
+  const b=el('button',undefined,primary?'gold':'')
+  Object.assign(b,{key,sure})
+  label(b,text)
+  if(key)shortcuts.set(key,b)
   b.onclick=click
   $('actions').append(b)
   return b
 }
 function controls(g){
   $('actions').replaceChildren()
+  shortcuts.clear()
+  disarm()
+  turnHint()
   const raise=$('raiseBox')
   raise.hidden=true
   if(g.ledger.closed){
     $('status').textContent='Session closed'
-    action('Final ledger',ledger.open,true)
+    action('Final ledger',openLedger,true,'Enter')
     return
   }
   const online=g.players.filter(p=>p?.online).length
@@ -799,28 +933,31 @@ function controls(g){
   let status=g.street+'  ·  '
   if(g.turn<0){
     status=g.result || online+' of 8 seated'
-    if(busted)action('Buy back in',rebuy,true)
-    else if(online<2) action('Invite friends',invite,true)
+    if(busted)action('Buy back in',rebuy,true,'Enter')
+    else if(online<2) action('Invite friends',invite,true,'Enter')
     else if(funded<2)status+=g.players.some(p=>p?.online && p.away)?' · Waiting for players to sit down':' · Waiting for buy-in'
-    else action(g.number?'Next hand':'Deal cards',()=>send('deal'),true)
+    else action(g.number?'Next hand':'Deal cards',()=>send('deal'),true,'Enter')
   }else if(g.you!==g.turn){
     status+=g.players[g.turn].name+' to act'
     if(!me.cards.length)status=busted?'Sitting out':'Joining next hand'
-    if(busted)action('Buy back in',rebuy,true)
+    if(busted)action('Buy back in',rebuy,true,'Enter')
   }else{
     status+='Your turn'
     const {call,min,max,raise:canRaise}=g.options
-    action('Fold',()=>send('fold'))
-    action(call?'Call '+money(call):'Check',()=>send('call'),!canRaise)
+    action('Fold',()=>send('fold'),false,'F',()=>'Fold? Press again')
+    action(call?'Call '+money(call):'Check',()=>send('call'),!canRaise,'V',()=>call>=me.stack && 'All in? Press again')
     if(canRaise){
       const verb=g.price?'Raise':'Bet'
       const button=action(verb,()=>{
         if(raise.hidden){
           raise.hidden=false
-          button.textContent=verb+' '+money(min)
-          check.textContent='Cancel'
+          // The same buttons now confirm or cancel, each with a key of its own.
+          for(const [b,to,text] of [[button,'Enter',verb+' '+money(min)],[check,'X','Cancel']]){
+            shortcuts.delete(b.key);b.key=to;shortcuts.set(to,b);label(b,text)
+          }
+          check.sure=null
         }else send('raise',{to:+$('amount').value})
-      },true)
+      },true,'R',()=>!raise.hidden && +$('amount').value>=me.stack+me.bet && 'All in? Press again')
       const check=$('actions').children[1]
       check.onclick=()=>{
         if(raise.hidden) send('call')
@@ -829,12 +966,13 @@ function controls(g){
       const slider=$('amount'),size=$('size')
       slider.min=min;slider.max=max
       size.min=min/100;size.max=max/100
-      $('all').textContent=max<me.stack+me.bet?'Pot':'All in'
+      label(Object.assign($('all'),{key:'A'}),max<me.stack+me.bet?'Pot':'All in')
       const set=n=>{
         const value=Math.round(Math.max(min,Math.min(max,n)))
         slider.value=value
         size.value=(value/100).toFixed(2)
-        button.textContent=verb+' '+money(value)
+        disarm()
+        label(button,verb+' '+money(value))
       }
       slider.value=min
       size.value=(min/100).toFixed(2)
@@ -867,6 +1005,7 @@ function show(g){
     setRoaming(false)
     center()
   }
+  if(g.turn===g.you && (state?.turn!==g.you || state.street!==g.street || state.number!==g.number))turnAt=performance.now()
   if(g.turn===g.you && state?.turn!==g.you)chime()
   if(!roaming && state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     glide={from:seatAngle(),start:performance.now()}
@@ -874,6 +1013,7 @@ function show(g){
   state=g
   awayUntil=g.awayMs===undefined?0:performance.now()+g.awayMs
   walkNote()
+  lookHint()
   if(g.room){
     sessionStorage.setItem(seatKey(g.room),token)
     localStorage.setItem(seatKey(g.room),token)
@@ -992,7 +1132,7 @@ dialog.onclose=()=>{
   if(!state && !touring && socket.readyState===1)practice()
   takeMouse()
 }
-$('seatMap').onclose=takeMouse
+$('seatMap').onclose=()=>takeMouse()
 function invite(){
   if(room){
     const local=['127.0.0.1','localhost'].includes(location.hostname)
@@ -1005,6 +1145,10 @@ function invite(){
   }
 }
 $('invite').onclick=invite
+// The ledger frees the cursor like the other menus, and gives it back.
+function openLedger(){halt();freeMouse();ledger.open()}
+$('openBook').onclick=openLedger
+$('book').addEventListener('close',()=>takeMouse())
 function freshPractice(bomb){
   modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against three computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb)},{buy:true})
 }
@@ -1049,8 +1193,7 @@ function seatPlan(){
 }
 $('switchSeat').onclick=()=>{
   dialog.close()
-  seatPlan()
-  $('seatMap').showModal()
+  openSeats()
 }
 $('seatClose').onclick=()=>$('seatMap').close()
 $('stay').onclick=()=>send('seat',{to:state.you})
