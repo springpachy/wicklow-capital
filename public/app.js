@@ -236,7 +236,8 @@ function chooseFov(degrees){
   showFov()
   draw()
 }
-// The menu reopens on the tab last used.
+// The Audio tab shows only sound controls. The view, seat and practice buttons
+// go with the View tab, which is where the menu always opens.
 const prefTabs=[$('viewTab'),$('audioTab')]
 function openTab(tab){
   for(const t of prefTabs){
@@ -245,6 +246,10 @@ function openTab(tab){
     t.tabIndex=on?0:-1
     $(t.getAttribute('aria-controls')).hidden=!on
   }
+  const audioOpen=tab===$('audioTab')
+  $('dialog').classList.toggle('audioOpen',audioOpen)
+  // Otherwise Enter on a slider would press the hidden Center view button.
+  $('primary').disabled=audioOpen
 }
 for(const tab of prefTabs){
   tab.onclick=()=>openTab(tab)
@@ -624,6 +629,7 @@ function modal(title,desc,primary,submit,opts={}){
   $('shuffleInfo').open=false
   $('corner').hidden=!menu
   $('prefs').hidden=!menu
+  openTab($('viewTab'))
   showFov()
   $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
   $('bombPractice').hidden=!menu || !!room
