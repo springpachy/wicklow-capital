@@ -158,3 +158,24 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #shuffleTitle{cursor:pointer;color:var(--gold);padding:11px 0}
 #shuffleDetail{color:#d6cfd1;margin-bottom:10px}
 #frameHash:not(:empty){display:block;font-size:12px;margin-bottom:12px;user-select:text;overflow-wrap:anywhere}
+
+#moving{position:absolute;bottom:100%;left:0;display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:4px 4px 4px 14px;border:1px solid #fbe1b833;border-radius:30px;background:#100e17ed;font-size:13px;white-space:nowrap}
+#moving button{min-height:32px;padding:0 13px;border-radius:30px;color:var(--gold)}
+#seatMap{width:min(560px,96vw);padding:26px 18px}
+#seatMap p{margin:0}
+#seatClose{position:absolute;right:10px;top:2px;width:44px;padding:0;border:0;margin:0;font-size:25px;background:none}
+#seatPlan{position:relative;height:300px;margin-top:14px}
+#seatPlan .felt{position:absolute;inset:27% 23%;border-radius:999px;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
+#seatPlan>small{position:absolute;color:#a79fa6;font-size:12px}
+#seatPlan .far{top:0;left:50%;transform:translateX(-50%)}
+#seatPlan .side{right:0;top:27%}
+#seatPlan button{position:absolute;transform:translate(-50%,-50%);width:21%;min-height:46px;margin:0;padding:3px 6px;font-size:14px;line-height:1.2;opacity:1}
+#seatPlan button span{display:block;overflow:hidden;text-overflow:ellipsis}
+#seatPlan button small{display:block;font-size:11px;color:var(--gold)}
+#seatPlan button:disabled{cursor:default;filter:none;color:#d6cfd1}
+#seatPlan .free{border:1px dashed var(--gold);color:var(--gold);background:#f0c77c14}
+#seatPlan .mine{background:#4b3d2a;border-color:var(--gold)}
+#seatPlan .next{border-color:var(--gold)}
+@media(max-width:700px) and (orientation:portrait){
+  #moving{margin-bottom:50px}
+}

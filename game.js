@@ -48,6 +48,42 @@ export class Game {
   }
 
   get playing() { return this.turn >= 0 }
+
+  // Move to an open seat. During a hand the seat is only reserved, because turn
+  // order depends on where everyone sits. deal() makes the move. Choosing your
+  // own seat cancels a reservation.
+  move(i,to){
+    const p=this.players[i]
+    if(this.ledger.closed || !p || !Number.isInteger(to) || to<0 || to>=seats)return false
+    if(to===i){
+      if(p.moving===undefined)return false
+      delete p.moving
+      return true
+    }
+    if(this.players[to] || this.players.some(q=>q && q!==p && q.moving===to))return false
+    p.moving=to
+    if(!this.playing)this.settle(p)
+    return true
+  }
+
+  settle(p){
+    const to=p.moving
+    delete p.moving
+    if(this.players[to])return
+    this.players[this.players.indexOf(p)]=null
+    this.players[to]=p
+  }
+
+  // The seat for a new arrival. A reserved seat is given up only when nothing else is open.
+  openSeat(){
+    const open=[0,4,2,6,1,5,3,7].filter(i=>!this.players[i])
+    const holder=i=>this.players.find(p=>p?.moving===i)
+    const seat=open.find(i=>!holder(i)) ?? open[0]
+    const bumped=seat===undefined?undefined:holder(seat)
+    if(bumped)delete bumped.moving
+    return {seat,bumped}
+  }
+
   get active() { return this.players.filter(p => p?.cards.length && !p.folded) }
   get pot() { return this.players.reduce((sum,p) => sum + (p?.paid || 0), 0) }
   next(i, match, direction=1) {
@@ -63,6 +99,7 @@ export class Game {
     const ready=p=>p?.online && (p.stack>0 || p.bot)
     if(this.ledger.closed || this.playing || this.players.filter(ready).length<2)return false
     const {deck,source}=shuffle()
+    for(const p of this.players.filter(p=>p?.moving!==undefined))this.settle(p)
     this.dealer=this.next(this.dealer,ready)
     if(this.zyn<0)this.zyn=this.next(this.dealer,ready,-1)
     else if(!ready(this.players[this.zyn]))this.zyn=this.next(this.zyn,ready,-1)
@@ -216,7 +253,7 @@ export class Game {
     const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger}=this
     return {you,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
       players:this.players.map((p,i)=>p && ({
-        name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,
+        name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,moving:p.moving,
         cards:i===you || (street==='Showdown' && !p.folded) ? p.cards : p.cards.map(()=>null)
       }))}
   }

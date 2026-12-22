@@ -156,3 +156,57 @@ test('double-board side pots pay each board independently, with odd cent to A',(
   assert.match(g.result,/A · Player 0/)
   assert.match(g.result,/B · Player 2/)
 })
+
+test('seats switch at once between hands and at the next deal during one',()=>{
+  const g=new Game()
+  g.players[0]=player('A')
+  g.players[4]=player('B')
+  const [a,,,,b]=g.players
+  assert.equal(g.move(0,4),false)
+  for(const bad of [-1,8,1.5,'2',undefined])assert.equal(g.move(0,bad),false)
+  assert.equal(g.move(0,0),false)
+  assert.equal(g.move(0,2),true)
+  assert.equal(g.players[2],a)
+  assert.equal(g.players[0],null)
+  g.deal()
+  assert.equal(g.move(2,6),true)
+  assert.equal(g.players[2],a)
+  assert.equal(g.view(4).players[2].moving,6)
+  assert.equal(g.move(4,6),false)
+  assert.equal(g.move(4,1),true)
+  assert.equal(g.move(4,4),true)
+  while(g.playing)g.act(g.turn,'fold')
+  assert.equal(g.players[2],a)
+  const chips=a.stack
+  assert.equal(g.deal(),true)
+  assert.equal(g.players[6],a)
+  assert.equal(g.players[2],null)
+  assert.equal(g.players[4],b)
+  assert.equal(a.moving,undefined)
+  assert.equal(a.stack+a.paid,chips)
+  while(g.playing)g.act(g.turn,'call')
+  assert.equal(a.stack+b.stack,4000)
+  assert.equal(g.ledger.report(g).balanced,true)
+})
+
+test('new arrivals avoid a reserved seat until it is the only one left',()=>{
+  const g=new Game()
+  for(const i of [0,1,2,4,5,6])g.players[i]=player('P'+i)
+  g.deal()
+  g.move(0,3)
+  assert.deepEqual(g.openSeat(),{seat:7,bumped:undefined})
+  g.players[7]=player('P7')
+  assert.deepEqual(g.openSeat(),{seat:3,bumped:g.players[0]})
+  assert.equal(g.players[0].moving,undefined)
+})
+
+test('dealer and ZYN carry on around the table after their seat empties',()=>{
+  const g=new Game()
+  for(const i of [0,2,4])g.players[i]=player('P'+i)
+  g.dealer=4
+  g.zyn=4
+  g.move(4,5)
+  g.deal()
+  assert.equal(g.dealer,5)
+  assert.equal(g.zyn,2)
+})

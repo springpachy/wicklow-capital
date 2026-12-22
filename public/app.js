@@ -15,7 +15,7 @@ renderer.shadowMap.autoUpdate=false
 buildRoom()
 buildTable()
 
-let overview=false
+let overview=false, glide
 let state, yaw=0, pitch=0, zoom=1, drag, frame, socket, audio, muted=false
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
 const ledger=sessionBook(send)
@@ -47,10 +47,21 @@ function place(e,x,y,z){
   e.style.left=Math.max(pad,Math.min(innerWidth-pad,(v.x+1)*innerWidth/2))+'px'
   e.style.top=(1-v.y)*50+'%'
 }
+// Where the camera sits around the table, as an angle. Eases between seats after a move.
+function seatAngle(){
+  const to=angle(seats[state?.you||0])
+  if(!glide)return to
+  const t=(performance.now()-glide.start)/900
+  if(t>=1){
+    glide=null
+    return to
+  }
+  const turn=Math.atan2(Math.sin(to-glide.from),Math.cos(to-glide.from))
+  return glide.from+turn*t*t*(3-2*t)
+}
 function render(){
   frame=null
-  const [x,z]=seats[state?.you||0]
-  const a=angle([x,z])
+  const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
   if(overview){
     // From the fireplace/window corner looking diagonally toward the side wall.
@@ -66,7 +77,7 @@ function render(){
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
     const index=(i-state.you+8)%8
-    if(yaw || pitch || zoom!==1) place(tag,sx,1.055,sz)
+    if(yaw || pitch || zoom!==1 || glide) place(tag,sx,1.055,sz)
     else {
       const portrait=innerWidth/innerHeight<.98
       const [left,top]=portrait?
@@ -78,6 +89,7 @@ function render(){
     }
   }
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
+  if(glide)draw()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
 const baseFov=()=>camera.aspect<1?67:Math.max(56,Math.min(66,89/camera.aspect))
@@ -242,6 +254,9 @@ function show(g){
   showShuffle(g)
   if(state?.room!==g.room)center()
   if(g.turn===g.you && state?.turn!==g.you)chime()
+  if(state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    glide={from:seatAngle(),start:performance.now()}
+  }
   state=g
   if(g.room){
     sessionStorage.setItem(seatKey(g.room),token)
@@ -259,6 +274,8 @@ function show(g){
   $('boardReadout').textContent=g.trigger?'Double-board PLO · '+g.trigger:
     g.queued?'Suited flop · PLO bomb pot next':''
   $('mode').textContent=g.room?'Private table':'Practice'
+  $('moving').hidden=me.moving===undefined
+  if($('seatMap').open)seatPlan()
   $('pot').hidden=!g.pot
   $('pot').replaceChildren('Pot',el('b',pretty(g.pot)))
   $('hand').replaceChildren()
@@ -301,6 +318,7 @@ function modal(title,desc,primary,submit,opts={}){
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
   $('corner').hidden=!menu
+  $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
   $('bombPractice').hidden=!menu || !!room
   $('buyRow').hidden=!opts.buy
   $('buy').disabled=!opts.buy
@@ -367,6 +385,41 @@ $('bombPractice').onclick=()=>freshPractice(true)
 $('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.','Center view',()=>{
   center();dialog.close()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
+function seatPlan(){
+  const {players,you,turn}=state
+  const mine=players[you].moving
+  const closed=!!state.ledger.closed
+  let open=0
+  $('seatPlan').replaceChildren(el('div',undefined,'felt'),el('small','Fireplace','far'),el('small','Glass doors','side'))
+  seats.forEach(([x,z],i)=>{
+    const p=players[i]
+    const reserved=!p && players.find(q=>q?.moving===i)
+    const free=!p && !reserved && !closed
+    if(free)open++
+    const b=el('button',undefined,i===you?'mine':i===mine?'next':free?'free':'')
+    b.type='button'
+    b.append(el('span',p?p.name:reserved?reserved.name:'Open'))
+    const note=i===you?'Your seat':i===mine?'Next hand':reserved?'Reserved':p && !p.online?'Away':''
+    if(note)b.append(el('small',note))
+    b.style.left=50+x*33+'%'
+    b.style.top=50+z*61+'%'
+    b.disabled=!free && !(i===mine && turn<0)
+    b.onclick=()=>{
+      send('seat',{to:i})
+      $('seatMap').close()
+    }
+    $('seatPlan').append(b)
+  })
+  $('seatHint').textContent=!open?'Every other seat is taken right now.':
+    turn<0?'Tap an open seat to move there now.':'Tap an open seat. You will move when the next hand is dealt.'
+}
+$('switchSeat').onclick=()=>{
+  dialog.close()
+  seatPlan()
+  $('seatMap').showModal()
+}
+$('seatClose').onclick=()=>$('seatMap').close()
+$('stay').onclick=()=>send('seat',{to:state.you})
 function connect(){
   socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)
   socket.onopen=()=>{
@@ -384,7 +437,11 @@ function connect(){
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)
     if(g.history){ledger.csv(g.history);return}
-    if(g.notice){$('toast').textContent=g.notice;return}
+    if(g.notice){
+      $('toast').textContent=g.notice
+      setTimeout(()=>{if($('toast').textContent===g.notice)$('toast').textContent=''},5000)
+      return
+    }
     if(g.error){
       modal('Table unavailable',g.error,'Play practice',practice)
       return
