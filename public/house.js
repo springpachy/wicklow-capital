@@ -773,8 +773,8 @@ function blueRoom(p){
   return r
 }
 function redRoom(p){
-  const r=new Room(p,"Matthew's Gooning Room",[-7.62,-4.7,-7.4,-4.83],{
-    wall:0xcac4ba,ceiling:0xe8e2d8,floor:'dark',lamp:[-6.6,2.2,-6.1],lampPower:1,sky:[-7.4,1.5,-7.1],skyPower:.6,ambientPower:.52,
+  const r=new Room(p,"Matthew's Gooning Room",[-7.62,-4.15,-7.4,-4.83],{
+    wall:0xcac4ba,ceiling:0xe8e2d8,floor:'dark',lamp:[-6.3,2.2,-6.1],lampPower:1,sky:[-7.4,1.5,-7.1],skyPower:.6,ambientPower:.52,
     holes:{s:[{from:-7.3,to:-6.55,top:2.03}],w:[{from:-6.28,to:-5.62,top:2.04,deep:.08}]}})
   const waves=texture(200,600,(c,w,h)=>{
     c.fillStyle='#3d7d92';c.fillRect(0,0,w,h)
@@ -783,7 +783,7 @@ function redRoom(p){
   pane(r,'n',-6.9,1.4,.85,1.35,[[0xf6f4ee,.3,.6,1],[r.image(waves,{side:T.DoubleSide}),-.52,.34]],{long:2,blind:true})
   floorVent(r.g,r.c,-6.8,-7.2,0x8d7b62);lightSwitch(r.on('s',-7.47),r.c,0);outlet(r.on('w',-7.05),r.c,0);outlet(r.on('s',-6.4),r.c,0,.4)
   // A steel canopy frame stands around a bed with a red quilt.
-  const b=group(r.g,-5.46,0,-4.92),steel=r.c(0xa9aaa8)
+  const b=group(r.g,-4.91,0,-4.92),steel=r.c(0xa9aaa8)
   b.rotation.y=pi
   bed(r,b,1.3,1.9,0xb3122b,0xe5583f,{sheet:0xe2553c,pattern:bedding('#b8122c',{wrinkles:90,strength:.13})})
   cushion(b,r.c(0xf2ece4),.2,.76,.38,.56,.2,.4).rotation.set(-.7,.35,.1)
@@ -792,9 +792,9 @@ function redRoom(p){
     box(b,steel,x,2.02,1,.05,.07,1.94);box(b,steel,x,.2,1,.04,.09,1.94)
   }
   for(const z of [.03,1.97])box(b,steel,0,2.02,z,1.44,.07,.05)
-  block(-5.46,-5.92,1.5,2.04)
+  block(-4.91,-5.92,1.5,2.04)
   // White cube shelves and a wicker hamper along the window wall.
-  const s=r.on('n',-5.5),white=r.c(0xece8dd)
+  const s=r.on('n',-4.95),white=r.c(0xece8dd)
   // The openings are uneven: one long, then a long and a short, then small ones.
   for(let i=0;i<=4;i++)box(s,white,0,.03+i*.36,.17,1.1,.025,.3)
   for(const x of [-.54,.54])box(s,white,x,.75,.17,.025,1.46,.3)
@@ -819,28 +819,28 @@ function redRoom(p){
   tube(s,r.c(0x1f1f22),Array.from({length:11},(_,i)=>[.42+Math.cos(i*pi/10)*.07,at[3]+.115+Math.sin(i*pi/10)*.085,.17]),.007);for(const e of [-1,1])cyl(s,r.c(0x2b2b2f),.42+e*.068,at[3]+.12,.17,.033,.026).rotation.z=pi/2
   box(s,r.c(0x2e2c2e),-.05,1.538,.17,.2,.11,.13,.02);cyl(s,r.c(0x3b393b),.14,1.508,.17,.03,.05);plant(s,r.c,-.4,at[4],.17,.24)
   cushion(s,r.c(0x3b4a63),.38,1.52,.18,.24,.1,.25);slab(s,r.c(0x33415a),.38,1.492,.3,.15,.012,.13,.05)
-  block(-5.5,-7.23,1.12,.34)
+  block(-4.95,-7.23,1.12,.34)
   const wicker=texture(200,260,(c,w,h)=>{c.fillStyle='#c79f5e';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=9)for(let x=(y%2)*8;x<w;x+=16){c.fillStyle='#e2bd7c';c.fillRect(x,y,10,5)}grain(c,w,h,20)})
   // The hamper stands open, heaped with laundry.
   const straw=r.image(wicker),rim=r.c(0xb98f4e)
   for(const e of [-1,1]){
-    box(r.g,straw,-6.35,.28,-7.2+e*.15,.38,.56,.016);box(r.g,straw,-6.35+e*.182,.28,-7.2,.016,.56,.3)
-    box(r.g,rim,-6.35,.565,-7.2+e*.15,.4,.026,.028,.008);box(r.g,rim,-6.35+e*.182,.565,-7.2,.028,.026,.32,.008)
+    box(r.g,straw,-5.8,.28,-7.2+e*.15,.38,.56,.016);box(r.g,straw,-5.8+e*.182,.28,-7.2,.016,.56,.3)
+    box(r.g,rim,-5.8,.565,-7.2+e*.15,.4,.026,.028,.008);box(r.g,rim,-5.8+e*.182,.565,-7.2,.028,.026,.32,.008)
   }
   for(const [x,y,z,w,h,d,turn,color] of [[0,.5,0,.35,.2,.28,0,0x4a5a72],[-.07,.6,.04,.24,.13,.2,.5,0xe9e5dc],[.09,.59,-.04,.2,.14,.2,-.4,0x9c3f3a],[.03,.66,.03,.2,.1,.15,.9,0x6f8a7a],[-.1,.63,-.06,.16,.1,.14,-.8,0x2c2e35],[.1,.64,.07,.15,.08,.12,.2,0xc8b48a]])
-    cushion(r.g,r.c(color),-6.35+x,y,-7.2+z,w,h,d).rotation.set(.15*turn,turn,.2*turn)
+    cushion(r.g,r.c(color),-5.8+x,y,-7.2+z,w,h,d).rotation.set(.15*turn,turn,.2*turn)
   // A shirt sleeve and a towel hang over the edge.
-  for(const [x,w,h,color,lean] of [[-6.42,.15,.23,0xe9e5dc,.06],[-6.25,.11,.16,0x9c3f3a,-.09]]){
+  for(const [x,w,h,color,lean] of [[-5.87,.15,.23,0xe9e5dc,.06],[-5.7,.11,.16,0x9c3f3a,-.09]]){
     const cloth=box(r.g,r.c(color),x,.6-h/2,-7.026,w,h,.018,.007);cloth.rotation.z=lean
     cushion(r.g,r.c(color),x,.592,-7.06,w*1.1,.05,.12)
   }
-  block(-6.35,-7.2,.42,.36);contact(r.g,-6.35,-7.18,.7,.6)
+  block(-5.8,-7.2,.42,.36);contact(r.g,-5.8,-7.18,.7,.6)
   // A black nightstand holds a charging cable and a candle in a white cup.
-  box(r.g,r.c(0x1f1c20),-6.4,.33,-5.05,.4,.66,.42);box(r.g,r.c(0x2a262b),-6.4,.67,-5.05,.42,.02,.44)
-  for(const y of [.2,.48])box(r.g,r.c(0x29252a),-6.4,y,-5.265,.36,.25,.01)
-  tube(r.g,r.c(0xf4f3f0),[[-6.33,.685,-4.95],[-6.44,.685,-5],[-6.5,.69,-5.1],[-6.42,.685,-5.17],[-6.35,.692,-5.1],[-6.42,.688,-5.02],[-6.49,.685,-5.16],[-6.4,.685,-5.22]],.004,50)
-  cyl(r.g,r.c(0xf3f1ec),-6.3,.725,-5.16,.036,.09);cyl(r.g,r.c(0x9a3a2c),-6.3,.772,-5.16,.032,.012)
-  block(-6.4,-5.05,.42,.44);contact(r.g,-6.4,-5.08,.7,.7)
+  box(r.g,r.c(0x1f1c20),-5.85,.33,-5.05,.4,.66,.42);box(r.g,r.c(0x2a262b),-5.85,.67,-5.05,.42,.02,.44)
+  for(const y of [.2,.48])box(r.g,r.c(0x29252a),-5.85,y,-5.265,.36,.25,.01)
+  tube(r.g,r.c(0xf4f3f0),[[-5.78,.685,-4.95],[-5.89,.685,-5],[-5.95,.69,-5.1],[-5.87,.685,-5.17],[-5.8,.692,-5.1],[-5.87,.688,-5.02],[-5.94,.685,-5.16],[-5.85,.685,-5.22]],.004,50)
+  cyl(r.g,r.c(0xf3f1ec),-5.75,.725,-5.16,.036,.09);cyl(r.g,r.c(0x9a3a2c),-5.75,.772,-5.16,.032,.012)
+  block(-5.85,-5.05,.42,.44);contact(r.g,-5.85,-5.08,.7,.7)
   // The closet is inside the wall. It runs on to the left of its one doorway,
   // behind the wall, toward the room's door.
   const deep=.58,d=group(r.on('w',-5.6),0,0,-deep),left=-.68,right=.76,from=.02,to=.68,tall=2.04,inner=r.c(0xb5afa5)
@@ -875,8 +875,9 @@ function redRoom(p){
   for(const x of [-.39,.39])for(const z of [.08,.48])cyl(t,r.c(0x2a2829),x,.32,z,.009,.65)
   cyl(t,r.c(0x2a2622),.26,.757,.16,.03,.004);box(t,r.c(0xf4f2ea),-.18,.757,.22,.1,.003,.07).rotation.y=.3
   block(-7.35,-6.83,.54,.9);contact(t,0,.28,1.2,.9)
+  chair(r,-6.98,-6.83,-pi/2,0xa9713f)
   framed(r,'w',-6.83,1.5,.26,.34,landscape('#ece8dc',['#c9c5b9','#b3b7b5','#dcd6c6'],['#8f938f','#6f7472','#b9b1a0']),0xe9e6dd,.04)
-  fan(r,-6.75,-6.2,0x8d8a86,0xc0aa90,{lit:true})
+  fan(r,-6.45,-6.2,0x8d8a86,0xc0aa90,{lit:true})
   leaf(r,-7.28,-4.87,pi*.6,{wide:.72,style:'flat'})
   return r
 }

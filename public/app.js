@@ -474,8 +474,8 @@ function showDoorway(){
   // Center view steps aside so it doesn't cover the doorway.
   $('reset').classList.toggle('aside',seen && !roaming)
   if(!seen)return
-  // With the cursor hidden, the labels name the keys that do the same.
-  const keys=aiming()
+  // The labels name the keys that do the same.
+  const keys=!touch.matches
   $('enter').textContent=(!roaming?'Leave the table':state?'Take your seat':'Take a seat')+(keys?' (E)':'')
   $('pick').textContent='Choose a seat'+(keys?' (C)':'')
   $('pick').hidden=!roaming || !state || !!state.ledger.closed
