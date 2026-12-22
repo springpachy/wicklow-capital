@@ -1,0 +1,156 @@
+@font-face{font-family:DM;src:url(/dm-sans.woff2)}
+@font-face{font-family:Wicklow;src:url(/cormorant-garamond.woff2)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f0c77c;--glass:#111018e8}
+body{margin:0;overflow:hidden;background:#1c1722;font:15px DM,Arial,sans-serif;color:#fff9eb;user-select:none}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--glass);border:1px solid #fff3d533;border-radius:12px;min-height:44px;padding:0 19px;transition:filter .2s,transform .2s;white-space:nowrap}
+button:hover{filter:brightness(1.25);transform:translateY(-1px)}
+button:active{transform:scale(.97)}
+button.gold,#invite{background:linear-gradient(#f3d493,#e5b769);color:#2c1e12;border-color:#ffde9c}
+#view,#shade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#view{cursor:grab}
+#view:active{cursor:grabbing}
+#shade{background:linear-gradient(#080611bd,transparent 22%,transparent 68%,#090712c9 100%),radial-gradient(ellipse,#0000 50%,#07041255);pointer-events:none}
+header,footer{position:fixed;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+header{top:3.6%}
+footer{bottom:4.5%;align-items:flex-end}
+button,nav,#raiseBox{pointer-events:auto}
+.brand,nav,.sub,.balance,#invite,#actions,.tag,#pot,.cards,#raiseBox{display:flex;align-items:center}
+.brand{font:clamp(25px,2.3vw,40px)/1 Wicklow,Georgia;gap:15px;text-shadow:0 2px 7px #000}
+.logo,.mark{font:48px/1 Georgia;color:var(--gold)}
+.sub,#who,#status{font:13px DM,Arial;letter-spacing:.3px}
+.sub{gap:8px;margin-top:6px;color:#f9efdf}
+i{background:#8ddcac;width:7px;height:7px;display:inline-block;border-radius:100%;box-shadow:0 0 10px #96ffbd70}
+.sep{color:var(--gold)}
+nav,#actions{gap:10px}
+nav button{padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%}
+#invite{gap:10px;width:auto;border-radius:30px;padding:0 20px}
+svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#labels,#pot,#boardReadout,#hand{pointer-events:none}
+.tag,#pot,#reset,#toast,#boardReadout{position:fixed;transform:translate(-50%,-50%)}
+.tag,#pot{border:1px solid #fbe1b833;border-radius:30px;background:#100e17db;box-shadow:0 4px 15px #08031145;padding:6px 17px 6px 6px;gap:10px;font-size:14px;white-space:nowrap}
+.tag.playing{border-color:var(--gold);box-shadow:0 0 14px #ffcd8544}
+.avatar{display:grid;place-items:center;height:36px;width:36px;border-radius:100%;background:var(--tint);font:22px Wicklow}
+.tag small{display:block;color:var(--gold);font-size:12px;margin-top:1px}
+#pot{font-size:14px;padding:6px 15px;gap:7px;background:#100e1ae3}
+#pot b{color:var(--gold)}
+#toast,#reset,#boardReadout{top:16%;left:50%;text-align:center}
+#toast:not(:empty),#boardReadout:not(:empty){padding:10px 18px;border-radius:18px;background:#100e17ed}
+#reset{top:23%;border-radius:25px;z-index:2}
+#player{text-shadow:0 2px 7px #000}
+#who{font-size:17px}
+.balance{font:36px Wicklow;gap:11px}
+.chip{display:block;width:26px;height:26px;border-radius:100%;border:3px dashed #3f2a1a;background:var(--gold);outline:2px solid var(--gold);box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 0 3px #805127}
+#hand{position:absolute;bottom:-5vh;left:50%;transform:translateX(-50%);display:flex}
+.card{background:linear-gradient(135deg,#fffef4,#ebe2d1);box-shadow:0 4px 18px #0008,inset 0 0 0 1px #fff;color:#161524;border-radius:8%;width:1em;height:1.43em;position:relative;font:bold clamp(76px,8vw,13vh)/.98 Arial;transform:rotate(-10deg);padding:.08em}
+.card+.card{transform:rotate(10deg);margin-left:-.17em}
+.card span{display:block;font-size:.32em}
+.card em{position:absolute;right:12%;bottom:20%;font:normal .58em Georgia}
+.red{color:#b5232c}
+#controls{position:relative;text-align:right;max-width:38vw}
+#status{margin-bottom:10px;text-shadow:0 1px 5px black;color:#ffdfa4;font-size:15px}
+#actions{justify-content:flex-end}
+#actions button{min-width:clamp(82px,7.7vw,138px);height:52px;font-size:16px}
+#raiseBox{position:absolute;bottom:105%;right:0;background:var(--glass);padding:10px;gap:10px;border-radius:15px}
+input{padding:12px;background:#ffffff0c;border-radius:9px;border:1px solid #ffffff42;min-width:0;user-select:text}
+#size{width:85px}
+#amount{accent-color:var(--gold);width:130px;padding:0}
+dialog{width:min(390px,94vw);border:1px solid #cdb38d55;background:#18161f;border-radius:22px;padding:30px;color:inherit;text-align:center}
+dialog::backdrop{background:#05031288;backdrop-filter:blur(5px)}
+dialog p{line-height:1.55;color:#d6cfd1}
+h1{font:34px Wicklow;margin:12px 0}
+dialog button,dialog input{margin-top:10px;width:100%}
+label{text-align:left;display:block;margin:20px auto 8px}
+#close{position:absolute;right:10px;top:2px;width:44px;padding:0;border:0;font-size:25px;background:none}
+@media(max-width:900px){
+  #actions button{padding:0 12px;min-width:70px;height:46px;font-size:14px}
+  #controls{max-width:43vw}
+  #actions{gap:5px}
+  .tag{font-size:12px;padding:4px 12px 4px 4px;gap:6px}
+  .avatar{height:30px;width:30px}
+}
+@media(max-width:700px) and (orientation:portrait){
+  header{top:20px}.brand{font-size:22px;gap:7px}.logo{font-size:30px}.sub{font-size:11px;gap:5px}
+  nav{gap:5px}nav button,#invite{width:36px;height:36px;min-height:36px;padding:0;justify-content:center;font-size:0;gap:0}
+  #controls{max-width:none;width:100%;text-align:center}
+  #actions{justify-content:center}
+  #actions button{flex:1;max-width:240px}
+  #player{position:absolute;bottom:96px;left:3%}
+  .balance{font-size:26px}.chip{width:19px;height:19px}
+  #hand{bottom:86px}.card{font-size:15vw}
+  #raiseBox{bottom:90px;max-width:100%}
+  .tag{padding:4px 10px}.avatar{display:none}
+  #pot{font-size:12px;padding:4px 9px}
+}
+@media(max-height:510px){
+  header{top:10px}.brand{font-size:22px}.logo{font-size:32px}.sub{font-size:11px}
+  nav button,#invite{height:35px;min-height:35px;font-size:12px}
+  #actions button{min-height:33px;height:37px}
+  .card{font-size:16vh}.balance{font-size:26px}
+  .avatar{display:none}.tag{padding:3px 10px;font-size:11px}
+  #status{margin-bottom:4px;font-size:13px}
+}
+.tag>div:last-child{max-width:10vw;overflow:hidden;text-overflow:ellipsis}
+.tag small{white-space:normal}
+@media(max-aspect-ratio:1/1){
+  .tag{padding:4px 9px}
+  .tag>div:last-child{max-width:18vw}
+  .avatar{display:none}
+}
+@media(max-height:510px){
+  #controls{max-width:41vw}
+  #actions button{padding:0 9px;min-width:58px}
+  .tag{max-width:17vw}
+}
+
+.overview :is(#labels,#pot,footer,#boardReadout,header,#shade){display:none}
+.overview #reset{top:auto;bottom:1%}
+
+#legend{display:flex;justify-content:space-around;gap:5px;margin:14px 0}
+#legend span{display:grid;gap:5px;justify-items:center;font-size:13px}
+#legend b{width:32px;height:32px;background:var(--chip);border:4px dashed #fff6ebaa;outline:2px solid var(--chip);border-radius:50%;box-shadow:inset 0 0 0 2px #0003}
+#legend small{color:#d6cfd1}
+#buyRow{margin:14px 0}
+#boardReadout:not(:empty){white-space:pre-line;top:13%;font-size:14px;color:#ffe5ae;line-height:1.4;border:1px solid #c7b27a66}
+#status{white-space:pre-line;overflow-wrap:anywhere}
+#size{width:92px}
+#hand.oma .card{font-size:min(7.4vw,12.5vh)}
+#hand.oma .card+.card{margin-left:-.28em}
+#hand.oma .card:nth-child(2){transform:rotate(-3deg) translateY(-5%)}
+#hand.oma .card:nth-child(3){transform:rotate(3deg) translateY(-5%)}
+.marker{font-size:10px;color:#ffe9b8;margin-left:5px}
+.zyn{color:#8cf3ae}
+#actions button{padding-inline:clamp(8px,1vw,19px)}
+@media(max-width:900px){
+  #boardReadout:not(:empty){font-size:12px;top:13%;padding:5px 10px}
+  #actions button{font-size:13px}
+}
+@media(max-width:700px) and (orientation:portrait){
+  #hand.oma{left:63%}
+  #hand.oma .card{font-size:15vw}
+  #who{font-size:13px;max-width:28vw;overflow-wrap:anywhere}
+  .balance{font:18px DM;gap:6px}
+  #status{font-size:13px}
+  #boardReadout:not(:empty){width:max-content;max-width:97%;top:13.4%}
+  #actions button{font-size:13px}
+  #actions button:only-child{min-width:160px}
+  .tag{padding-inline:6px}
+  .tag small{font-size:10px}
+  .marker{font-size:9px}
+  .sub{gap:4px}
+}
+@media(max-height:510px){
+  #boardReadout:not(:empty){top:8%;font-size:10px}
+  #actions button{min-width:46px;padding-inline:6px;font-size:12px}
+  #status{font-size:12px}
+}
+
+@media(max-width:700px) and (orientation:portrait){
+  #hand{bottom:110px}
+  #status{max-height:96px;overflow:auto;pointer-events:auto;background:#12111aab;border-radius:10px;padding:4px 6px}
+  #controls:has(#actions button:only-child) #status{max-height:54px}
+  #player{bottom:117px}
+  #raiseBox{bottom:99px;z-index:1}
+}

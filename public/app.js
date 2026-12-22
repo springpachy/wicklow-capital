@@ -1,0 +1,370 @@
+import {sessionBook} from './book.js'
+import {chips,BUY_IN,money,validAmount} from './stakes.js'
+import * as T from 'three'
+import {scene} from './model.js'
+import {buildRoom,tableArea} from './room.js'
+import {buildTable,syncTable,seats,angle} from './table.js'
+
+const $=id=>document.getElementById(id)
+const canvas=$('view')
+const camera=new T.PerspectiveCamera(54,1,.02,18)
+const renderer=new T.WebGLRenderer({canvas,antialias:true})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+renderer.shadowMap.autoUpdate=false
+buildRoom()
+buildTable()
+
+let overview=false
+let state, yaw=0, pitch=0, drag, frame, socket, audio, muted=false
+let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
+const ledger=sessionBook(send)
+const seatKey=code=>'wicklow-seat-'+code
+let token=sessionStorage.getItem(seatKey(room)) || Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+let buyIn=BUY_IN
+const pretty=money
+function markers(g,i,parent){
+  if(g.dealer===i)parent.append(el('span','D','marker'))
+  if(g.zyn===i)parent.append(el('span','ZYN','marker zyn'))
+}
+for(const chip of chips){
+  const item=el('span')
+  item.style.setProperty('--chip',chip.color)
+  item.append(el('b'),chip.label,el('small',chip.name))
+  $('legend').append(item)
+}
+const tags=[]
+function el(tag,text,cls){
+  const e=document.createElement(tag)
+  if(text!==undefined) e.textContent=text
+  if(cls) e.className=cls
+  return e
+}
+function place(e,x,y,z){
+  const v=new T.Vector3(x,y,z).add(tableArea.position).project(camera)
+  e.hidden=Math.abs(v.x)>1.15 || Math.abs(v.y)>.96 || v.z>1
+  const pad=e.offsetWidth/2+6
+  e.style.left=Math.max(pad,Math.min(innerWidth-pad,(v.x+1)*innerWidth/2))+'px'
+  e.style.top=(1-v.y)*50+'%'
+}
+function render(){
+  frame=null
+  const [x,z]=seats[state?.you||0]
+  const a=angle([x,z])
+  const narrow=innerWidth/innerHeight<1
+  if(overview){
+    // From the fireplace/window corner looking diagonally toward the side wall.
+    camera.position.set(narrow?1.94:1.44,2.38,narrow?-1.88:-1.18)
+    camera.rotation.set(-.534+pitch,(narrow?2.31:2.46)+yaw,0,'YXZ')
+  }else{
+    const distance=narrow?1.49:1.05+Math.abs(Math.sin(a))*.19
+    camera.position.set(Math.sin(a)*distance,narrow?1.75:1.45,Math.cos(a)*distance).add(tableArea.position)
+    camera.rotation.set(-(narrow?.604:.468)+pitch,a+yaw,0,'YXZ')
+  }
+  camera.updateMatrixWorld()
+  renderer.render(scene,camera)
+  for(const [i,tag] of tags){
+    const [sx,sz]=seats[i]
+    const index=(i-state.you+8)%8
+    if(yaw || pitch) place(tag,sx,1.055,sz)
+    else {
+      const portrait=innerWidth/innerHeight<.98
+      const [left,top]=portrait?
+        [[0,0],[13,61],[12,38],[21,25],[50,20],[79,25],[88,38],[87,61]][index]:
+        [[0,0],[9,68],[12,42],[27,31],[50,23],[73,31],[88,42],[91,68]][index]
+      tag.hidden=false
+      tag.style.left=left+'%'
+      tag.style.top=top+'%'
+    }
+  }
+  if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
+}
+function draw(){if(!frame) frame=requestAnimationFrame(render)}
+function resize(){
+  camera.aspect=innerWidth/innerHeight
+  camera.fov=camera.aspect<1?67:Math.max(56,Math.min(66,89/camera.aspect))
+  camera.updateProjectionMatrix()
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+  renderer.setSize(innerWidth,innerHeight,false)
+  draw()
+}
+addEventListener('resize',resize)
+resize()
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  drag=[e.clientX,e.clientY,yaw,pitch]
+}
+canvas.onpointermove=e=>{
+  if(!drag)return
+  yaw=drag[2]+(e.clientX-drag[0])*.005
+  pitch=Math.min(1.36,Math.max(-.91,drag[3]+(e.clientY-drag[1])*.004))
+  $('reset').hidden=false
+  draw()
+}
+canvas.onlostpointercapture=()=>drag=null
+function changeView(wide){
+  overview=wide
+  yaw=pitch=0
+  document.body.classList.toggle('overview',wide)
+  $('reset').textContent=wide?'Return to seat':'↺ Center view'
+  $('reset').hidden=!wide
+  draw()
+}
+function center(){changeView(false)}
+$('corner').onclick=()=>{dialog.close();changeView(true)}
+$('reset').onclick=center
+function chime(){
+  if(!audio||muted)return
+  const osc=audio.createOscillator(),vol=audio.createGain()
+  osc.connect(vol).connect(audio.destination)
+  osc.frequency.value=620
+  vol.gain.setValueAtTime(.08,audio.currentTime)
+  vol.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.18)
+  osc.start();osc.stop(audio.currentTime+.19)
+}
+addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()})
+$('sound').onclick=()=>{
+  muted=!muted
+  $('sound').ariaLabel=muted?'Enable sound':'Mute sound'
+  $('waves').setAttribute('d',muted?'M16 10l5 5m0-5-5 5':'M16 8q4 4 0 8M19 5q7 7 0 14')
+  chime()
+}
+
+function send(type,extra={}){
+  if(socket.readyState===1) socket.send(JSON.stringify({type,...extra}))
+}
+function action(text,click,primary=false){
+  const b=el('button',text,primary?'gold':'')
+  b.onclick=click
+  $('actions').append(b)
+  return b
+}
+function controls(g){
+  $('actions').replaceChildren()
+  const raise=$('raiseBox')
+  raise.hidden=true
+  if(g.ledger.closed){
+    $('status').textContent='Session closed'
+    action('Final ledger',ledger.open,true)
+    return
+  }
+  const online=g.players.filter(p=>p?.online).length
+  const me=g.players[g.you]
+  const funded=g.players.filter(p=>p?.online && (p.stack || (!g.room && p!==me))).length
+  const busted=!me.stack && (g.turn<0 || !me.cards.length)
+  let status=g.street+'  ·  '
+  if(g.turn<0){
+    status=g.result || online+' of 8 seated'
+    if(busted)action('Buy back in',rebuy,true)
+    else if(online<2) action('Invite friends',invite,true)
+    else if(funded<2)status+=' · Waiting for buy-in'
+    else action(g.number?'Next hand':'Deal cards',()=>send('deal'),true)
+  }else if(g.you!==g.turn){
+    status+=g.players[g.turn].name+' to act'
+    if(!me.cards.length)status=busted?'Sitting out':'Joining next hand'
+    if(busted)action('Buy back in',rebuy,true)
+  }else{
+    status+='Your turn'
+    const {call,min,max,raise:canRaise}=g.options
+    action('Fold',()=>send('fold'))
+    action(call?'Call '+money(call):'Check',()=>send('call'),!canRaise)
+    if(canRaise){
+      const verb=g.price?'Raise':'Bet'
+      const button=action(verb,()=>{
+        if(raise.hidden){
+          raise.hidden=false
+          button.textContent=verb+' '+money(min)
+          check.textContent='Cancel'
+        }else send('raise',{to:+$('amount').value})
+      },true)
+      const check=$('actions').children[1]
+      check.onclick=()=>{
+        if(raise.hidden) send('call')
+        else controls(g)
+      }
+      const slider=$('amount'),size=$('size')
+      slider.min=min;slider.max=max
+      size.min=min/100;size.max=max/100
+      $('all').textContent=max<me.stack+me.bet?'Pot':'All in'
+      const set=n=>{
+        const value=Math.round(Math.max(min,Math.min(max,n)))
+        slider.value=value
+        size.value=(value/100).toFixed(2)
+        button.textContent=verb+' '+money(value)
+      }
+      slider.value=min
+      size.value=(min/100).toFixed(2)
+      slider.oninput=()=>set(+slider.value)
+      size.onchange=()=>set(+size.value*100)
+      $('all').onclick=()=>set(max)
+    }
+  }
+  $('status').textContent=status
+}
+function show(g){
+  if(state?.room!==g.room)center()
+  if(g.turn===g.you && state?.turn!==g.you)chime()
+  state=g
+  if(g.room){
+    sessionStorage.setItem(seatKey(g.room),token)
+    localStorage.setItem(seatKey(g.room),token)
+  }
+  $('invite').hidden=!!g.ledger.closed
+  if(g.ledger.closed && dialog.open)dialog.close()
+  ledger.update(g)
+  const me=g.players[g.you]
+  $('who').textContent=me.name+(me.folded?' · Folded':'')
+  markers(g,g.you,$('who'))
+  $('stack').textContent=pretty(me.stack)
+  $('hand').classList.toggle('oma',me.cards.length===4)
+  $('stakes').textContent=g.trigger?'PLO · 50¢ ante':'10¢ / 20¢ blinds'
+  $('boardReadout').textContent=g.trigger?'Double-board PLO · '+g.trigger:
+    g.queued?'Suited flop · PLO bomb pot next':''
+  $('mode').textContent=g.room?'Private table':'Practice'
+  $('pot').hidden=!g.pot
+  $('pot').replaceChildren('Pot',el('b',pretty(g.pot)))
+  $('hand').replaceChildren()
+  for(const [rank,suit] of me.cards){
+    const c=el('div',undefined,'card'+('hd'.includes(suit)?' red':''))
+    const symbol='♠♥♣♦'['shcd'.indexOf(suit)]
+    c.append(el('span',rank==='T'?'10':rank),el('span',symbol),el('em',symbol))
+    $('hand').append(c)
+  }
+  $('hand').style.opacity=me.folded?.48:1
+  $('labels').replaceChildren()
+  tags.length=0
+  g.players.forEach((p,i)=>{
+    if(!p||i===g.you)return
+    const tag=el('div',undefined,'tag'+(i===g.turn?' playing':''))
+    const avatar=el('div',[...p.name][0].toUpperCase(),'avatar')
+    avatar.style.setProperty('--tint',['#84483e','#50556f','#536a68','#786043'][(i+Math.floor(i/2))%4])
+    let desc=p.online?pretty(p.stack):'Away'
+    if(p.folded) desc='Folded'
+    else if(p.bet) desc+=' · '+money(p.bet)+' in'
+    const detail=el('div',p.name)
+    if(g.street==='Showdown' && !p.folded && p.cards.length){
+      desc=p.cards.map(c=>(c[0]==='T'?'10':c[0])+'♠♥♣♦'['shcd'.indexOf(c[1])]).join(' ')
+    }
+    markers(g,i,detail)
+    detail.append(el('small',desc))
+    tag.append(avatar,detail)
+    tags.push([i,tag])
+    $('labels').append(tag)
+  })
+  controls(g)
+  syncTable(g)
+  renderer.shadowMap.needsUpdate=true
+  draw()
+}
+
+const dialog=$('dialog')
+function modal(title,desc,primary,submit,opts={}){
+  const menu=title==='Table menu'
+  $('corner').hidden=!menu
+  $('bombPractice').hidden=!menu || !!room
+  $('buyRow').hidden=!opts.buy
+  $('buy').disabled=!opts.buy
+  $('buy').value=(buyIn/100).toFixed(2)
+  $('legend').hidden=!menu && !opts.buy
+  $('title').textContent=title
+  $('desc').textContent=desc
+  $('primary').textContent=primary
+  $('link').hidden=!opts.share
+  $('link').value=location.href
+  $('nameRow').hidden=!opts.name
+  $('name').required=!!opts.name
+  $('name').value=name
+  $('other').hidden=!opts.other
+  $('other').textContent=opts.other||''
+  $('other').onclick=opts.run||null
+  $('form').onsubmit=e=>{
+    e.preventDefault()
+    if(opts.buy){
+      const cents=Math.round(Number($('buy').value)*100)
+      if(!validAmount(cents))return
+      buyIn=cents
+    }
+    if(opts.name){
+      name=$('name').value.trim()
+      if(!name)return
+      localStorage.setItem('nickname',name)
+    }
+    submit()
+  }
+  if(!dialog.open)dialog.showModal()
+  if(opts.name)$('name').focus()
+}
+function rebuy(){
+  modal('Buy back in','Choose a fresh stack for the next deal.','Buy in',()=>{
+    send('rebuy',{buyIn})
+    dialog.close()
+  },{buy:true})
+}
+function practice(bomb=false){
+  room=''
+  history.replaceState(null,'',location.pathname)
+  dialog.close()
+  send('practice',{token,name:'You',buyIn,bomb:bomb===true})
+}
+$('close').onclick=()=>dialog.close()
+dialog.onclose=()=>{if(!state && socket.readyState===1)practice()}
+function invite(){
+  if(room){
+    const local=['127.0.0.1','localhost'].includes(location.hostname)
+    modal('Invite friends',local?'This link works on this computer only. Host the game online to invite remote players.':'Anyone with this link can take an open seat. Up to eight players can join.', 'Copy invite link',async()=>{
+      try{await navigator.clipboard.writeText(location.href);$('primary').textContent='Copied!'}
+      catch{$('link').select();$('primary').textContent='Select and copy link'}
+    },{share:true})
+  }else{
+    modal('Start a private table','Invite up to seven friends. Each player chooses their own buy-in. Blinds are 10¢ / 20¢.','Create table',()=>send('create',{name,token,buyIn}),{name:true,buy:true})
+  }
+}
+$('invite').onclick=invite
+function freshPractice(bomb){
+  modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against three computer players at 10¢ / 20¢.', 'Start practice',()=>practice(bomb),{buy:true})
+}
+$('bombPractice').onclick=()=>freshPractice(true)
+$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.','Center view',()=>{
+  center();dialog.close()
+},{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
+function connect(){
+  socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)
+  socket.onopen=()=>{
+    $('toast').textContent=''
+    if(!room) practice()
+    else if(sessionStorage.getItem(seatKey(room)))send('join',{room,name,token,buyIn,resume:true})
+    else {
+      const savedSeat=localStorage.getItem(seatKey(room))
+      modal('Take a seat','Choose your play stack. Blinds are 10¢ / 20¢ and bomb pots cost 50¢ each.','Join table',()=>send('join',{room,name,token,buyIn}),{
+        name:true,buy:true,other:savedSeat?'Resume last seat':'',
+        run:()=>{token=savedSeat;send('join',{room,name,token,buyIn,resume:true})}
+      })
+    }
+  }
+  socket.onmessage=e=>{
+    const g=JSON.parse(e.data)
+    if(g.history){ledger.csv(g.history);return}
+    if(g.notice){$('toast').textContent=g.notice;return}
+    if(g.error){
+      modal('Table unavailable',g.error,'Play practice',practice)
+      return
+    }
+    const created=!room && !!g.room
+    if(created||!state)dialog.close()
+    room=g.room
+    if(created)history.replaceState(null,'','#'+room)
+    show(g)
+    if(created)invite()
+  }
+  socket.onclose=e=>{
+    if(e.code===4001){
+      $('toast').textContent='Your seat is open in another tab.'
+      $('actions').replaceChildren()
+      return
+    }
+    $('toast').textContent='Reconnecting…'
+    $('actions').replaceChildren()
+    setTimeout(connect,1600)
+  }
+}
+connect()

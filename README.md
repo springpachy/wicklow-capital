@@ -1,1 +1,55 @@
-# wicklow-capital
+﻿# Wicklow Capital
+
+First-person Texas Hold’em and double-board pot-limit Omaha for two to eight friends, using play chips. The table and room are built in Three.js. The Node server deals cards, validates bets, resolves side pots and only sends hidden cards to their owner.
+
+See [project progress](PROGRESS.md) for the current features, verification and limitations.
+
+## Run locally
+
+Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open [the local table](http://127.0.0.1:3000). Run `npm test` to check dealing, turn order and payouts.
+
+- Practice starts on the flop against three computer players. Drag to look around and choose **Center view** to face the table again. In the table menu, choose **View from back corner** for a view of the layout. Choose **Return to seat** to resume.
+- Choose **Invite friends**, enter a name and create a private table. Copy the link and open it in a second tab to test locally. A loopback address only works on your computer.
+- Anyone with the link can join an open seat. Choose **Deal cards** when everyone is present. Late arrivals play the next hand.
+- Each player chooses a play-money buy-in in dollars and cents. The default is $20. A player with an empty stack can choose **Buy back in** or sit out. Bots refill automatically.
+- Blinds stay at 10¢ / 20¢. The cream chips are worth 10¢, pink 25¢, blue $1 and purple $5. Stack totals include leftover cents and the display caps each physical pile at 20 chips. Raise amounts are totals for the current round.
+- Refresh the original tab to reconnect. After closing the tab, reopen the invite in the same browser profile and choose **Resume last seat**. A disconnected player checks or folds after 15 seconds on their turn when other players remain connected.
+
+## Settle a session
+
+Open **Ledger** in the top bar at any time. Each player's net combines completed Hold’em and PLO hands. During a hand, the stack and committed amounts together account for that player's balance.
+
+1. Finish the hand. The host chooses the banker and the settlement method. If the bank already collected the buy-ins, use **Buy-ins collected upfront** to return each player's full remaining stack. Otherwise choose **Settle net at the end** to collect losses and pay winnings.
+2. Check the preview. A $20 buy-in and $27 final stack mean a $27 cash-out with prepaid buy-ins or a $7 payment under net settlement.
+3. Choose **End session** and confirm to lock the game and the amounts. The game blocks closing while a hand is active or if the totals disagree.
+4. The host or banker can check payments off as they happen. **Copy payouts** gives a list with directions and amounts. **Export CSV** includes the player summary, individual buy-ins and rebuys, and each completed hand's net changes. The game records payments manually and does not transfer funds.
+
+Private tables save to the server's ignored `.sessions/` directory. Keep these snapshots private because they include seat credentials and the current deal. The browser remembers the last private seat for each room. Practice games reset when reloaded.
+
+## House rules
+
+- A Hold’em flop with all three cards of one suit queues a fresh double-board PLO bomb pot for the next deal. Finish the current hand first.
+- The green ZYN marker starts one occupied seat counterclockwise from the first dealer. When the dealer reaches it, that deal is a bomb pot. After the hand the marker moves one occupied seat counterclockwise. A suited-flop trigger alone leaves the marker in place. If both triggers coincide, play a single bomb pot. With only two players the two buttons meet on every subsequent deal.
+- Each player antes two pink chips (50¢) or their remaining stack if short. Everyone gets four cards. Both flops are dealt before betting begins. The **Pot** button sets the largest legal pot-limit bet or raise.
+- Use exactly two hole cards and three community cards per board. Each pot is split between A and B, with any odd cent going to A. Tied winners split their share clockwise from the dealer.
+- To try this immediately, open the table menu in practice and select **Practice a PLO bomb pot**.
+
+## Host a game online
+
+One [Render free web service](https://render.com/docs/free) runs the website and WebSocket server together. After pushing the project to GitHub, choose **New → Blueprint** in the [Render dashboard](https://dashboard.render.com), connect this repo and review the free service defined in [render.yaml](render.yaml). Alternatively, choose **New → Web Service** with the following settings.
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Node |
+| Plan | Free |
+| Build | `npm ci --omit=dev` |
+| Start | `npm start` |
+| Environment variable | `HOST=0.0.0.0` |
+
+Open the deployed HTTPS URL before creating the room, then share the invite link. Render supplies the port. The free service sleeps after 15 minutes without incoming traffic and can take about a minute to wake up. The free tier has monthly usage limits. Render's free filesystem is temporary. Export the ledger before leaving a game. Restarting, redeploying or sleeping can erase the server's session files.
+
+## Room references
+
+Keep the original photos and videos in the ignored `media/` directory. The server only serves specific client files and dependencies. The game draws its own materials, card art and furniture and runs without the reference files.
+
+The far wall faces the entry, with the TV to the left of the fireplace and the ladder shelf to its right. Adjust furniture in [room.js](public/room.js), seating and felt in [table.js](public/table.js), and viewing angles in [app.js](public/app.js). Dimensions are estimates from the two photos and videos. The couch faces the fireplace and seats three along the long rail. Community cards stay in the same printed spaces from every seat.

@@ -1,0 +1,162 @@
+import {save,restore} from './storage.js'
+import http from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {randomBytes} from 'node:crypto'
+import {WebSocketServer, WebSocket} from 'ws'
+import {Game, player, practice} from './game.js'
+
+import {BUY_IN, validAmount} from './public/stakes.js'
+
+const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','table.js','model.js'].map(f=>['/'+f,'public/'+f]))
+for (const f of ['three.module.js','three.core.js']) files.set('/'+f,'node_modules/three/build/'+f)
+files.set('/rounded.js','node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js')
+for (const f of ['dm-sans','cormorant-garamond']) {
+  files.set('/'+f+'.woff2','node_modules/@fontsource/'+f+'/files/'+f+'-latin-600-normal.woff2')
+}
+const server = http.createServer(async (req,res)=>{
+  const path = req.url.split('?')[0]
+  const file = files.get(path==='/'?'/index.html':path)
+  if (!file) return res.writeHead(404).end()
+  try {
+    const data = await readFile(new URL(file,import.meta.url))
+    const type = {js:'text/javascript',css:'text/css',html:'text/html',woff2:'font/woff2'}[file.split('.').pop()]
+    res.writeHead(200,{'Content-Type':type,'Cache-Control':file.startsWith('public/')?'no-cache':'public,max-age=86400'})
+    res.end(data)
+  } catch { res.writeHead(500).end() }
+})
+
+const rooms = new Map()
+const wss = new WebSocketServer({server,maxPayload:1024})
+function send(ws,data) {
+  if (ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify(data))
+}
+
+function update(g) {
+  clearTimeout(g.timer)
+  const saved=g.code?save(g):true
+  g.players.forEach((p,i)=>{
+    if (p?.socket) send(p.socket,{...g.view(i),room:g.code || '',saved})
+  })
+  const p = g.players[g.turn]
+  if (p?.bot) {
+    g.timer = setTimeout(()=>{
+      const {min,raise,call} = g.options(g.turn)
+      const roll = Math.random()
+      const action = call>30 && roll<.28 ? 'fold' : raise && roll>.86 && g.price<40 ? 'raise' : 'call'
+      g.act(g.turn,action,min)
+      update(g)
+    },650)
+  } else if (p && !p.online) {
+    g.timer = setTimeout(()=>{
+      g.act(g.turn,g.options(g.turn).call?'fold':'call')
+      update(g)
+    },15000)
+  }
+}
+
+function detach(ws) {
+  const g = ws.game
+  if (!g) return
+  const p = g.players[ws.seat]
+  ws.game = null
+  if (p?.socket!==ws) return
+  p.socket = null
+  p.online = false
+  if (g.players.some(q=>q?.socket)) update(g)
+  else {
+    clearTimeout(g.timer)
+    if (g.code && save(g))g.expire=setTimeout(()=>rooms.delete(g.code),60000)
+  }
+}
+
+function join(ws,msg) {
+  const name = String(msg.name||'').trim().slice(0,16) || 'You'
+  const token = String(msg.token||'')
+  if (!/^[a-f0-9]{32}$/.test(token)) return
+  const buyIn=msg.buyIn===undefined?BUY_IN:msg.buyIn
+  if(!validAmount(buyIn))return send(ws,{error:'Enter a positive buy-in in dollars and cents.'})
+  let g,seat = 0
+  if (msg.type==='practice') g = practice(name,buyIn,msg.bomb===true)
+  else if (msg.type==='create') {
+    g = new Game()
+    g.code = randomBytes(12).toString('hex')
+    rooms.set(g.code,g)
+  } else {
+    g = rooms.get(msg.room) || restore(msg.room)
+    if (!g) return send(ws,{error:'This table has closed. Ask for a fresh link.'})
+    const account=g.ledger.accounts.find(r=>r.token===token)
+    if(!account && (msg.resume || g.ledger.closed))
+      return send(ws,{error:'This seat is unavailable. Check your original table tab.'})
+    if(!account && g.ledger.accounts.some(r=>r.name.toLowerCase()===name.toLowerCase()))
+      return send(ws,{error:'That name is already on the ledger. Use a different name or return to your original tab.'})
+    seat=g.players.findIndex(p=>p?.token===token)
+    if(seat<0){
+      seat=[0,4,2,6,1,5,3,7].find(i=>!g.players[i])
+      if(seat===undefined && !g.playing){
+        const away=g.players.findIndex(p=>!p.online && p.id!==0)
+        if(away>=0){
+          seat=away
+          g.players[seat]=null
+        }
+      }
+      if(seat===undefined)return send(ws,{error:'All eight seats are taken.'})
+      if(account)g.players[seat]={...player(account.name,false,account.balance),id:account.id}
+    }
+    rooms.set(g.code,g)
+  }
+  detach(ws)
+  clearTimeout(g.expire)
+  ws.game = g
+  ws.seat = seat
+  const p = g.players[seat] ??= player(name,false,buyIn)
+  if(p.socket && p.socket!==ws){
+    p.socket.game=null
+    p.socket.close(4001,'Seat resumed')
+  }
+  Object.assign(p,{online:true,socket:ws,token})
+  g.ledger.enroll(p)
+  update(g)
+}
+
+wss.on('connection',ws=>{
+  ws.alive = true
+  ws.on('pong',()=>ws.alive=true)
+  ws.on('error',()=>ws.terminate())
+  ws.on('close',()=>detach(ws))
+  ws.on('message',data=>{
+    let msg
+    try { msg = JSON.parse(data) } catch { return }
+    if (!msg || typeof msg!=='object') return
+    if (['practice','create','join'].includes(msg.type)) return join(ws,msg)
+    const g = ws.game
+    if (!g) return
+    const actor=g.players[ws.seat].id
+    if(msg.type==='history'){
+      send(ws,{history:g.ledger.hands})
+      return
+    }
+    if(msg.type==='endSession' || msg.type==='mark'){
+      const ok=msg.type==='endSession'
+        ? g.ledger.close(g,actor,msg.bank,msg.mode)
+        : g.ledger.mark(actor,msg.id,msg.value)
+      if(ok)update(g)
+      else send(ws,{notice:'Ledger update declined. Only the host can close a balanced session between hands.'})
+      return
+    }
+    if(g.ledger.closed)return
+    if(msg.type==='rebuy'){
+      if(g.rebuy(ws.seat,msg.buyIn))update(g)
+      return
+    }
+    if (msg.type==='deal' ? g.deal() : g.act(ws.seat,msg.type,msg.to)) update(g)
+  })
+})
+setInterval(()=>{
+  for (const ws of wss.clients) {
+    if (!ws.alive) ws.terminate()
+    else { ws.alive=false; ws.ping() }
+  }
+},25000).unref()
+server.listen(process.env.PORT || 3000,process.env.HOST || '127.0.0.1',()=>{
+  console.log('Wicklow Capital listening on port '+server.address().port)
+})

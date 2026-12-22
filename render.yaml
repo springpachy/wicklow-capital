@@ -1,0 +1,10 @@
+﻿services:
+  - type: web
+    name: wicklow-capital
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

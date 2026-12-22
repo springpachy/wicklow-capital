@@ -1,0 +1,102 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='27' font-size='32' fill='%23eaba72'%3E♠%3C/text%3E%3C/svg%3E">
+<title>Wicklow Capital • Hold’em</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
+<link rel="stylesheet" href="/book.css">
+</head>
+<body>
+<canvas id="view" aria-label="Poker room. Drag to look around."></canvas>
+<div id="shade"></div>
+<div id="labels"></div>
+<header>
+  <div class="brand"><span class="logo">♠</span><div>Wicklow Capital
+    <div class="sub"><i></i><span id="mode">Practice</span><span class="sep">·</span><span id="stakes">10¢ / 20¢ blinds</span></div>
+  </div></div>
+  <nav>
+    <button id="openBook" aria-label="Session ledger" title="Session ledger"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h4"/></svg><span>Ledger</span></button>
+    <button id="invite"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2M20 7v7m-3-3.5h6"/></svg>Invite friends</button>
+    <button id="sound" aria-label="Mute sound" title="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+    <button id="settings" aria-label="Table menu" title="Table menu"><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg></button>
+  </nav>
+</header>
+<button id="reset" hidden>↺ Center view</button>
+<div id="toast" role="status"></div>
+<div id="boardReadout" aria-live="polite"></div>
+<div id="pot" hidden></div>
+<footer>
+  <div id="player">
+    <div id="who">You</div>
+    <div class="balance"><span class="chip"></span><span id="stack"></span></div>
+  </div>
+  <div id="hand"></div>
+  <div id="controls">
+    <div id="status" aria-live="polite">Connecting…</div>
+    <div id="actions"></div>
+    <div id="raiseBox" hidden>
+      <input id="amount" type="range" aria-label="Raise amount">
+      $<input id="size" type="number" step="0.01" aria-label="Bet total in dollars">
+      <button id="all">All in</button>
+    </div>
+  </div>
+</footer>
+<dialog id="dialog">
+  <form id="form">
+    <button type="button" id="close" aria-label="Close">×</button>
+    <div class="mark">♠</div>
+    <h1 id="title"></h1>
+    <p id="desc"></p>
+    <label id="nameRow">Your name<input id="name" maxlength="16" required placeholder="Enter a name" autocomplete="nickname"></label>
+    <div id="legend"></div>
+    <label id="buyRow">Buy-in in play dollars<input id="buy" type="number" min="0.01" step="0.01" inputmode="decimal" value="20" required></label>
+    <input id="link" readonly aria-label="Invite link" hidden>
+    <button class="gold" id="primary"></button>
+    <button type="button" id="bombPractice" hidden>Practice a PLO bomb pot</button>
+    <button type="button" id="corner" hidden>View from back corner</button>
+    <button type="button" id="other" hidden></button>
+  </form>
+</dialog>
+<dialog id="book" aria-labelledby="bookTitle">
+  <button type="button" id="bookClose" aria-label="Close ledger">×</button>
+  <small id="bookDate"></small>
+  <h1 id="bookTitle">Session ledger</h1>
+  <div id="bookStats"></div>
+  <div id="bookNotice" role="status"></div>
+  <div class="scrollTable">
+    <table>
+      <thead><tr><th>Player</th><th>Total in</th><th>Hold’em</th><th>PLO</th><th id="stackTitle">Stack</th><th>Net</th></tr></thead>
+      <tbody id="accounts"></tbody>
+    </table>
+  </div>
+  <details id="funding"><summary>Buy-ins &amp; rebuys</summary><div id="entries"></div></details>
+  <section id="settle">
+    <div id="setup">
+      <label>Banker<select id="bank"></select></label>
+      <label>Settlement<select id="method">
+        <option value="prepaid">Buy-ins collected upfront</option>
+        <option value="net">Settle net at the end</option>
+      </select></label>
+    </div>
+    <h2 id="payoutTitle"></h2>
+    <p id="bankNote"></p>
+    <div id="payments"></div>
+    <div id="confirmEnd" hidden>
+      <p>Close the table and lock these amounts? Everyone will see the final ledger.</p>
+      <button id="lock" class="gold">Close &amp; lock amounts</button>
+      <button id="cancelEnd">Keep playing</button>
+    </div>
+  </section>
+  <div class="bookButtons">
+    <button id="csv">Export CSV</button>
+    <button id="copyPayments">Copy payouts</button>
+    <button id="endSession" class="gold">End session</button>
+  </div>
+  <textarea id="copyFallback" readonly hidden aria-label="Payout list"></textarea>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

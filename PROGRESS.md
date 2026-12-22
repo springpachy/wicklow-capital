@@ -1,0 +1,37 @@
+﻿# Wicklow Capital progress
+
+Updated December 22, 2026
+
+The game runs locally for practice or private sessions with two to eight friends. See the [README](README.md) for setup, house rules and banker instructions.
+
+## Room and table
+
+- Rebuilt the room from the group's photos and videos with Three.js. The couch faces the fireplace and sits perpendicular to the window. The long rail runs parallel to the couch. The kitchen doorway is centered behind it with a pull-up bar across the opening and a floor lamp to the left.
+- Modeled the navy folding table with its padded rail, silver cup holders, cream spade pattern, queens, printed card spaces and fold seam. The room includes the TV, shelf, paneling, patio, cushions and throw.
+- Each player has a seat perspective. Drag to look around, center the view or inspect the room from the back corner. Dimensions are estimates. Reference media stays local.
+
+## Gameplay
+
+- Private invite links, practice bots, seat recovery and server-side dealing. Only the owner receives their hidden cards before showdown.
+- No-limit Hold’em with 10¢ / 20¢ blinds. Players can choose individual play-money buy-ins and buy back in after busting. The default is $20. Cream, pink, blue and purple chips are worth 10¢, 25¢, $1 and $5.
+- Two triggers for double-board pot-limit Omaha. A same-suit Hold’em flop queues the next hand. When the dealer reaches the green ZYN marker, that deal is a bomb pot and ZYN moves one occupied seat counterclockwise afterward.
+- Two pinks per player, four hole cards and two labeled boards. The server enforces pot limits and the two-hole-card rule, then divides side pots, ties and odd cents.
+
+## Session ledger
+
+- One account per player records deposits, rebuys, Hold’em and PLO results, stack, amount committed and net across the session. A vacated seat can be reused without losing the previous player's results.
+- The host chooses the banker and whether to return full prepaid stacks or settle only net changes. Closing requires a completed hand and matching totals. The checklist tracks who pays whom, how much and which transfers are done.
+- Copy the list or export the summary, buy-in history and hand results to CSV. The game does not move money.
+- Private sessions save locally outside the web root. Practice is temporary. Session files, photos, videos, browser previews and installed dependencies are excluded from Git.
+
+## Verification
+
+- All 10 Node tests passed, covering betting, private cards, blinds, both bomb-pot triggers, Omaha selection, pot limits, side pots, rebuys, seat reuse, ledger reconciliation and closing permissions.
+- Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
+- Checked settlement preview, a separate banker, shared paid status, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session and the saved payment status from disk.
+
+## Remaining work
+
+- Hosting is configured in [render.yaml](render.yaml). The online service has not been deployed or tested with remote players. The free host uses temporary storage. Add durable storage before relying on server saves across restarts there.
+- Returning to a seat depends on the original browser profile retaining its seat credential. Cross-device account recovery and host transfer are not implemented.
+- Verify the room dimensions and house rules with the group during a full game. With two occupied seats, the current opposite-direction rule means the buttons meet on every deal after the first collision.
