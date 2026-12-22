@@ -2,7 +2,7 @@ import {sessionBook} from './book.js'
 import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
-import {buildRoom,tableArea} from './room.js'
+import {buildRoom,tableArea,laundryHinge,doorOpen} from './room.js'
 import {buildTable,syncTable,seats,angle} from './table.js'
 
 const $=id=>document.getElementById(id)
@@ -16,7 +16,7 @@ buildRoom()
 buildTable()
 
 let overview=false, glide
-let state, yaw=0, pitch=0, zoom=1, drag, frame, socket, audio, muted=false
+let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
 const ledger=sessionBook(send)
 const seatKey=code=>'wicklow-seat-'+code
@@ -59,8 +59,30 @@ function seatAngle(){
   const turn=Math.atan2(Math.sin(to-glide.from),Math.cos(to-glide.from))
   return glide.from+turn*t*t*(3-2*t)
 }
+// The laundry room door closes or opens when it's clicked.
+let doorShut=false, swing
+const pointer=new T.Raycaster()
+function onDoor(e){
+  pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+  // Check the door alone first, then that nothing stands in front of it.
+  const hit=pointer.intersectObject(laundryHinge)[0]
+  return !!hit && !pointer.intersectObject(scene).some(o=>o.distance<hit.distance-.001 && !o.object.material.transparent)
+}
+function toggleDoor(){
+  doorShut=!doorShut
+  swing={from:laundryHinge.rotation.y,start:performance.now()}
+  draw()
+}
+function moveDoor(){
+  if(!swing)return
+  const t=Math.min(1,(performance.now()-swing.start)/550),to=doorShut?0:doorOpen
+  laundryHinge.rotation.y=swing.from+(to-swing.from)*t*t*(3-2*t)
+  renderer.shadowMap.needsUpdate=true
+  if(t===1)swing=null
+}
 function render(){
   frame=null
+  moveDoor()
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
   if(overview){
@@ -89,7 +111,7 @@ function render(){
     }
   }
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
-  if(glide)draw()
+  if(glide || swing)draw()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
 const baseFov=()=>camera.aspect<1?72:Math.max(61,Math.min(71,96/camera.aspect))
@@ -109,9 +131,18 @@ resize()
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   drag=[e.clientX,e.clientY,yaw,pitch]
+  press=[e.clientX,e.clientY]
 }
 canvas.onpointermove=e=>{
-  if(!drag)return
+  if(!drag){
+    canvas.style.cursor=onDoor(e)?'pointer':''
+    return
+  }
+  // Once the pointer has moved this far, it's a look around and not a click.
+  if(press && Math.hypot(e.clientX-press[0],e.clientY-press[1])>5){
+    press=null
+    canvas.style.cursor=''
+  }
   // Turn less per pixel when zoomed in, so the view stays easy to aim.
   const turn=Math.min(1,zoom)
   yaw=drag[2]+(e.clientX-drag[0])*.005*turn
@@ -119,7 +150,11 @@ canvas.onpointermove=e=>{
   $('reset').hidden=false
   draw()
 }
-canvas.onlostpointercapture=()=>drag=null
+canvas.onpointerup=e=>{
+  if(press && e.button===0 && onDoor(e))toggleDoor()
+  press=null
+}
+canvas.onlostpointercapture=()=>drag=press=null
 // Scroll up narrows the field of view, scroll down widens it. A trackpad pinch
 // arrives as ctrl+wheel with small deltas.
 canvas.addEventListener('wheel',e=>{

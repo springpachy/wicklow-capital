@@ -1,5 +1,5 @@
 ﻿import * as T from 'three'
-import {pi,scene,group,texture,grain,material,mesh,box,cyl,ball,plane,basic,shadow,glow,light,timber} from './model.js'
+import {pi,scene,group,texture,grain,material,mesh,box,cyl,ball,ring,plane,basic,shadow,glow,light,timber} from './model.js'
 
 const oak=timber('#79472d'), walnut=timber('#412623'), trim=0xe8d8bd, metal=0x211919
 const brass=material(0xc7934f,{metalness:.36,roughness:.38})
@@ -639,6 +639,9 @@ function sideWall(p){
 }
 // An open doorway beside the entry corner. Its white door is swung back against
 // the entry wall, and the red back door is at the far end of the laundry room.
+// The door hangs on this hinge. It starts open.
+export const laundryHinge=new T.Group()
+export const doorOpen=-1.42
 const laundryDoor=[-2.7,-1.87,2.1]
 function laundry(p){
   const [from,to,top]=laundryDoor,white=material(0xf0ece2,{roughness:.55}),steel=material(0xb9b2a6,{metalness:.4,roughness:.35})
@@ -648,8 +651,10 @@ function laundry(p){
   box(p,white,(from+to)/2,top-.008,-.065,to-from,.016,.13)
   box(p,walnut,(from+to)/2,.004,-.06,to-from,.012,.13)
   // The door's own x runs from its hinges to its handle.
-  const door=group(p,from+.02,.012,.035),wide=to-from-.03
-  door.rotation.y=-1.42
+  const door=laundryHinge,wide=to-from-.03
+  p.add(door)
+  door.position.set(from+.02,.012,.035)
+  door.rotation.y=doorOpen
   box(door,white,wide/2,top/2-.01,0,wide,top-.03,.036,.003)
   for(const side of [-1,1]){
     for(const [y,h] of [[.53,.72],[1.43,.88]])for(const e of [-1,1])
@@ -711,9 +716,245 @@ function laundry(p){
   // Its reach ends at the doorway so it can't brighten the poker room.
   light(p,0xeaf0ff,4.5,-1.95,1.95,-1.3,1.6)
 }
+// Rooms past the kitchen are lit by nothing but these colors. Each side of a
+// block gets its own shade, so the shapes still read.
+const shadedCube=new T.BoxGeometry()
+{
+  const tint=[]
+  for(const v of [.86,.8,1.08,.55,1,.7])for(let i=0;i<12;i++)tint.push(v)
+  shadedCube.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+}
+const blockColors=new Map()
+function block(p,color,x,y,z,w,h,d){
+  if(!blockColors.has(color))blockColors.set(color,basic(color,{vertexColors:true}))
+  const o=mesh(p,shadedCube,blockColors.get(color),x,y,z)
+  o.scale.set(w,h,d)
+  return o
+}
+// A cabinet door with a raised panel, facing +z. Tall ones get an arched top.
+function cabinetDoor(p,wood,x,y,z,w,h,arch=0){
+  const door=group(p,x,y,z)
+  box(door,wood,0,0,0,w,h,.02,.003)
+  const a=w/2-.05,b=h/2-.055,shape=new T.Shape()
+  shape.moveTo(-a,-b);shape.lineTo(a,-b);shape.lineTo(a,b-arch)
+  if(arch)shape.bezierCurveTo(a*.5,b-arch,a*.55,b,0,b).bezierCurveTo(-a*.55,b,-a*.5,b-arch,-a,b-arch)
+  else shape.lineTo(-a,b)
+  mesh(door,new T.ExtrudeGeometry(shape,{depth:.004,bevelThickness:.007,bevelSize:.012,bevelSegments:2,curveSegments:8}),wood,0,0,.008)
+  return door
+}
+function stool(p,x,z){
+  const o=group(p,x,0,z),wood=0xc79a63,steel=material(0xb9b2a6,{metalness:.5,roughness:.3})
+  box(o,wood,0,.665,0,.4,.035,.34,.017)
+  for(const s of [-1,1]){
+    for(const t of [-1,1]){
+      const leg=cyl(o,wood,s*.165,.325,t*.135,.017,.655)
+      leg.rotation.set(t*-.06,0,s*.06)
+    }
+    box(o,wood,s*.172,.2,0,.018,.025,.28)
+    box(o,steel,0,.25,s*.142,.34,.022,.016)
+  }
+  shadow(p,x,.006,z,.6,.55)
+}
+// The kitchen sits behind the entry wall. From the doorway, x runs from the
+// refrigerator side on the left to the office side on the right, and -z runs
+// away from the poker room. Only what can be seen through the doorway is built.
+function kitchen(p){
+  const honey=timber('#b9762f'),paint=0xc9bfb3,white=material(0xeeeae4,{roughness:.6})
+  const steel=material(0xb4aea6,{metalness:.45,roughness:.32})
+  const left=-2.65,right=1.15,back=-3.5,thick=.12,high=2.6,mid=(left+right)/2,span=right-left
+  planks(p,mid,(back-thick)/2,span,thick-back,260)
+  // The ceiling stops inside the wall so it doesn't show in the poker room.
+  box(p,0xe9dcc9,mid,high+.03,(back-thick)/2-.03,span+.2,.06,thick-back-.06)
+  box(p,paint,left-.05,high/2,back/2-.06,.1,high,-back)
+  // The back wall holds a hall doorway, a picture and a wide pass-through.
+  const hall=[-2,-1.35,2.08],pass=[-.75,1,1.02,2.12],wz=back-thick/2
+  const wall=(from,to,low,top)=>box(p,paint,(from+to)/2,(low+top)/2,wz,to-from,top-low,thick)
+  wall(left,hall[0],0,high);wall(hall[0],hall[1],hall[2],high);wall(hall[1],pass[0],0,high)
+  wall(pass[0],pass[1],0,pass[2]);wall(pass[0],pass[1],pass[3],high);wall(pass[1],right,0,high)
+  for(const [from,to] of [[left,hall[0]],[hall[1],right]])box(p,white,(from+to)/2,.05,back+.008,to-from,.1,.016)
+  // A speckled stone counter runs through the opening, with stools under it.
+  const stone=texture(1024,256,(c,w,h)=>{
+    c.fillStyle='#cdbfa8';c.fillRect(0,0,w,h)
+    for(let i=0;i<5200;i++){
+      c.fillStyle=['#a8947a66','#efe6d455','#7d6a5688','#d9b98a66'][i%4]
+      c.beginPath();c.ellipse(Math.random()*w,Math.random()*h,1+Math.random()*5,1+Math.random()*3,Math.random()*3,0,2*pi);c.fill()
+    }
+  })
+  box(p,material(0xffffff,{map:stone,roughness:.22}),.125,1.04,back+.02,1.78,.04,.68,.006)
+  stool(p,-.32,back+.42);stool(p,.5,back+.44)
+  // A dark openwork bowl sits on the counter.
+  const bowl=material(0x2b1d17,{side:T.DoubleSide,roughness:.5})
+  mesh(p,new T.CylinderGeometry(.13,.085,.075,24,1,true),bowl,.2,1.099,back-.02)
+  cyl(p,bowl,.2,1.066,back-.02,.085,.008)
+  ring(p,bowl,.2,1.137,back-.02,.13,.007)
+  // The white cabinet with a butcher-block top stands beside the pass-through.
+  const island=group(p,-1.06,0,back+.42)
+  box(island,honey,0,.045,0,.5,.09,.76)
+  box(island,white,0,.49,0,.54,.82,.8,.004)
+  box(island,honey,0,.92,.01,.62,.045,.88,.006)
+  cabinetDoor(island,white,0,.79,.41,.5,.15)
+  for(const s of [-1,1])cabinetDoor(island,white,s*.128,.4,.41,.246,.58)
+  cyl(island,white,.04,1.075,-.2,.062,.26)
+  cyl(island,steel,.04,.948,-.2,.085,.01);cyl(island,steel,.04,1.22,-.2,.006,.05)
+  shadow(p,-1.06,.005,back+.42,.95,1.2)
+  // Three painted chili peppers in a black frame.
+  const peppers=texture(330,280,(c,w,h)=>{
+    c.fillStyle='#f3eee2';c.fillRect(0,0,w,h)
+    for(const [x,color,lean] of [[85,'#4d7a35',.16],[165,'#c8452a',-.05],[245,'#dd8a2b',-.16]]){
+      c.save();c.translate(x,140);c.rotate(lean)
+      c.fillStyle=color;c.beginPath();c.moveTo(-17,-58);c.bezierCurveTo(-24,10,-12,48,8,72);c.bezierCurveTo(16,30,24,-10,17,-58);c.fill()
+      c.strokeStyle='#587038';c.lineWidth=6;c.beginPath();c.moveTo(0,-56);c.quadraticCurveTo(2,-74,10,-82);c.stroke()
+      c.restore()
+    }
+  })
+  const print=group(p,-1.04,1.72,back+.014)
+  box(print,0x1d1815,0,0,0,.31,.27,.026)
+  plane(print,material(0xffffff,{map:peppers}),0,0,.0135,.265,.225)
+  // The refrigerator's side faces the doorway, with papers stuck to it.
+  const fridge=group(p,-1.17,0,-.53)
+  box(fridge,material(0x67635f,{roughness:.6}),0,.9,.04,.92,1.76,.72,.008)
+  for(const s of [-1,1]){
+    box(fridge,steel,s*.232,.91,-.365,.456,1.74,.075,.012)
+    cyl(fridge,steel,s*.05,1.05,-.435,.013,.8)
+  }
+  const page=texture(256,340,(c,w,h)=>{
+    c.fillStyle='#eae6de';c.fillRect(0,0,w,h);c.fillStyle='#77726c'
+    for(let y=26;y<h-90;y+=13)c.fillRect(20,y,(w-40)*(.55+Math.random()*.45),4)
+    c.fillRect(26,h-76,64,54);c.fillRect(w-88,h-76,56,56)
+  })
+  const note=(z,y,w,h,mat,lean=0)=>{
+    const o=plane(fridge,mat,.4625+Math.abs(lean)*.01,y,z,w,h)
+    o.rotation.set(0,pi/2,lean,'YXZ')
+  }
+  note(.02,1.36,.2,.27,material(0xffffff,{map:page}),.05);note(.06,1.33,.2,.27,material(0xcfc8bc),.24)
+  note(.31,1.4,.07,.13,material(0xe2ddd2));note(-.2,1.53,.09,.055,material(0xe8e4dc));note(.17,1.5,.07,.05,material(0x4d6a94),.1)
+  const magnet=cyl(fridge,0x9c2f2c,.464,1.6,.26,.042,.008);magnet.rotation.z=pi/2
+  box(fridge,0x3a3029,.47,1.5,.02,.016,.04,.08)
+  // Oak cabinets hang over the refrigerator, and a tall one fills the far corner.
+  box(p,honey,-1.17,2.17,-.36,.92,.62,.5);box(p,honey,-1.17,2.51,-.37,.98,.06,.56)
+  const pantry=group(p,left,0,back+.4)
+  pantry.rotation.y=pi/2
+  box(pantry,honey,0,1.27,.29,.78,2.38,.58);box(pantry,honey,0,2.49,.3,.84,.07,.64)
+  box(pantry,walnut,0,.05,.27,.78,.1,.54)
+  for(const s of [-1,1]){
+    cabinetDoor(pantry,honey,s*.188,1.86,.59,.36,1.08,.075)
+    cabinetDoor(pantry,honey,s*.188,.72,.59,.36,1.12)
+    for(const y of [1.42,1.2])cyl(pantry,steel,s*.045,y,.622,.007,.09)
+  }
+  // On the right, a white-framed doorway leads to a blue office.
+  const door=[-.75,-1.55,2.06],side=(from,to,low,top)=>box(p,paint,right+.05,(low+top)/2,(from+to)/2,.1,top-low,from-to)
+  side(-.06,door[0],0,high);side(door[1],back-thick,0,high);side(door[0],door[1],door[2],high)
+  for(const z of [door[0]+.035,door[1]-.035])box(p,white,right-.008,1.065,z,.03,2.13,.07)
+  box(p,white,right-.008,2.095,-1.15,.03,.07,.94)
+  block(p,0x7d929d,2.2,1.3,-1.2,.04,2.6,2.2)
+  for(const z of [-.12,-2.28])block(p,0x74889a,1.7,1.3,z,.98,2.6,.04)
+  block(p,0xa9743f,1.7,-.03,-1.2,1,.06,2.2);block(p,0xb9c3c6,1.7,2.6,-1.2,1,.04,2.2)
+  const glass=group(p,right+.12,0,door[1]+.02)
+  glass.rotation.y=-.35
+  for(const x of [.05,.71])block(glass,0xdfe3e2,x,1.02,0,.1,2.02,.035)
+  for(const [y,h] of [[.12,.22],[1.96,.14]])block(glass,0xdfe3e2,.38,y,0,.6,h,.035)
+  block(glass,0x9fb2b6,.38,1.06,0,.58,1.68,.012)
+  dining(p,back-thick)
+  hallway(p,back-thick)
+  // A pair of dark spotlights on the ceiling light the room.
+  for(const x of [-.7,.15]){cyl(p,metal,x,high-.02,-1.9,.05,.04);cyl(p,metal,x,high-.09,-1.9,.035,.11,.028)}
+  light(p,0xffc27c,5.5,-.45,1.75,-1.9,3.2)
+}
+// The dining room shows through the pass-through.
+function dining(p,front){
+  const left=-.85,right=2.6,back=-7,mid=(left+right)/2,span=right-left,deep=front-back,cz=(front+back)/2
+  const lampX=-.5,wide=1024,tall=Math.round(wide*2.6/span)
+  const at=x=>(x-left)/span*wide
+  const wall=texture(wide,tall,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,w,0)
+    g.addColorStop(0,'#a3aaa2');g.addColorStop(1,'#8d9aa0');c.fillStyle=g;c.fillRect(0,0,w,h)
+    const y=h*(1-1.28/2.6),warm=c.createRadialGradient(at(lampX),y,10,at(lampX),y,360)
+    warm.addColorStop(0,'#ffe7a8f5');warm.addColorStop(.3,'#f7cd8099');warm.addColorStop(1,'#f2c27a00')
+    c.fillStyle=warm;c.fillRect(0,0,w,h);grain(c,w,h,5)
+  })
+  plane(p,basic(0xffffff,{map:wall}),mid,1.3,back,span,2.6)
+  const boards=texture(900,900,(c,w,h)=>{
+    for(let y=0;y<h;y+=20)for(let x=-Math.random()*300;x<w;){
+      const long=180+Math.random()*320,v=.86+Math.random()*.24
+      c.fillStyle=`rgb(${176*v},${118*v},${62*v})`;c.fillRect(x,y,long-1.5,19);x+=long
+    }
+    grain(c,w,h,10)
+  })
+  plane(p,basic(0xffffff,{map:boards}),mid,0,cz,span,deep,true)
+  // The ceiling keeps the key light from shining back through the pass-through.
+  block(p,0xd8ccb4,mid,2.63,cz,span,.06,deep).castShadow=true
+  block(p,0x93a4ab,left-.02,1.3,cz,.04,2.6,deep)
+  block(p,0x8f9da3,right+.02,1.3,cz,.04,2.6,deep)
+  block(p,0xe6e2d8,mid,.05,back+.01,span,.1,.02)
+  // The wall on the left has a cased opening to the front hall and a canvas.
+  for(const z of [-4.12,-4.98])block(p,0xe3e0d8,left+.012,1.04,z,.03,2.08,.07)
+  block(p,0xe3e0d8,left+.012,2.1,-4.55,.03,.07,.93)
+  block(p,0x59605f,left+.002,1.03,-4.55,.006,2.06,.8)
+  block(p,0xb9b8b0,left+.006,.99,-4.68,.006,1.98,.5)
+  block(p,0x8a7d72,left+.03,1.6,-5.8,.05,.8,.75)
+  // A small oak dresser holds a lit lamp and a red plate.
+  const dresser=group(p,-.3,0,back+.26)
+  block(dresser,0x8a5530,0,.43,0,.8,.8,.42);block(dresser,0x9c643a,0,.845,.01,.86,.03,.47)
+  for(let i=0;i<3;i++){
+    block(dresser,0x9a5f36,0,.2+i*.235,.214,.7,.2,.012)
+    for(const s of [-1,1])block(dresser,0x40291c,s*.2,.2+i*.235,.225,.09,.022,.012)
+  }
+  cyl(dresser,basic(0xd6cbb6),-.2,.97,0,.02,.22);cyl(dresser,basic(0xfff0c4),-.2,1.17,0,.12,.19,.095)
+  glow(p,lampX,1.2,back+.4,1.1,0xffc566,.42)
+  cyl(dresser,basic(0xd8322f),.17,.872,.02,.15,.018)
+  // A bright window between gray curtains.
+  const view=texture(256,360,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#d9eeff');g.addColorStop(1,'#9ecbe6')
+    c.fillStyle=g;c.fillRect(0,0,w,h)
+    for(let i=0;i<240;i++){c.fillStyle='#86b09a55';c.beginPath();c.arc(Math.random()*w,h*(.45+Math.random()*.5),8+Math.random()*14,0,2*pi);c.fill()}
+    c.fillStyle='#ffffff44';for(let x=0;x<w;x+=16)c.fillRect(x,0,7,h)
+  })
+  plane(p,basic(0xffffff,{map:view}),1.05,1.42,back+.012,.86,1.25)
+  for(const s of [-1,1])block(p,0xe9e8e2,1.05+s*.45,1.42,back+.02,.05,1.33,.03)
+  for(const y of [.78,1.42,2.06])block(p,0xe9e8e2,1.05,y,back+.02,.9,y===1.42?.03:.05,.03)
+  for(const s of [-1,1])for(let i=0;i<5;i++)
+    block(p,[0x6d6a6c,0x838083][i%2],1.05+s*(.42+i*.055),1.12,back+.07+(i%2)*.02,.056,2.12,.05)
+  const rod=cyl(p,basic(0x8d8a86),1.05,2.2,back+.09,.01,1.6);rod.rotation.z=pi/2
+  // The gray dining table, with pale wood chairs on both sides.
+  block(p,0x9aa2a6,.95,.735,-5.15,2,.04,.88)
+  for(const x of [.02,1.88])for(const z of [-4.76,-5.54])block(p,0xc4b79f,x,.36,z,.06,.72,.06)
+  for(const x of [.42,1.05,1.65])for(const s of [-1,1]){
+    const chair=group(p,x,0,-5.15+s*.62)
+    block(chair,0xcda36a,0,.45,0,.42,.035,.4);block(chair,0xd0a76f,0,.76,s*.19,.4,.15,.025)
+    for(const a of [-1,1]){
+      block(chair,0xc0955d,a*.18,.41,s*.18,.03,.82,.03);block(chair,0xc0955d,a*.18,.22,-s*.17,.03,.44,.03)
+    }
+  }
+}
+// The hall runs away from the kitchen, past a green side door, to the front door.
+function hallway(p,front){
+  const left=-2.4,right=-.95,back=-7,mid=(left+right)/2,cz=(front+back)/2,deep=front-back
+  const boards=texture(400,900,(c,w,h)=>{
+    for(let x=0;x<w;x+=36)for(let y=-Math.random()*300;y<h;){
+      const long=170+Math.random()*260,v=.75+Math.random()*.4
+      c.fillStyle=`rgb(${88*v},${68*v},${54*v})`;c.fillRect(x,y,35,long-1.5);y+=long
+    }
+    grain(c,w,h,10)
+  })
+  plane(p,basic(0xffffff,{map:boards}),mid,0,cz,right-left,deep,true)
+  block(p,0xaeb09f,mid,2.63,cz,right-left,.06,deep)
+  block(p,0x93a789,left-.02,1.3,(front-5.6)/2,.04,2.6,5.6+front)
+  block(p,0x7f9399,left+.02,1.3,(back-5.6)/2,.12,2.6,-back-5.6)
+  block(p,0x84969a,right+.02,1.3,cz,.04,2.6,deep)
+  block(p,0x7d8d90,mid,1.3,back-.02,right-left,2.6,.04)
+  block(p,0xc9c9c0,mid,1.02,back+.012,.84,2.04,.03);block(p,0xb5b6ae,mid,1.02,back+.02,.74,1.98,.03)
+  block(p,0x2c2a28,mid+.28,1.08,back+.04,.05,.13,.03)
+  // The green door and its frame.
+  for(const z of [-4.5,-5.32])block(p,0xaebf9f,left+.012,1.03,z,.03,2.06,.06)
+  block(p,0xaebf9f,left+.012,2.07,-4.91,.03,.06,.88)
+  block(p,0x9cb08e,left+.006,1.02,-4.91,.02,2.02,.76)
+  ball(p,basic(0x3a302a),left+.05,.98,-4.62,.03);ball(p,basic(0x3a302a),left+.04,1.12,-4.62,.022)
+  for(const x of [left+.015,right-.01])block(p,0xd9d8cd,x,.05,cz,.02,.1,deep)
+}
 function entry(p){
   const door=group(p,0,0,.012)
-  // The opening behind the sofa looks through to a raised kitchen counter.
+  // The opening behind the sofa looks through to the kitchen.
+  kitchen(p)
   for(const s of [-1,1])box(door,trim,s*.496,1.08,.024,.073,2.16,.11)
   box(door,trim,0,2.125,.025,1.064,.072,.108)
   cyl(door,metal,0,1.96,.134,.018,1.18).rotation.z=pi/2
@@ -725,21 +966,6 @@ function entry(p){
   }
   box(door,trim,-.645,1.235,.027,.085,.13,.019)
   box(door,metal,-.645,1.4,.033,.067,.107,.044,.013)
-  const kitchen=group(door,0,0,-.95)
-  box(kitchen,0x9fb9c1,0,1.32,-1.16,4.16,2.7,.075)
-  box(kitchen,oak,0,-.03,-.14,4.16,.06,2.21)
-  // The ceiling and sides stop inside the wall so they don't show in the room.
-  box(kitchen,0xf6e6c6,0,2.55,-.205,4.16,.06,2.09)
-  for(const s of [-1,1])box(kitchen,trim,s*2.05,1.27,-.205,.08,2.55,2.09)
-  box(kitchen,0xcda470,0,.5,-.633,3.8,1,.39)
-  box(kitchen,oak,0,1.023,-.57,3.87,.062,.67,.016)
-  for(const x of [-.82,-.22,.395,1.01]){
-    cyl(kitchen,0xc18c4e,x,.683,-.086,.178,.064)
-    for(const s of [-1,1])for(const t of [-1,1])
-      box(kitchen,oak,x+s*.108,.333,-.086+t*.099,.031,.667,.031)
-  }
-  plant(kitchen,.355,1.054,-.55,.787)
-  light(kitchen,0xffdc96,4,0,2.16,.09,3.8)
   light(door,0xff8839,1.5,0,1.3,.26,2.4)
 }
 const grooves=Array.from({length:23},(_,i)=>(i-11)*.226)
@@ -747,8 +973,9 @@ const grooves=Array.from({length:23},(_,i)=>(i-11)*.226)
 const rightGrooves=[...grooves.filter(x=>x<1.6),1.71,1.78,1.9,1.985,2.1,2.27,2.43,2.54,2.67]
 // Boards run from the entry to the fireplace. Each row starts at a different
 // point, so the end joints never line up with the row beside them.
-function floor(){
-  const w=5.2,d=5.6,px=440,board=.13,boards=[]
+// Staggered floor boards, w across and d along their length.
+function planks(p,x,z,w,d,px=440){
+  const board=.13,boards=[]
   let last=0
   for(let row=0;row<w/board;row++){
     const first=(last+.35+Math.random()*.5)%1.2
@@ -777,8 +1004,8 @@ function floor(){
   }
   const map=texture(w*px,d*px,paint(false)),bumpMap=texture(w*px,d*px,paint(true))
   bumpMap.colorSpace=T.NoColorSpace
-  box(scene,walnut,0,-.04,0,w,.07,d)
-  plane(scene,material(0xffffff,{map,bumpMap,bumpScale:.8,roughness:.5}),0,0,0,w,d,true)
+  box(p,walnut,x,-.04,z,w,.07,d)
+  plane(p,material(0xffffff,{map,bumpMap,bumpScale:.8,roughness:.5}),x,0,z,w,d,true)
 }
 // A white five-blade fan, mounted close to the ceiling and switched off.
 function ceilingFan(x,z){
@@ -803,9 +1030,9 @@ export function buildRoom(){
   // The key light sits above the ceiling. Its shadow area has to cover the whole
   // room, or light leaks in past the ceiling's far corners.
   const key=new T.DirectionalLight(0xffe2bd,1.62)
-  key.position.set(2.2,4,1.4)
+  key.position.set(3.52,6.4,2.24)
   key.castShadow=true
-  Object.assign(key.shadow.camera,{left:-6.5,right:6.5,top:6.5,bottom:-6.5,near:.1,far:11})
+  Object.assign(key.shadow.camera,{left:-6.5,right:6.5,top:6.5,bottom:-6.5,near:.1,far:14})
   key.shadow.mapSize.set(2048,2048)
   key.shadow.normalBias=.003
   key.shadow.bias=-.00024
@@ -819,7 +1046,7 @@ export function buildRoom(){
   light(scene,0xffb66a,1.65,1.79,1.89,.84,3)
   couch()
   bench()
-  floor()
+  planks(scene,0,0,5.2,5.6)
   ceilingFan(0,-.15)
   box(scene,0xc1b095,0,2.75,0,5.2,.06,5.6)
   for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,slidingDoors],[0,2.8,pi,5.2,entry]]){
