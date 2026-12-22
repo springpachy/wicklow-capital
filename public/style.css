@@ -164,12 +164,12 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #seatMap{width:min(560px,96vw);padding:26px 18px}
 #seatMap p{margin:0}
 #seatClose{position:absolute;right:10px;top:2px;width:44px;padding:0;border:0;margin:0;font-size:25px;background:none}
-#seatPlan{position:relative;height:300px;margin-top:14px}
-#seatPlan .felt{position:absolute;inset:27% 23%;border-radius:999px;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
+#seatPlan{--r:140px;position:relative;height:calc(var(--r)*2 + 92px);margin-top:8px}
+#seatPlan .felt{position:absolute;inset:calc(50% - var(--r)*.58) calc(50% - var(--r)*.58);border-radius:50%;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
 #seatPlan>small{position:absolute;color:#a79fa6;font-size:12px}
 #seatPlan .far{top:0;left:50%;transform:translateX(-50%)}
-#seatPlan .side{right:0;top:27%}
-#seatPlan button{position:absolute;transform:translate(-50%,-50%);width:21%;min-height:46px;margin:0;padding:3px 6px;font-size:14px;line-height:1.2;opacity:1}
+#seatPlan .side{right:0;top:calc(50% - 48px)}
+#seatPlan button{position:absolute;transform:translate(-50%,-50%);width:94px;min-height:46px;margin:0;padding:3px 6px;font-size:14px;line-height:1.2;opacity:1}
 #seatPlan button span{display:block;overflow:hidden;text-overflow:ellipsis}
 #seatPlan button small{display:block;font-size:11px;color:var(--gold)}
 #seatPlan button:disabled{cursor:default;filter:none;color:#d6cfd1}
@@ -178,4 +178,8 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #seatPlan .next{border-color:var(--gold)}
 @media(max-width:700px) and (orientation:portrait){
   #moving{margin-bottom:50px}
+}
+@media(max-width:480px){
+  #seatPlan{--r:117px}
+  #seatPlan button{width:78px;font-size:13px}
 }

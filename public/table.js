@@ -9,8 +9,9 @@ const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
 // Seats 7, 0 and 1 share the couch and seat 2 is on its leg. The two ends point at the side wall and window.
+// Seats 3 and 5 sit toward the table's corners, clear of seat 4 by the fireplace.
 // Seat 2 sits a little to its own right of the table's end, on the middle of its cushion.
-export const seats=[[0,.58],[-.68,.56],[-1.14,.2],[-.75,-.56],[0,-.58],[.68,-.56],[1.14,0],[.68,.56]]
+export const seats=[[0,.58],[-.68,.56],[-1.14,.2],[-.84,-.52],[0,-.58],[.78,-.527],[1.14,0],[.68,.56]]
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
 const spots=[]
@@ -358,11 +359,11 @@ export function syncTable(g){
     zyn.visible=i===g.zyn
     // Set the markers farther in on the ends to clear the curved rail.
     const end=i===2 || i===6
-    dealer.position.z=end?-.113:-.035
-    zyn.position.z=end?-.113:-.035
+    dealer.position.z=zyn.position.z=end?-.113:i===5?-.12:-.035
     // Seat 2's chips take the space on seat 1's left, so its markers go past its
-    // own chips on the right.
-    const [near,far]=i===1?[.335,.425]:[-.142,-.232]
+    // own chips on the right. Seat 6's chips do the same to seat 5, whose markers
+    // go in front of its cards.
+    const [near,far]=i===1?[.335,.425]:i===5?[-.03,.07]:[-.142,-.232]
     dealer.position.x=near
     zyn.position.x=dealer.visible?far:near
     const hand=p && !p.folded && i!==g.you?p.cards:[]

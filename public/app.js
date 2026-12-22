@@ -114,7 +114,7 @@ function render(){
   if(glide || swing)draw()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
-const baseFov=()=>camera.aspect<1?72:Math.max(61,Math.min(71,96/camera.aspect))
+const baseFov=()=>camera.aspect<1?82:Math.max(72,Math.min(82,110/camera.aspect))
 function setFov(){
   camera.fov=baseFov()*zoom
   camera.updateProjectionMatrix()
@@ -163,7 +163,7 @@ canvas.addEventListener('wheel',e=>{
   const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
   const step=Math.max(-120,Math.min(120,pixels))*(e.ctrlKey?.01:.001)
   const base=baseFov()
-  zoom=Math.min(90/base,Math.max(20/base,zoom*Math.exp(step)))
+  zoom=Math.min(100/base,Math.max(20/base,zoom*Math.exp(step)))
   setFov()
   if(drag)drag=[e.clientX,e.clientY,yaw,pitch]
   $('reset').hidden=false
@@ -426,8 +426,9 @@ function seatPlan(){
   const closed=!!state.ledger.closed
   let open=0
   $('seatPlan').replaceChildren(el('div',undefined,'felt'),el('small','Fireplace','far'),el('small','Glass doors','side'))
-  seats.forEach(([x,z],i)=>{
-    const p=players[i]
+  // A diagram, not a plan: the seats keep their order but are evenly spaced.
+  players.forEach((p,i)=>{
+    const turnTo=i*Math.PI/4
     const reserved=!p && players.find(q=>q?.moving===i)
     const free=!p && !reserved && !closed
     if(free)open++
@@ -436,8 +437,8 @@ function seatPlan(){
     b.append(el('span',p?p.name:reserved?reserved.name:'Open'))
     const note=i===you?'Your seat':i===mine?'Next hand':reserved?'Reserved':p && !p.online?'Away':''
     if(note)b.append(el('small',note))
-    b.style.left=50+x*33+'%'
-    b.style.top=50+z*61+'%'
+    b.style.left=`calc(50% - var(--r)*${Math.sin(turnTo).toFixed(4)})`
+    b.style.top=`calc(50% + var(--r)*${Math.cos(turnTo).toFixed(4)})`
     b.disabled=!free && !(i===mine && turn<0)
     b.onclick=()=>{
       send('seat',{to:i})
