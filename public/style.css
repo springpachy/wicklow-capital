@@ -10,8 +10,6 @@ button:hover{filter:brightness(1.25);transform:translateY(-1px)}
 button:active{transform:scale(.97)}
 button.gold,#invite{background:linear-gradient(#f3d493,#e5b769);color:#2c1e12;border-color:#ffde9c}
 #view,#shade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#view{cursor:grab}
-#view:active{cursor:grabbing}
 #shade{background:linear-gradient(#080611bd,transparent 22%,transparent 68%,#090712c9 100%),radial-gradient(ellipse,#0000 50%,#07041255);pointer-events:none}
 header,footer{position:fixed;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header{top:3.6%}
@@ -38,7 +36,8 @@ svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:ro
 #pot b{color:var(--gold)}
 #toast,#reset,#boardReadout{top:16%;left:50%;text-align:center}
 #toast:not(:empty),#boardReadout:not(:empty){padding:10px 18px;border-radius:18px;background:#100e17ed}
-#reset{top:23%;border-radius:25px;z-index:2}
+/* Under the title and the key hints, in the top left corner. */
+#reset{left:3%;top:calc(3.6% + 100px);transform:none;border-radius:25px;z-index:2}
 #player{text-shadow:0 2px 7px #000}
 #who{font-size:17px}
 .balance{font:36px Wicklow;gap:11px}
@@ -106,7 +105,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
 }
 
 .overview :is(#labels,#pot,footer,#boardReadout,header,#shade){display:none}
-.overview #reset{top:auto;bottom:1%}
+.overview #reset{left:50%;top:auto;bottom:1%;transform:translate(-50%,-50%)}
 
 #legend{display:flex;justify-content:space-around;gap:5px;margin:14px 0}
 #legend span{display:grid;gap:5px;justify-items:center;font-size:13px}
@@ -164,11 +163,15 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #seatMap{width:min(560px,96vw);padding:26px 18px}
 #seatMap p{margin:0}
 #seatClose{position:absolute;right:10px;top:2px;width:44px;padding:0;border:0;margin:0;font-size:25px;background:none}
-#seatPlan{--r:140px;position:relative;height:calc(var(--r)*2 + 92px);margin-top:8px}
-#seatPlan .felt{position:absolute;inset:calc(50% - var(--r)*.58) calc(50% - var(--r)*.58);border-radius:50%;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
+/* The table is drawn at its real 2:1 shape. The seats follow a line a little outside
+   its edge: --end and --side reach its ends and long sides, and the corner values
+   are the points halfway between them along that line. */
+#seatPlan{--table:310px;--end:214px;--side:110px;--corner-x:138px;--corner-y:105px;position:relative;height:calc(var(--side)*2 + 84px);margin-top:8px}
+#seatPlan .felt{position:absolute;left:50%;top:50%;width:var(--table);aspect-ratio:2;transform:translate(-50%,-50%);border-radius:999px;background:#2b2538;border:7px solid #0d0b12;box-shadow:0 0 0 1px #cdb38d55}
 #seatPlan>small{position:absolute;color:#a79fa6;font-size:12px}
 #seatPlan .far{top:0;left:50%;transform:translateX(-50%)}
-#seatPlan .side{right:0;top:calc(50% - 48px)}
+#seatPlan .side{right:0;top:calc(50% - 46px)}
+#seatPlan .felt::after{content:'';position:absolute;inset:14% 8%;border:1px solid #efe1bd66;border-radius:999px}
 #seatPlan button{position:absolute;transform:translate(-50%,-50%);width:94px;min-height:46px;margin:0;padding:3px 6px;font-size:14px;line-height:1.2;opacity:1}
 #seatPlan button span{display:block;overflow:hidden;text-overflow:ellipsis}
 #seatPlan button small{display:block;font-size:11px;color:var(--gold)}
@@ -179,9 +182,14 @@ label{text-align:left;display:block;margin:20px auto 8px}
 @media(max-width:700px) and (orientation:portrait){
   #moving{margin-bottom:50px}
 }
-@media(max-width:480px){
-  #seatPlan{--r:117px}
-  #seatPlan button{width:78px;font-size:13px}
+@media(max-width:600px){
+  #seatPlan{--table:156px;--end:125px;--side:69px;--corner-x:81px;--corner-y:64px}
+  #seatPlan button{width:74px;padding-inline:4px;font-size:13px}
+  #seatPlan>small{font-size:11px;line-height:15px}
+  #seatPlan .side{top:calc(50% - 39px)}
+}
+@media(max-width:350px){
+  #seatPlan{zoom:.84}
 }
 #prefs{margin:14px 0;text-align:left;font-size:14px}
 #prefs h2{font:22px Wicklow;margin:0 0 6px}
@@ -200,3 +208,54 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #dialog.audioOpen :is(#primary,#bombPractice,#switchSeat,#corner,#other){display:none}
 #audioPrefs .pref{margin-bottom:12px}
 #muteAll{min-height:40px;margin-top:0;font-size:13px}
+/* Walking around the house */
+.roaming :is(#labels,#pot,footer,#boardReadout){display:none}
+#fade{position:fixed;inset:0;background:#0b0810;opacity:0;pointer-events:none;z-index:3}
+#walk{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;gap:22px;max-width:94vw;padding:12px 14px 12px 22px;border:1px solid #fbe1b833;border-radius:20px;background:#100e17e0;box-shadow:0 4px 15px #08031145}
+#walk b,#walk span,#walk small{display:block}
+#walk b{font:24px/1.1 Wicklow,Georgia;color:var(--gold)}
+#walk span{font-size:14px;line-height:1.4;margin-top:3px}
+#walk small{font-size:13px;color:#d6cfd1;margin-top:3px}
+#walk.playing{border-color:var(--gold);box-shadow:0 0 18px #ffcd8566}
+#doorway{position:fixed;transform:translate(-50%,-50%);display:grid;gap:8px;justify-items:center}
+#doorway button{min-height:40px;font-size:15px}
+#doorway #pick{min-height:34px;font-size:13px}
+#stick{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:150px;width:116px;height:116px;border-radius:50%;background:#100e1799;border:1px solid #fbe1b855;touch-action:none}
+#stick i{position:absolute;left:calc(50% - 25px);top:calc(50% - 25px);width:50px;height:50px;border-radius:50%;background:#f0c77ccc;box-shadow:0 3px 10px #0006}
+@media(max-width:700px) and (orientation:portrait){
+  #walk{width:94vw;justify-content:space-between;gap:12px;padding:10px 10px 10px 16px;bottom:18px}
+  #walk b{font-size:20px}
+  #walk span{font-size:13px}
+  #walk button{padding:0 14px;font-size:14px}
+}
+@media(max-height:510px){
+  #walk{bottom:8px;padding:6px 8px 6px 16px}
+  #walk b{font-size:18px}#walk span,#walk small{font-size:12px;margin:0}
+  #stick{bottom:72px}
+}
+.roaming #shade{opacity:.5}
+@media(max-width:700px) and (orientation:portrait){
+  /* The top bar has no room for a fifth button. */
+  #roam{position:fixed;top:66px;right:3%}
+}
+.overview #doorway{display:none}
+#crosshair{display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;border:1.5px solid #100e17b0;box-sizing:content-box;transform:translate(-50%,-50%);pointer-events:none;z-index:3;transition:width .12s,height .12s}
+.aiming #crosshair{display:block}
+#crosshair.on{width:18px;height:18px;background:#ffcd8540;border:2px solid var(--gold)}
+#mouseRow{margin-top:12px}
+#mouseRow[hidden]{display:none}
+#runHint{position:fixed;left:50%;bottom:calc(4% + 108px);transform:translateX(-50%);padding:7px 14px;border-radius:20px;background:#100e17c0;color:#f4ead9;font-size:14px;pointer-events:none;white-space:nowrap}
+#runHint[hidden]{display:none}
+kbd{font:600 12px DM,system-ui;padding:2px 8px;margin:0 3px;border:1px solid #fbe1b866;border-bottom-width:2px;border-radius:6px;color:var(--gold)}
+
+/* Keys named on buttons and hints, for anyone with a keyboard. */
+button kbd{margin:0 0 0 8px;padding:1px 6px;font-size:11px;border-color:currentColor;color:inherit;opacity:.72}
+@media(pointer:coarse){button kbd{display:none}}
+#lookHint{position:fixed;left:3%;top:calc(3.6% + 68px);font-size:13px;color:#e6dccb;text-shadow:0 1px 4px #000;pointer-events:none}
+#lookHint kbd{margin:0 6px 0 0;background:#100e17a0}
+#lookHint span{margin-right:14px}
+#controls.turn #status{color:var(--gold);font-size:17px;font-weight:700}
+.overview #lookHint{display:none}
+@media(max-height:510px){#lookHint{top:52px;font-size:11px}}
+@media(max-width:700px) and (orientation:portrait){#reset{top:calc(13.4% + 62px)}}
+@media(max-height:510px){#reset{top:76px;min-height:34px;font-size:13px}}

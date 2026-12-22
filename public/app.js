@@ -2,12 +2,14 @@ import {sessionBook} from './book.js'
 import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
-import {buildRoom,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
+import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
+import {closetDoor,closetOpening,closetOpen} from './house.js'
+import {buildRoom,kitchenDoorway,doorwayLight,outdoors,farRooms,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
 import {buildTable,syncTable,seats,angle} from './table.js'
 
 const $=id=>document.getElementById(id)
 const canvas=$('view')
-const camera=new T.PerspectiveCamera(54,1,.02,18)
+const camera=new T.PerspectiveCamera(54,1,.02,26)
 const renderer=new T.WebGLRenderer({canvas,antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -17,6 +19,9 @@ buildTable()
 
 let overview=false, glide
 let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
+// Roaming is walking around the house, with the seat at the table kept. Touring
+// is the same before joining, so there is no seat yet.
+let roaming=false, touring=false, seatZoom=1, stepped=0, place3d, awayUntil=0
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
 const ledger=sessionBook(send)
 const seatKey=code=>'wicklow-seat-'+code
@@ -59,68 +64,100 @@ function seatAngle(){
   const turn=Math.atan2(Math.sin(to-glide.from),Math.cos(to-glide.from))
   return glide.from+turn*t*t*(3-2*t)
 }
-// The laundry room door swings on a stiff spring. Every click turns it around at
-// once, even in mid-swing, and it bounces when it hits the frame or its stop.
-let doorShut=false, swing, lastSlap
+// Doors move on a stiff spring. Every click turns one around at once, even in
+// mid-swing, and it bounces when it hits the frame or its stop. The laundry room
+// door swings on its hinge, and the closet door slides.
+const doors=[
+  {leaf:laundryHinge,opening:laundryOpening,open:doorOpen,give:.09,push:7,of:laundryHinge.rotation,axis:'y',shadows:true,shut:false},
+  {leaf:closetDoor,opening:closetOpening,open:closetOpen,give:.01,push:4,of:closetDoor.position,axis:'x',slides:true,shut:true},
+]
+let lastSlap, overDoorway=false
 const pointer=new T.Raycaster()
+// The door under the pointer, if there is one.
 function onDoor(e){
   // The door moves out from under the pointer, so more clicks in the same spot
   // count until the pointer or the view moves away.
-  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30)return true
+  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30 && Math.hypot(yaw-lastSlap.yaw,pitch-lastSlap.pitch)<.06)return lastSlap.door
   lastSlap=null
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
-  // Check the door and its doorway first, then that nothing stands in front.
-  const hit=pointer.intersectObjects([laundryHinge,laundryOpening])[0]
-  if(!hit)return false
-  const own=o=>o===laundryOpening || o.parent===laundryHinge
-  return !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
+  return doors.find(({leaf,opening})=>{
+    // Check the door and its doorway first, then that nothing stands in front.
+    const hit=pointer.intersectObjects([leaf,opening])[0]
+    const own=o=>o===opening || o.parent===leaf
+    return hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
+  })
 }
-function slapDoor(e){
-  doorShut=!doorShut
-  lastSlap={x:e.clientX,y:e.clientY}
-  swing??={speed:0,at:performance.now()}
-  swing.landed=false
-  doorMoves(doorShut)
-  // The push gets it moving on the very next frame.
-  swing.speed=doorShut?7:-7
+// The kitchen doorway leads out of the poker room, and back to the table.
+function onDoorway(e){
+  if(roaming && place3d!=='Kitchen')return false
+  pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+  const hit=pointer.intersectObject(kitchenDoorway)[0]
+  return !!hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && object!==laundryOpening && object.parent!==kitchenDoorway.parent && !object.material.transparent)
+}
+function pointAtDoorway(on){
+  if(on===overDoorway || (on && state?.ledger.closed && !roaming))return
+  overDoorway=on
   draw()
 }
-function moveDoor(){
-  if(!swing)return
-  const now=performance.now(),to=doorShut?0:doorOpen
-  let time=Math.min(.05,(now-swing.at)/1000),turn=laundryHinge.rotation.y,{speed}=swing
-  swing.at=now
-  for(;time>0;time-=.002){
-    speed+=((to-turn)*430-speed*19)*.002
-    turn+=speed*.002
-    const past=turn>0?0:turn<doorOpen-.09?doorOpen-.09:null
-    if(past===null)continue
-    if(!swing.landed){swing.landed=true;doorLands(doorShut,Math.abs(speed))}
-    turn=past
-    speed*=-.38
-  }
-  swing.speed=speed
-  if(Math.abs(to-turn)<.002 && Math.abs(speed)<.05){turn=to;swing=null}
-  laundryHinge.rotation.y=turn
-  renderer.shadowMap.needsUpdate=true
+function slapDoor(door,e){
+  door.shut=!door.shut
+  lastSlap={door,x:e.clientX,y:e.clientY,yaw,pitch}
+  door.swing??={speed:0,at:performance.now()}
+  door.swing.landed=false
+  doorMoves(door.shut,door.slides)
+  // The push gets it moving on the very next frame.
+  door.swing.speed=door.shut?door.push:-door.push
+  draw()
 }
+// Doors are shut at 0 and open at a negative angle or distance.
+function moveDoors(){
+  for(const door of doors){
+    const {swing,open,give,of,axis}=door
+    if(!swing)continue
+    const now=performance.now(),to=door.shut?0:open
+    let time=Math.min(.05,(now-swing.at)/1000),place=of[axis],{speed}=swing
+    swing.at=now
+    for(;time>0;time-=.002){
+      speed+=((to-place)*430-speed*19)*.002
+      place+=speed*.002
+      const past=place>0?0:place<open-give?open-give:null
+      if(past===null)continue
+      if(!swing.landed){swing.landed=true;doorLands(door.shut,Math.abs(speed))}
+      place=past
+      speed*=-.38
+    }
+    swing.speed=speed
+    if(Math.abs(to-place)<.002 && Math.abs(speed)<.05){place=to;door.swing=null}
+    of[axis]=place
+    if(door.shadows)renderer.shadowMap.needsUpdate=true
+  }
+}
+const doorsMoving=()=>doors.some(door=>door.swing)
 // The fire keeps moving while it's in view, at a calm frame rate to save power.
 const still=matchMedia('(prefers-reduced-motion: reduce)')
+// Place the room first, or the fire is measured as if it were at the middle of it.
+scene.updateMatrixWorld(true)
 const hearth=new T.Box3().setFromObject(flames), sight=new T.Frustum(), lens=new T.Matrix4()
 let flicker
 burn(2)
 function keepBurning(){
   sight.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  if(flicker || still.matches || !sight.intersectsBox(hearth))return
+  if(flicker || still.matches || (roaming && !['Kitchen','Dining and living room'].includes(place3d)) || !sight.intersectsBox(hearth))return
   flicker=setTimeout(()=>{flicker=null;draw()},45)
 }
 function render(){
   frame=null
-  moveDoor()
+  moveDoors()
   if(!still.matches)burn(performance.now()/1000%3600)
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
-  if(overview){
+  if(roaming)walkOn()
+  outdoors.visible=!roaming || place3d==='Kitchen' || place3d===undefined
+  for(const far of farRooms)far.visible=!outdoors.visible
+  if(roaming){
+    camera.position.set(-walker.x,walker.eye,2.8-walker.z)
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+  }else if(overview){
     // From the fireplace/window corner looking diagonally toward the side wall.
     camera.position.set(narrow?1.94:1.44,2.38,narrow?-1.88:-1.18)
     camera.rotation.set(-.534+pitch,(narrow?2.31:2.46)+yaw,0,'YXZ')
@@ -131,11 +168,18 @@ function render(){
   }
   camera.updateMatrixWorld()
   renderer.render(scene,camera)
+  aim()
+  if(roaming){
+    showDoorway()
+    if(doorsMoving())draw()
+    keepBurning()
+    return
+  }
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
     const index=(i-state.you+8)%8
     // Facing the table, every name stays on screen, however far in the view is zoomed.
-    if(yaw || pitch || glide) place(tag,sx,1.055,sz)
+    if(yaw || pitch || glide || aiming()) place(tag,sx,1.055,sz)
     else {
       const portrait=innerWidth/innerHeight<.98
       const [left,top]=portrait?
@@ -146,8 +190,9 @@ function render(){
       tag.style.top=top+'%'
     }
   }
+  showDoorway()
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
-  if(glide || swing)draw()
+  if(glide || doorsMoving())draw()
   keepBurning()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
@@ -170,32 +215,48 @@ function resize(){
 addEventListener('resize',resize)
 resize()
 canvas.onpointerdown=e=>{
+  if(aiming()){press=[e.clientX,e.clientY];return}
   canvas.setPointerCapture(e.pointerId)
   drag=[e.clientX,e.clientY,yaw,pitch]
   press=[e.clientX,e.clientY]
 }
 canvas.onpointermove=e=>{
+  if(aiming())return
   if(!drag){
-    canvas.style.cursor=onDoor(e)?'pointer':''
+    if(following && roaming && e.pointerType==='mouse')follow(e)
+    const leaving=onDoorway(e)
+    canvas.style.cursor=leaving || onDoor(e)?'pointer':''
+    pointAtDoorway(leaving)
     return
   }
   // Once the pointer has moved this far, it's a look around and not a click.
-  if(press && Math.hypot(e.clientX-press[0],e.clientY-press[1])>5){
+  if(press && Math.hypot(e.clientX-press[0],e.clientY-press[1])>8){
     press=lastSlap=null
     canvas.style.cursor=''
   }
   // Turn less per pixel when zoomed in, so the view stays easy to aim.
   const turn=Math.min(1,zoom)
   yaw=drag[2]+(e.clientX-drag[0])*.005*turn
-  pitch=Math.min(1.36,Math.max(-.91,drag[3]+(e.clientY-drag[1])*.004*turn))
-  $('reset').hidden=false
+  pitch=Math.min(roaming?1.3:1.36,Math.max(roaming?-1.3:-.91,drag[3]+(e.clientY-drag[1])*.004*turn))
+  offCenter()
   draw()
 }
 canvas.onpointerup=e=>{
-  if(press && e.button===0 && onDoor(e))slapDoor(e)
+  const click=press && e.button===0,at=aiming()?middle():e
+  // Someone dragging with the mouse wants to look around, so it takes over from there.
+  const dragged=!press && drag && e.button===0 && e.pointerType==='mouse'
   press=null
+  if(dragged)takeMouse(true)
+  if(!click)return
+  const door=!onDoorway(at) && onDoor(at)
+  if(door)slapDoor(door,at)
+  else if(onDoorway(at))roaming?sitDown():getUp()
+  else if(e.pointerType==='mouse')takeMouse(true)
 }
 canvas.onlostpointercapture=()=>drag=press=null
+// The doorway stays lit while the pointer is on its label.
+canvas.onpointerleave=e=>{edge=0;if(!aiming() && !$('doorway').contains(e.relatedTarget))pointAtDoorway(false)}
+$('doorway').onpointerleave=e=>{if(e.relatedTarget!==canvas)pointAtDoorway(false)}
 // Scroll up narrows the field of view, scroll down widens it. A trackpad pinch
 // arrives as ctrl+wheel with small deltas.
 canvas.addEventListener('wheel',e=>{
@@ -215,11 +276,350 @@ function changeView(wide){
   lastSlap=null
   yaw=pitch=0
   document.body.classList.toggle('overview',wide)
-  $('reset').textContent=wide?'Return to seat':'↺ Center view'
+  $('reset').replaceChildren(wide?'Return to seat':'↺ Center view',el('kbd','Z'))
   $('reset').hidden=!wide
   draw()
 }
 function center(){changeView(false)}
+
+// Walking around the house. The poker room itself is only for sitting: its
+// doorway, or the Return to seat button, puts the player back in their chair.
+const touch=matchMedia('(pointer: coarse)')
+// The mouse turns the view directly, as in a first-person game, at the table and
+// while walking. The browser hides the cursor for that, so a crosshair shows what
+// a click hits, and Q brings the cursor back for the buttons. Where the browser
+// refuses, dragging still turns the view. While walking, it then follows the
+// visible cursor, and keeps turning while the cursor is near the left or right edge.
+const aiming=()=>document.pointerLockElement===canvas
+const middle=()=>({clientX:innerWidth/2,clientY:innerHeight/2})
+let runTip=0, hadMouse=false, following=false, edge=0
+// Whether the player wants the mouse to turn the view. Menus free the cursor
+// without changing this, so the view comes back when they close.
+let mouseLook=true, letGo=false
+let mouseSpeed=Number(localStorage.getItem('mouseSpeed'))
+if(!(mouseSpeed>=25 && mouseSpeed<=300))mouseSpeed=100
+function takeMouse(asked){
+  if(asked===true)mouseLook=true
+  if(!mouseLook || !(roaming || state) || touch.matches || aiming() || !canvas.requestPointerLock || document.querySelector('dialog[open]'))return
+  // Older browsers return nothing here and only report a refusal as an event.
+  try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}
+}
+function freeMouse(){
+  if(!aiming())return
+  letGo=true
+  document.exitPointerLock()
+}
+const keyed=(...pairs)=>pairs.map((text,i)=>el(i%2?'span':'kbd',text))
+// A short note on the mouse and the keys, at the table.
+function lookHint(){
+  const on=aiming()
+  $('lookHint').hidden=roaming || touch.matches || !state
+  $('lookHint').replaceChildren(...on?keyed('Q','cursor','M','menu','C','seats'):[(hadMouse?'Click the room':'Click the room to look around with the mouse')+', or press ',el('kbd','Q')])
+}
+function walkHint(){
+  $('walkHint').hidden=false
+  $('walkHint').textContent=touch.matches?'Use the stick to walk and drag to look.':
+    aiming()?'Walk with W A S D. Press Q for the cursor or M for the menu.':
+    hadMouse?'Click the view or press Q to look around with the mouse.':
+    following?'Walk with W A S D. Move the mouse to look, and to a side to keep turning.':'Walk with W A S D or the arrow keys. Drag to look.'
+}
+document.addEventListener('pointerlockchange',()=>{
+  const on=aiming()
+  // It can arrive after the player already sat down or opened a menu.
+  if(on && (!(roaming || state) || document.querySelector('dialog[open]'))){freeMouse();return}
+  if(on){
+    hadMouse=true;following=false;edge=0
+    // A button left in focus would also answer to the keys.
+    if(document.activeElement!==document.body)document.activeElement.blur()
+  }else if(!letGo)mouseLook=false
+  letGo=false
+  document.body.classList.toggle('aiming',on)
+  drag=press=lastSlap=null
+  canvas.style.cursor=''
+  lookHint()
+  if(!on)pointAtDoorway(false)
+  if(!roaming){draw();return}
+  walkHint()
+  walkNote()
+  draw()
+})
+document.addEventListener('pointerlockerror',()=>{
+  // Right after Esc a browser may refuse for a moment. The next click works.
+  if(hadMouse || !roaming)return
+  following=true
+  walkHint()
+})
+document.addEventListener('mousemove',e=>{if(aiming())look(e)})
+function follow(e){
+  look(e)
+  const side=e.clientX/innerWidth*2-1
+  edge=Math.sign(side)*Math.max(0,Math.abs(side)-.7)/.3
+}
+// Center view is offered once the player has turned well away. With the mouse
+// turning the view it would otherwise never leave the screen.
+const away=()=>Math.cos(yaw)<.8 || Math.abs(pitch)>.5
+function offCenter(){
+  if(roaming || overview)return
+  $('reset').hidden=aiming()?!away():!yaw && !pitch
+}
+function look(e){
+  // Some browsers report a huge jump now and then. Nobody moves that far at once.
+  if(Math.abs(e.movementX)>400 || Math.abs(e.movementY)>400)return
+  const turn=.0022*mouseSpeed/100*Math.min(1,zoom)
+  yaw-=e.movementX*turn
+  pitch=Math.min(roaming?1.3:1.36,Math.max(roaming?-1.3:-.91,pitch-e.movementY*turn))
+  offCenter()
+  draw()
+}
+// Walking changes what the crosshair is on too, so check with every picture.
+function aim(){
+  if(!aiming())return
+  const at=middle(),leaving=onDoorway(at)
+  pointAtDoorway(leaving)
+  $('crosshair').classList.toggle('on',leaving || !!onDoor(at))
+}
+function blink(){
+  if(!still.matches)$('fade').animate([{opacity:1},{opacity:1,offset:.25},{opacity:0}],{duration:420,easing:'ease-out'})
+}
+function setRoaming(on){
+  if(roaming===on)return
+  roaming=on
+  startWalk()
+  edge=0
+  stepped=0
+  if(on){seatZoom=zoom;zoom=1}
+  else zoom=seatZoom
+  setFov()
+  changeView(false)
+  // Facing away from the poker room, into the kitchen.
+  if(on)yaw=Math.PI+.3
+  place3d=on?'Kitchen':undefined
+  document.body.classList.toggle('roaming',on)
+  $('walk').hidden=$('stick').hidden=!on
+  $('stick').hidden=!on || !touch.matches
+  $('doorway').hidden=true
+  overDoorway=false
+  $('roam').hidden=on
+  // Getting up asks for the mouse. Sitting down keeps it as it was.
+  if(on)takeMouse(true)
+  lookHint()
+  // The run tip stays for a while of walking, or until the player has run.
+  runTip=on && !touch.matches?10:0
+  $('runHint').hidden=!runTip
+  canvas.style.cursor=''
+  canvas.ariaLabel=on?'The house. Move the mouse or drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Move the mouse or drag to look around, scroll to zoom.'
+  setLevel('fire')
+  if(on){
+    walkHint()
+    $('roomName').textContent=place3d
+    walkNote()
+  }
+  blink()
+}
+function getUp(){
+  if(roaming || state?.ledger.closed)return
+  send('away',{away:true})
+  setRoaming(true)
+  canvas.focus({preventScroll:true})
+}
+function sitDown(){
+  if(!state){joinTable();return}
+  send('away',{away:false})
+  setRoaming(false)
+}
+function walkOn(){
+  const now=performance.now(),seconds=stepped?Math.min(.1,(now-stepped)/1000):1/60
+  const walked=step(seconds,yaw),turning=following && !drag && edge
+  const moving=walked.moving || !!turning,turn=walked.turn-(turning?edge*1.8*seconds*mouseSpeed/100:0)
+  stepped=moving?now:0
+  yaw+=turn
+  // Turning by key during a drag carries on from the new angle.
+  if(drag)drag[2]+=turn
+  const name=roomAt()
+  if(name && name!==place3d){
+    place3d=name
+    $('roomName').textContent=name
+    setLevel('fire')
+  }
+  if(runTip>0 && walked.moving){
+    runTip-=walked.running?seconds*8:seconds
+    if(runTip<=0)$('runHint').hidden=true
+  }
+  if(moving){
+    if(Math.hypot(walker.x,walker.z+1.15)>2 && (aiming() || !hadMouse))$('walkHint').hidden=true
+    draw()
+  }
+}
+// The buttons float in the doorway while it's in view and nothing covers it.
+// From a seat, they show once the player looks around or points at the doorway.
+const fridge=[-1.65,-.69,-1,0]
+function showDoorway(){
+  // The labels stay at one spot in the doorway, wherever the player points. Only
+  // when that spot leaves the screen do they wait at its edge.
+  const v=new T.Vector3(0,1.1,2.8).project(camera)
+  const inView=y=>{const p=new T.Vector3(0,y,2.8).project(camera);return p.z<1 && Math.abs(p.x)<.95 && Math.abs(p.y)<.8}
+  let seen=v.z<1 && (overDoorway || [1.1,1.5,1.9,.6].some(inView)) && (roaming?place3d==='Kitchen':
+    !overview && !glide && !!state && !state.ledger.closed && (overDoorway || !!yaw || !!pitch))
+  for(let i=0;roaming && seen && i<=20;i++){
+    const x=walker.x*i/20,z=-.1+(walker.z+.1)*i/20
+    seen=!(x>fridge[0] && x<fridge[1] && z>fridge[2] && z<fridge[3])
+  }
+  $('doorway').hidden=!seen
+  // Touch screens can't hover, so there the frame is lit whenever it's in view.
+  const lit=touch.matches?seen:overDoorway
+  if(lit!==doorwayLight.visible){doorwayLight.visible=lit;draw()}
+  if(!seen)return
+  // The labels name the keys that do the same.
+  const keys=!touch.matches
+  $('enter').textContent=(!roaming?'Leave the table':state?'Take your seat':'Take a seat')+(keys?' (E)':'')
+  $('pick').textContent='Choose a seat'+(keys?' (C)':'')
+  $('pick').hidden=!roaming || !state || !!state.ledger.closed
+  $('doorway').style.left=Math.max(105,Math.min(innerWidth-105,(v.x+1)*innerWidth/2))+'px'
+  $('doorway').style.top=(1-Math.max(-.6,Math.min(.62,v.y)))*50+'%'
+}
+function walkNote(){
+  if(!roaming)return
+  const me=state?.players[state.you],turn=!!me && state.turn===state.you
+  const left=Math.max(0,Math.ceil((awayUntil-performance.now())/1000))
+  $('walk').classList.toggle('playing',turn)
+  $('sit').textContent=(me?'Return to seat':'Take a seat')+(aiming()?' (R)':'')
+  $('walkNote').textContent=!me?'You haven’t joined the table yet.':
+    state.ledger.closed?'The session is closed.':
+    turn?state.room?`It’s your turn. You’ll ${state.options.call?'fold':'check'} in ${left}s.`:'It’s your turn. The table is waiting for you.':
+    state.turn>=0 && me.cards.length && !me.folded?'You’re still in this hand.':
+    'Your seat and chips are kept. You sit out new hands until you’re back.'
+}
+setInterval(()=>{if(roaming && awayUntil)walkNote()},500)
+$('roam').onclick=getUp
+$('getUp').onclick=()=>{dialog.close();getUp()}
+$('sit').onclick=sitDown
+$('enter').onclick=()=>roaming?sitDown():getUp()
+function openSeats(){
+  halt()
+  freeMouse()
+  seatPlan()
+  $('seatMap').showModal()
+}
+$('pick').onclick=openSeats
+const typing=e=>e.target.closest?.('input,select,textarea')
+addEventListener('keydown',e=>{
+  if(e.ctrlKey || e.metaKey || e.altKey)return
+  const map=$('seatMap').open
+  if(e.code==='KeyC' && map && !e.repeat){e.preventDefault();$('seatMap').close();return}
+  if(document.querySelector('dialog[open]'))return
+  if(typing(e)){
+    // Enter in the amount sets it. Another Enter then makes the bet.
+    if(e.target===$('size') && e.code.endsWith('Enter')){e.preventDefault();$('size').blur()}
+    if(e.target!==$('amount') || /^(Arrow|Digit|Numpad)/.test(e.code))return
+  }
+  if(!e.repeat){
+    if(e.code==='KeyQ'){
+      if(aiming()){mouseLook=false;freeMouse()}
+      else takeMouse(true)
+      return
+    }
+    if(e.code==='KeyM'){$('settings').click();return}
+  }
+  if(!roaming){
+    if(playKey(e))e.preventDefault()
+    return
+  }
+  if(!e.repeat){
+    if(e.code==='KeyE' && !$('doorway').hidden || e.code==='KeyR' && aiming()){sitDown();return}
+    if(e.code==='KeyC' && !$('doorway').hidden && !$('pick').hidden){$('pick').click();return}
+  }
+  if(!pressKey(e.code,true))return
+  e.preventDefault()
+  draw()
+})
+// Playing by key. Each betting button names its key. Folding and going all in
+// take a second press, and keys rest for a moment as a turn begins, so a press
+// meant for something else can't act.
+const shortcuts=new Map()
+let turnAt=0, armed
+function label(button,text){button.replaceChildren(text,...button.key?[el('kbd',button.key)]:[])}
+function disarm(){
+  if(!armed)return
+  clearTimeout(armed.timer)
+  label(armed.button,armed.text)
+  armed=null
+}
+function pressButton(button){
+  if(performance.now()-turnAt<450)return
+  const sure=button.sure?.()
+  if(sure && armed?.button!==button){
+    disarm()
+    armed={button,text:button.firstChild.textContent,at:performance.now(),timer:setTimeout(disarm,3000)}
+    label(button,sure)
+    return
+  }
+  if(sure && performance.now()-armed.at<200)return
+  disarm()
+  button.click()
+}
+function playKey(e){
+  const {code}=e
+  if(code==='KeyZ' && !$('reset').hidden){if(!e.repeat)center();return true}
+  if(overview || !state)return false
+  if(code==='KeyE' && !$('doorway').hidden){if(!e.repeat)getUp();return true}
+  if(code==='KeyC'){if(!e.repeat && !state.ledger.closed)openSeats();return true}
+  if(!$('raiseBox').hidden){
+    const way={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[code]
+    if(way){
+      disarm()
+      $('amount').value=+$('amount').value+way*20*(e.shiftKey?5:1)
+      $('amount').oninput()
+      return true
+    }
+    if(code==='KeyA'){disarm();$('all').click();return true}
+    // Typing a number goes straight into the amount.
+    if(/^(Digit|Numpad)\d$/.test(code) && !e.shiftKey){
+      disarm()
+      $('size').value='';$('size').focus()
+      return false
+    }
+  }
+  const enter=code==='Enter' || code==='NumpadEnter'
+  // A focused button already answers to Enter by itself.
+  if(enter && e.target.closest?.('button,summary,a'))return false
+  const button=shortcuts.get(enter?'Enter':code==='Escape' && !$('raiseBox').hidden?'X':code.replace('Key',''))
+  if(!button?.isConnected)return false
+  if(!e.repeat)pressButton(button)
+  return true
+}
+addEventListener('keyup',e=>pressKey(e.code,false))
+addEventListener('blur',halt)
+$('stick').onpointerdown=e=>{
+  $('stick').setPointerCapture(e.pointerId)
+  moveStick(e)
+}
+function moveStick(e){
+  if(!$('stick').hasPointerCapture(e.pointerId))return
+  const box=$('stick').getBoundingClientRect(),reach=box.width/2-18
+  let x=(e.clientX-box.left-box.width/2)/reach,y=(e.clientY-box.top-box.height/2)/reach
+  const long=Math.max(1,Math.hypot(x,y))
+  x/=long;y/=long
+  stick.x=Math.abs(x)<.12?0:x;stick.y=Math.abs(y)<.12?0:-y
+  $('stick').firstChild.style.transform=`translate(${x*reach}px,${y*reach}px)`
+  draw()
+}
+$('stick').onpointermove=moveStick
+$('stick').onlostpointercapture=()=>{
+  stick.x=stick.y=0
+  $('stick').firstChild.style.transform=''
+}
+function showMouseSpeed(){
+  $('mouseSpeed').value=mouseSpeed
+  $('mouseSpeedLevel').textContent=mouseSpeed+'%'
+  $('mouseSpeed').ariaValueText=mouseSpeed+' percent'
+}
+$('mouseRow').hidden=touch.matches
+$('mouseSpeed').oninput=()=>{
+  mouseSpeed=Number($('mouseSpeed').value)
+  localStorage.setItem('mouseSpeed',mouseSpeed)
+  showMouseSpeed()
+}
+showMouseSpeed()
 function showFov(){
   $('fov').value=Math.round(baseFov())
   $('fovValue').textContent=$('fov').value+'°'
@@ -308,7 +708,9 @@ for(const kind in levels){
 // The fire only plays while the game is the window in use. The others still play
 // in the background, so a player hears that it's their turn.
 let focused=document.hasFocus()
-const loudness=kind=>kind==='fire' && (!focused || document.hidden)?0:levels[kind]/50
+// Away from the poker room the fire fades with distance.
+const heard=()=>!roaming?1:place3d==='Kitchen'?.4:place3d==='Dining and living room'?.12:0
+const loudness=kind=>kind==='fire' && (!focused || document.hidden)?0:levels[kind]/50*(kind==='fire'?heard():1)
 function noise(seconds,shape){
   const buffer=audio.createBuffer(1,Math.round(seconds*audio.sampleRate),audio.sampleRate)
   shape(buffer.getChannelData(0),audio.sampleRate)
@@ -401,9 +803,15 @@ function knock(out,at,length,from,to,size){
   osc.start(at);osc.stop(at+length+.02)
 }
 // The handle clicks and the door swishes the moment it's clicked.
-function doorMoves(shutting){
+function doorMoves(shutting,slides){
   if(!mix || muted)return
   const at=audio.currentTime,pitch=.92+Math.random()*.16
+  if(slides){
+    // Rollers rumble along the track.
+    brush(channels.door,at,.2,'lowpass',shutting?340:260,shutting?520:420,.5)
+    brush(channels.door,at,.17,'bandpass',900*pitch,1500*pitch,.16,1.4)
+    return
+  }
   if(!shutting){
     brush(channels.door,at,.018,'bandpass',2600*pitch,1900*pitch,.8,3)
     brush(channels.door,at+.028,.02,'bandpass',1500*pitch,1200*pitch,.6,3)
@@ -477,50 +885,59 @@ for(const kind in levels){
 function send(type,extra={}){
   if(socket.readyState===1) socket.send(JSON.stringify({type,...extra}))
 }
-function action(text,click,primary=false){
-  const b=el('button',text,primary?'gold':'')
+function action(text,click,primary=false,key='',sure){
+  const b=el('button',undefined,primary?'gold':'')
+  Object.assign(b,{key,sure})
+  label(b,text)
+  if(key)shortcuts.set(key,b)
   b.onclick=click
   $('actions').append(b)
   return b
 }
 function controls(g){
   $('actions').replaceChildren()
+  shortcuts.clear()
+  disarm()
+  $('controls').classList.toggle('turn',!g.ledger.closed && g.turn===g.you)
   const raise=$('raiseBox')
   raise.hidden=true
   if(g.ledger.closed){
     $('status').textContent='Session closed'
-    action('Final ledger',ledger.open,true)
+    action('Final ledger',openLedger,true,'Enter')
     return
   }
   const online=g.players.filter(p=>p?.online).length
   const me=g.players[g.you]
-  const funded=g.players.filter(p=>p?.online && (p.stack || (!g.room && p!==me))).length
+  const funded=g.players.filter(p=>p?.online && !p.away && (p.stack || (!g.room && p!==me))).length
   const busted=!me.stack && (g.turn<0 || !me.cards.length)
   let status=g.street+'  ·  '
   if(g.turn<0){
     status=g.result || online+' of 8 seated'
-    if(busted)action('Buy back in',rebuy,true)
-    else if(online<2) action('Invite friends',invite,true)
-    else if(funded<2)status+=' · Waiting for buy-in'
-    else action(g.number?'Next hand':'Deal cards',()=>send('deal'),true)
+    if(busted)action('Buy back in',rebuy,true,'Enter')
+    else if(online<2) action('Invite friends',invite,true,'Enter')
+    else if(funded<2)status+=g.players.some(p=>p?.online && p.away)?' · Waiting for players to sit down':' · Waiting for buy-in'
+    else action(g.number?'Next hand':'Deal cards',()=>send('deal'),true,'Enter')
   }else if(g.you!==g.turn){
     status+=g.players[g.turn].name+' to act'
     if(!me.cards.length)status=busted?'Sitting out':'Joining next hand'
-    if(busted)action('Buy back in',rebuy,true)
+    if(busted)action('Buy back in',rebuy,true,'Enter')
   }else{
     status+='Your turn'
     const {call,min,max,raise:canRaise}=g.options
-    action('Fold',()=>send('fold'))
-    action(call?'Call '+money(call):'Check',()=>send('call'),!canRaise)
+    action('Fold',()=>send('fold'),false,'F',()=>'Fold? Press again')
+    action(call?'Call '+money(call):'Check',()=>send('call'),!canRaise,'V',()=>call>=me.stack && 'All in? Press again')
     if(canRaise){
       const verb=g.price?'Raise':'Bet'
       const button=action(verb,()=>{
         if(raise.hidden){
           raise.hidden=false
-          button.textContent=verb+' '+money(min)
-          check.textContent='Cancel'
+          // The same buttons now confirm or cancel, each with a key of its own.
+          for(const [b,to,text] of [[button,'Enter',verb+' '+money(min)],[check,'X','Cancel']]){
+            shortcuts.delete(b.key);b.key=to;shortcuts.set(to,b);label(b,text)
+          }
+          check.sure=null
         }else send('raise',{to:+$('amount').value})
-      },true)
+      },true,'R',()=>!raise.hidden && +$('amount').value>=me.stack+me.bet && 'All in? Press again')
       const check=$('actions').children[1]
       check.onclick=()=>{
         if(raise.hidden) send('call')
@@ -529,12 +946,13 @@ function controls(g){
       const slider=$('amount'),size=$('size')
       slider.min=min;slider.max=max
       size.min=min/100;size.max=max/100
-      $('all').textContent=max<me.stack+me.bet?'Pot':'All in'
+      label(Object.assign($('all'),{key:'A'}),max<me.stack+me.bet?'Pot':'All in')
       const set=n=>{
         const value=Math.round(Math.max(min,Math.min(max,n)))
         slider.value=value
         size.value=(value/100).toFixed(2)
-        button.textContent=verb+' '+money(value)
+        disarm()
+        label(button,verb+' '+money(value))
       }
       slider.value=min
       size.value=(min/100).toFixed(2)
@@ -562,12 +980,20 @@ function showShuffle(g){
 
 function show(g){
   showShuffle(g)
-  if(state?.room!==g.room)center()
+  if(state?.room!==g.room || touring){
+    touring=false
+    setRoaming(false)
+    center()
+  }
+  if(g.turn===g.you && (state?.turn!==g.you || state.street!==g.street || state.number!==g.number))turnAt=performance.now()
   if(g.turn===g.you && state?.turn!==g.you)chime()
-  if(state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(!roaming && state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     glide={from:seatAngle(),start:performance.now()}
   }
   state=g
+  awayUntil=g.awayMs===undefined?0:performance.now()+g.awayMs
+  walkNote()
+  lookHint()
   if(g.room){
     sessionStorage.setItem(seatKey(g.room),token)
     localStorage.setItem(seatKey(g.room),token)
@@ -603,7 +1029,7 @@ function show(g){
     const tag=el('div',undefined,'tag'+(i===g.turn?' playing':''))
     const avatar=el('div',[...p.name][0].toUpperCase(),'avatar')
     avatar.style.setProperty('--tint',['#84483e','#50556f','#536a68','#786043'][(i+Math.floor(i/2))%4])
-    let desc=p.online?pretty(p.stack):'Away'
+    let desc=!p.online?'Away':p.away?'In the house':pretty(p.stack)
     if(p.folded) desc='Folded'
     else if(p.bet) desc+=' · '+money(p.bet)+' in'
     const detail=el('div',p.name)
@@ -624,10 +1050,14 @@ function show(g){
 
 const dialog=$('dialog')
 function modal(title,desc,primary,submit,opts={}){
+  halt()
+  freeMouse()
   const menu=title==='Table menu'
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
-  $('corner').hidden=!menu
+  $('corner').hidden=!menu || roaming
+  $('getUp').hidden=!menu || roaming || !state || !!state.ledger.closed
+  $('tour').hidden=!opts.tour
   $('prefs').hidden=!menu
   openTab($('viewTab'))
   showFov()
@@ -678,7 +1108,11 @@ function practice(bomb=false){
   send('practice',{token,name:'You',buyIn,bomb:bomb===true})
 }
 $('close').onclick=()=>dialog.close()
-dialog.onclose=()=>{if(!state && socket.readyState===1)practice()}
+dialog.onclose=()=>{
+  if(!state && !touring && socket.readyState===1)practice()
+  takeMouse()
+}
+$('seatMap').onclose=()=>takeMouse()
 function invite(){
   if(room){
     const local=['127.0.0.1','localhost'].includes(location.hostname)
@@ -691,12 +1125,18 @@ function invite(){
   }
 }
 $('invite').onclick=invite
+// The ledger frees the cursor like the other menus, and gives it back.
+function openLedger(){halt();freeMouse();ledger.open()}
+$('openBook').onclick=openLedger
+$('book').addEventListener('close',()=>takeMouse())
 function freshPractice(bomb){
-  modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against three computer players at 10¢ / 20¢.', 'Start practice',()=>practice(bomb),{buy:true})
+  modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against three computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb)},{buy:true})
 }
 $('bombPractice').onclick=()=>freshPractice(true)
-$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.','Center view',()=>{
-  center();dialog.close()
+$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'Center view',()=>{
+  dialog.close()
+  if(roaming)sitDown()
+  else center()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
 function seatPlan(){
   const {players,you,turn}=state
@@ -704,49 +1144,63 @@ function seatPlan(){
   const closed=!!state.ledger.closed
   let open=0
   $('seatPlan').replaceChildren(el('div',undefined,'felt'),el('small','Fireplace','far'),el('small','Glass doors','side'))
-  // A diagram, not a plan: the seats keep their order but are evenly spaced.
+  // The seats go evenly around an outline of the table, on the sides where they really are.
   players.forEach((p,i)=>{
-    const turnTo=i*Math.PI/4
+    const [across,down]=[[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1]][i]
+    const corner=across && down
     const reserved=!p && players.find(q=>q?.moving===i)
     const free=!p && !reserved && !closed
     if(free)open++
     const b=el('button',undefined,i===you?'mine':i===mine?'next':free?'free':'')
     b.type='button'
     b.append(el('span',p?p.name:reserved?reserved.name:'Open'))
-    const note=i===you?'Your seat':i===mine?'Next hand':reserved?'Reserved':p && !p.online?'Away':''
+    const note=i===you?'Your seat':i===mine?'Next hand':reserved?'Reserved':p && !p.online?'Away':p?.away?'In the house':''
     if(note)b.append(el('small',note))
-    b.style.left=`calc(50% - var(--r)*${Math.sin(turnTo).toFixed(4)})`
-    b.style.top=`calc(50% + var(--r)*${Math.cos(turnTo).toFixed(4)})`
-    b.disabled=!free && !(i===mine && turn<0)
+    b.style.left=`calc(50% + ${across}*var(${corner?'--corner-x':'--end'}))`
+    b.style.top=`calc(50% + ${down}*var(${corner?'--corner-y':'--side'}))`
+    b.disabled=!free && !(i===mine && turn<0) && !(roaming && i===you)
     b.onclick=()=>{
-      send('seat',{to:i})
+      if(i!==you)send('seat',{to:i})
       $('seatMap').close()
+      if(roaming)sitDown()
     }
     $('seatPlan').append(b)
   })
-  $('seatHint').textContent=!open?'Every other seat is taken right now.':
+  $('seatTitle').textContent=roaming?'Choose a seat':'Switch seat'
+  $('seatHint').textContent=!open?'Every other seat is taken right now.':roaming?
+    turn<0?'Sit in your own seat, or tap an open one to take it.':'Sit in your own seat. If you tap an open one, you move there when the next hand is dealt.':
     turn<0?'Tap an open seat to move there now.':'Tap an open seat. You will move when the next hand is dealt.'
 }
 $('switchSeat').onclick=()=>{
   dialog.close()
-  seatPlan()
-  $('seatMap').showModal()
+  openSeats()
 }
 $('seatClose').onclick=()=>$('seatMap').close()
 $('stay').onclick=()=>send('seat',{to:state.you})
+function joinTable(){
+  halt()
+  const savedSeat=localStorage.getItem(seatKey(room))
+  modal('Take a seat','Choose your play stack. Blinds are 10¢ / 20¢ and bomb pots cost 50¢ each.','Join table',()=>send('join',{room,name,token,buyIn}),{
+    name:true,buy:true,tour:!touring,other:savedSeat?'Resume last seat':'',
+    run:()=>{token=savedSeat;send('join',{room,name,token,buyIn,resume:true})}
+  })
+}
+// Anyone with a table's link can see the house before choosing a name and a stack.
+$('tour').onclick=()=>{
+  touring=true
+  dialog.close()
+  $('mode').textContent='Private table'
+  setRoaming(true)
+}
 function connect(){
   socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)
   socket.onopen=()=>{
     $('toast').textContent=''
     if(!room) practice()
     else if(sessionStorage.getItem(seatKey(room)))send('join',{room,name,token,buyIn,resume:true})
-    else {
-      const savedSeat=localStorage.getItem(seatKey(room))
-      modal('Take a seat','Choose your play stack. Blinds are 10¢ / 20¢ and bomb pots cost 50¢ each.','Join table',()=>send('join',{room,name,token,buyIn}),{
-        name:true,buy:true,other:savedSeat?'Resume last seat':'',
-        run:()=>{token=savedSeat;send('join',{room,name,token,buyIn,resume:true})}
-      })
-    }
+    else if(!touring)joinTable()
+    // Someone who lost the connection while walking around is still walking.
+    if(roaming && state)send('away',{away:true})
   }
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)

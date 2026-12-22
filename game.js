@@ -97,7 +97,8 @@ export class Game {
   }
 
   deal() {
-    const ready=p=>p?.online && (p.stack>0 || p.bot)
+    // Someone walking around the house keeps the seat but isn't dealt in.
+    const ready=p=>p?.online && !p.away && (p.stack>0 || p.bot)
     if(this.ledger.closed || this.playing || this.players.filter(ready).length<2)return false
     const {deck,source}=shuffle()
     for(const p of this.players.filter(p=>p?.moving!==undefined))this.settle(p)
@@ -254,7 +255,7 @@ export class Game {
     const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger}=this
     return {you,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
       players:this.players.map((p,i)=>p && ({
-        name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,moving:p.moving,
+        name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,moving:p.moving,away:!!p.away,
         cards:i===you || (street==='Showdown' && !p.folded) ? p.cards : p.cards.map(()=>null)
       }))}
   }
