@@ -16,7 +16,7 @@ buildRoom()
 buildTable()
 
 let overview=false
-let state, yaw=0, pitch=0, drag, frame, socket, audio, muted=false
+let state, yaw=0, pitch=0, zoom=1, drag, frame, socket, audio, muted=false
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
 const ledger=sessionBook(send)
 const seatKey=code=>'wicklow-seat-'+code
@@ -66,7 +66,7 @@ function render(){
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
     const index=(i-state.you+8)%8
-    if(yaw || pitch) place(tag,sx,1.055,sz)
+    if(yaw || pitch || zoom!==1) place(tag,sx,1.055,sz)
     else {
       const portrait=innerWidth/innerHeight<.98
       const [left,top]=portrait?
@@ -80,10 +80,14 @@ function render(){
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
+const baseFov=()=>camera.aspect<1?67:Math.max(56,Math.min(66,89/camera.aspect))
+function setFov(){
+  camera.fov=baseFov()*zoom
+  camera.updateProjectionMatrix()
+}
 function resize(){
   camera.aspect=innerWidth/innerHeight
-  camera.fov=camera.aspect<1?67:Math.max(56,Math.min(66,89/camera.aspect))
-  camera.updateProjectionMatrix()
+  setFov()
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.setSize(innerWidth,innerHeight,false)
   draw()
@@ -96,15 +100,33 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
   if(!drag)return
-  yaw=drag[2]+(e.clientX-drag[0])*.005
-  pitch=Math.min(1.36,Math.max(-.91,drag[3]+(e.clientY-drag[1])*.004))
+  // Turn less per pixel when zoomed in, so the view stays easy to aim.
+  const turn=Math.min(1,zoom)
+  yaw=drag[2]+(e.clientX-drag[0])*.005*turn
+  pitch=Math.min(1.36,Math.max(-.91,drag[3]+(e.clientY-drag[1])*.004*turn))
   $('reset').hidden=false
   draw()
 }
 canvas.onlostpointercapture=()=>drag=null
+// Scroll up narrows the field of view, scroll down widens it. A trackpad pinch
+// arrives as ctrl+wheel with small deltas.
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault()
+  if(!e.deltaY)return
+  const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
+  const step=Math.max(-120,Math.min(120,pixels))*(e.ctrlKey?.01:.001)
+  const base=baseFov()
+  zoom=Math.min(90/base,Math.max(20/base,zoom*Math.exp(step)))
+  setFov()
+  if(drag)drag=[e.clientX,e.clientY,yaw,pitch]
+  $('reset').hidden=false
+  draw()
+},{passive:false})
 function changeView(wide){
   overview=wide
   yaw=pitch=0
+  zoom=1
+  setFov()
   document.body.classList.toggle('overview',wide)
   $('reset').textContent=wide?'Return to seat':'↺ Center view'
   $('reset').hidden=!wide

@@ -12,7 +12,7 @@ See [project progress](PROGRESS.md) for the current features, verification and l
 
 Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open [the local table](http://127.0.0.1:3000). Run `npm test` to check dealing, turn order and payouts.
 
-- Practice starts on the flop against three computer players. Drag to look around and choose **Center view** to face the table again. In the table menu, choose **View from back corner** for a view of the layout. Choose **Return to seat** to resume.
+- Practice starts on the flop against three computer players. Drag to look around, scroll to change the field of view, and choose **Center view** to face the table again with the normal zoom. In the table menu, choose **View from back corner** for a view of the layout. Choose **Return to seat** to resume.
 - Choose **Invite friends**, enter a name and create a private table. Copy the link and open it in a second tab to test locally. A loopback address only works on your computer.
 - Anyone with the link can join an open seat. Choose **Deal cards** when everyone is present. Late arrivals play the next hand.
 - Each player chooses a play-money buy-in in dollars and cents. The default is $20. A player with an empty stack can choose **Buy back in** or sit out. Bots refill automatically.
