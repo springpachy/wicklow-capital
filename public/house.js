@@ -606,11 +606,11 @@ function corridor(p){
     wall:0xb4bab8,ceiling:0xdadbd4,floor:'honey',lamp:[-4.6,2.25,-4.15],lampPower:.95,ambientPower:.5,
     edges:[-8.2,-1.2,-4.7,-3.63],
     holes:{e:[{from:-4.7,to:-3.63,top:2.6,bare:true}],
-      s:[{from:-5.1,to:-4.36,top:2.03,deep:.14},{from:-7.95,to:-7.2,top:2.03,deep:.14}],
+      s:[{from:-4.85,to:-4.11,top:2.03,deep:.14},{from:-7.95,to:-7.2,top:2.03,deep:.14}],
       n:[{from:-7.3,to:-6.55,top:2.03,deep:.13}],w:[{from:-4.55,to:-3.8,top:2.03,deep:.13}]}})
   // A closet door by the front hall, and a linen closet past the bathroom.
   shutDoor(r,'n',-2.93,.76)
-  shutDoor(r,'s',-6.01,.6)
+  shutDoor(r,'s',-5.76,.6)
   cyl(r.g,basic(0xfff4dc),-4.6,2.54,-4.15,.15,.1,.17);cyl(r.g,r.c(0xb7b2a6),-4.6,2.585,-4.15,.18,.03)
   glow(r.g,-4.6,2.46,-4.15,1.1,0xffe9bd,.35)
   // An attic hatch with its cord, a thermostat and a switch.
@@ -621,16 +621,16 @@ function corridor(p){
   box(wall,r.c(0xe9e8e1),-4.35,1.45,.012,.1,.085,.024);box(wall,r.c(0xb9c0b8),-4.35,1.462,.025,.05,.026,.002)
   // A night light, switches, a door chime, a smoke alarm and an air return.
   outlet(wall,r.c,-4.75,.5);box(wall,r.c(0xf6f3ea),-4.75,.53,.03,.045,.075,.045,.01)
-  lightSwitch(wall,r.c,-6.36);lightSwitch(near,r.c,4.19);lightSwitch(r.on('w',-4.65),r.c,0)
+  lightSwitch(wall,r.c,-6.36);lightSwitch(near,r.c,3.94);lightSwitch(r.on('w',-4.65),r.c,0)
   box(wall,r.c(0xf0eee6),-6.2,2.2,.025,.17,.12,.05,.01)
   cyl(r.g,r.c(0xefede6),-5.35,2.585,-4.16,.075,.03,.065);cyl(r.g,r.c(0xc9c6bd),-5.35,2.568,-4.16,.03,.006)
-  wallGrille(near,r.c,6.01,2.33,.56,.3)
+  wallGrille(near,r.c,5.76,2.33,.56,.3)
   return r
 }
 function bathroom(p){
   const r=new Room(p,'Bathroom',[-5.7,-3.95,-3.49,-.3],{
     wall:0xb0babd,ceiling:0xe6e8e8,floor:'gray',along:true,lamp:[-5.3,2.1,-2.5],lampColor:0xfff0dc,lampPower:1,ambientPower:.55,
-    holes:{n:[{from:-5.1,to:-4.36,top:2.03}]}})
+    holes:{n:[{from:-4.85,to:-4.11,top:2.03}]}})
   const white=r.c(0xf3f3f0),steel=r.c(0xaaa69e)
   // Going in, the vanity is along the right wall: two sinks side by side under
   // one long mirror. The toilet comes next, and the tub fills the far end.
@@ -731,7 +731,7 @@ function bathroom(p){
   const fallen=group(bar,.03,.0115,.04);fallen.rotation.y=.035
   cyl(fallen,r.c(0xc6c2ba),0,0,0,.011,.5).rotation.z=pi/2
   box(r.g,r.c(0xf2f1ec),-4.75,2.59,-1.55,.3,.025,.3,.01);for(let i=-4;i<=4;i++)box(r.g,r.c(0xa9a8a2),-4.75+i*.027,2.576,-1.55,.007,.003,.22)
-  leaf(r,-4.37,-3.46,-pi*.42,{wide:.7,style:'flat'})
+  leaf(r,-4.12,-3.46,-pi*.48,{wide:.7,style:'flat'})
   return r
 }
 function blueRoom(p){
