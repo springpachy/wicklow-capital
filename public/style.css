@@ -36,7 +36,8 @@ svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:ro
 #pot b{color:var(--gold)}
 #toast,#reset,#boardReadout{top:16%;left:50%;text-align:center}
 #toast:not(:empty),#boardReadout:not(:empty){padding:10px 18px;border-radius:18px;background:#100e17ed}
-#reset{top:23%;border-radius:25px;z-index:2}
+/* Under the title and the key hints, in the top left corner. */
+#reset{left:3%;top:calc(3.6% + 100px);transform:none;border-radius:25px;z-index:2}
 #player{text-shadow:0 2px 7px #000}
 #who{font-size:17px}
 .balance{font:36px Wicklow;gap:11px}
@@ -104,7 +105,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
 }
 
 .overview :is(#labels,#pot,footer,#boardReadout,header,#shade){display:none}
-.overview #reset{top:auto;bottom:1%}
+.overview #reset{left:50%;top:auto;bottom:1%;transform:translate(-50%,-50%)}
 
 #legend{display:flex;justify-content:space-around;gap:5px;margin:14px 0}
 #legend span{display:grid;gap:5px;justify-items:center;font-size:13px}
@@ -237,7 +238,6 @@ label{text-align:left;display:block;margin:20px auto 8px}
   /* The top bar has no room for a fifth button. */
   #roam{position:fixed;top:66px;right:3%}
 }
-#reset.aside{left:3%;top:calc(3.6% + 100px);transform:none}
 .overview #doorway{display:none}
 #crosshair{display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;border:1.5px solid #100e17b0;box-sizing:content-box;transform:translate(-50%,-50%);pointer-events:none;z-index:3;transition:width .12s,height .12s}
 .aiming #crosshair{display:block}
@@ -257,3 +257,5 @@ button kbd{margin:0 0 0 8px;padding:1px 6px;font-size:11px;border-color:currentC
 #controls.turn #status{color:var(--gold);font-size:17px;font-weight:700}
 .overview #lookHint{display:none}
 @media(max-height:510px){#lookHint{top:52px;font-size:11px}}
+@media(max-width:700px) and (orientation:portrait){#reset{top:calc(13.4% + 62px)}}
+@media(max-height:510px){#reset{top:76px;min-height:34px;font-size:13px}}

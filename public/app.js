@@ -468,8 +468,6 @@ function showDoorway(){
   // Touch screens can't hover, so there the frame is lit whenever it's in view.
   const lit=touch.matches?seen:overDoorway
   if(lit!==doorwayLight.visible){doorwayLight.visible=lit;draw()}
-  // Center view steps aside so it doesn't cover the doorway.
-  $('reset').classList.toggle('aside',seen && !roaming)
   if(!seen)return
   // The labels name the keys that do the same.
   const keys=!touch.matches
