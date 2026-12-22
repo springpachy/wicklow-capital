@@ -14,6 +14,10 @@ import {slab,tube,cushion,outlet,lightSwitch,floorVent,wallGrille,bottle,bronzeL
 export const solids=[]
 // Every room by name, for showing where a walker is.
 export const rooms=[]
+// The sliding closet door in Matthew's room, and an unseen panel in its doorway,
+// so clicking the opening works like the door.
+export const closetDoor=new T.Group(),closetOpen=-.77
+export const closetOpening=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({visible:false}))
 const block=(x,z,w,d)=>solids.push([x-w/2,x+w/2,z-d/2,z+d/2])
 
 const shader=`
@@ -52,7 +56,7 @@ class Room{
   // far wall (-z), s the near one, w and e the two ends.
   constructor(parent,name,bounds,look){
     const [x0,x1,z0,z1]=bounds,high=look.high||2.6
-    Object.assign(this,{name,bounds,high,look,g:group(parent),skirting:[],doors:[]})
+    Object.assign(this,{name,bounds,high,look,g:group(parent),skirting:[],doors:[],moving:[]})
     const [a0,a1,a2,a3]=look.edges||bounds
     const p=inScene([a0,0,a2]),q=inScene([a1,high,a3])
     this.lights={
@@ -154,13 +158,21 @@ class Room{
     }
   }
   // Pieces of one color become a single shape, and pictures join their own kind.
+  // Parts that move are merged on their own.
   fuse(){
+    const {moving:movers=[]}=this
     if(this.skirting)this.skirt()
-    const {g}=this,sets=new Map(),color=new T.Color(),at=new T.Matrix4()
+    const moving=movers.map(o=>[o,o.parent])
+    for(const [o] of moving)o.removeFromParent()
+    for(const g of [this.g,...movers])Room.prototype.merge.call(this,g)
+    for(const [o,parent] of moving)parent.add(o)
+  }
+  merge(g){
+    const sets=new Map(),color=new T.Color(),at=new T.Matrix4()
     g.updateWorldMatrix(true,true)
     const home=g.matrixWorld.clone().invert(),used=[]
     g.traverse(o=>{
-      if(!o.isMesh)return
+      if(!o.isMesh || !o.material.visible)return
       const {plain}=o.material.userData
       const m=plain?o.material.side===T.DoubleSide?this.cloth:this.plain:o.material
       if(!sets.has(m))sets.set(m,{position:[],normal:[],uv:[],color:[]})
@@ -761,14 +773,14 @@ function blueRoom(p){
   return r
 }
 function redRoom(p){
-  const r=new Room(p,"Matthew's Gooning Room",[-8.2,-4.7,-7.4,-4.83],{
+  const r=new Room(p,"Matthew's Gooning Room",[-7.62,-4.7,-7.4,-4.83],{
     wall:0xcac4ba,ceiling:0xe8e2d8,floor:'dark',lamp:[-6.6,2.2,-6.1],lampPower:1,sky:[-7.4,1.5,-7.1],skyPower:.6,ambientPower:.52,
-    holes:{s:[{from:-7.3,to:-6.55,top:2.03}]}})
+    holes:{s:[{from:-7.3,to:-6.55,top:2.03}],w:[{from:-6.86,to:-6.1,top:2.04,deep:.08}]}})
   const waves=texture(200,600,(c,w,h)=>{
     c.fillStyle='#3d7d92';c.fillRect(0,0,w,h)
     for(let y=0;y<h;y+=20)for(let x=(y%40?0:17)-20;x<w;x+=34){c.fillStyle=(x+y)%3?'#7fb2bd':'#25596d';c.beginPath();c.ellipse(x,y,14,5,-.3,0,2*pi);c.fill()}
   })
-  pane(r,'n',-7.03,1.4,.85,1.35,[[0xf6f4ee,.3,.6,1],[r.image(waves,{side:T.DoubleSide}),-.55,.34]],{long:2,blind:true})
+  pane(r,'n',-6.9,1.4,.85,1.35,[[0xf6f4ee,.3,.6,1],[r.image(waves,{side:T.DoubleSide}),-.52,.34]],{long:2,blind:true})
   floorVent(r.g,r.c,-7.0,-7.2,0x8d7b62);lightSwitch(r.on('s',-7.47),r.c,0);outlet(r.on('w',-7.05),r.c,0);outlet(r.on('s',-6.4),r.c,0,.4)
   // A steel canopy frame stands around a bed with a red quilt.
   const b=group(r.g,-5.46,0,-4.92),steel=r.c(0xa9aaa8)
@@ -829,30 +841,33 @@ function redRoom(p){
   tube(r.g,r.c(0xf4f3f0),[[-6.33,.685,-4.95],[-6.44,.685,-5],[-6.5,.69,-5.1],[-6.42,.685,-5.17],[-6.35,.692,-5.1],[-6.42,.688,-5.02],[-6.49,.685,-5.16],[-6.4,.685,-5.22]],.004,50)
   cyl(r.g,r.c(0xf3f1ec),-6.3,.725,-5.16,.036,.09);cyl(r.g,r.c(0x9a3a2c),-6.3,.772,-5.16,.032,.012)
   block(-6.4,-5.05,.42,.44);contact(r.g,-6.4,-5.08,.7,.7)
-  // A closet is built out along the wall. Its doors are slid to the right,
-  // toward the window, so the left half stands open.
-  const d=r.on('w',-6.2),wallTone=r.c(0xcac4ba),deep=.58,left=-1.37,right=.78,open=.68,tall=2.04,inner=r.c(0xb5afa5)
-  const long=right-left,mid=(left+right)/2
-  for(const [a,b] of [[left,-open],[open,right]]){box(d,wallTone,(a+b)/2,1.3,deep-.04,b-a,2.6,.08);box(d,r.c(doorTrim),(a+b)/2,.045,deep+.007,b-a,.09,.014)}
-  box(d,wallTone,0,(tall+2.6)/2,deep-.04,open*2,2.6-tall,.08);box(d,wallTone,right-.03,1.3,deep/2,.06,2.6,deep)
-  for(const e of [-1,1])box(d,r.c(doorTrim),e*(open+.03),tall/2+.03,deep+.008,.065,tall+.06,.022)
-  box(d,r.c(doorTrim),0,tall+.033,deep+.008,open*2+.125,.065,.022);box(d,r.c(doorTrim),right+.006,.045,deep/2,.014,.09,deep)
+  // The closet is inside the wall. Its one doorway is at the right end, toward
+  // the window, and the closet runs on to the left behind the wall.
+  const deep=.58,d=group(r.on('w',-6.2),0,0,-deep),left=-1.27,right=.74,from=-.1,to=.66,tall=2.04,inner=r.c(0xb5afa5)
+  const long=right-left,mid=(left+right)/2,middle=(from+to)/2,wide=to-from
   plane(d,inner,mid,1.3,.004,long,2.6);plane(d,r.c(0x8e8981),mid,tall+.02,deep/2,long,deep).rotation.x=pi/2
-  box(d,r.c(0xaba9a4),0,tall-.012,deep-.045,open*2,.03,.075);box(d,r.c(0xaba9a4),0,.006,deep-.045,open*2,.012,.075)
-  for(const [x,z] of [[.34,deep-.026],[.3,deep-.064]]){
-    box(d,r.c(0xf0eee8),x,tall/2,z,.68,tall-.04,.028);cyl(d,r.c(0xa39e94),x-.28,1,z+.0145,.027,.004).rotation.x=pi/2
-  }
+  for(const x of [left,right])box(d,inner,x,tall/2,.25,.02,tall+.04,.5)
+  plane(d,r.image(boards('dark',...floors.dark)),mid,.002,.27,long,.54,true)
+  box(d,r.c(doorTrim),mid,.045,.011,long,.09,.014)
+  box(d,r.c(0xaba9a4),mid,tall-.008,deep-.12,long-.06,.024,.036);box(d,r.c(0xaba9a4),middle,.004,deep-.12,wide,.008,.036)
+  // The door slides left behind the front wall. Its x is 0 when shut.
+  d.add(closetDoor,closetOpening)
+  box(closetDoor,r.c(0xf0eee8),middle,tall/2,deep-.12,wide+.04,tall-.04,.028)
+  cyl(closetDoor,r.c(0xa39e94),from+.075,1,deep-.105,.027,.004).rotation.x=pi/2
+  r.moving.push(closetDoor)
+  closetOpening.position.set(middle,tall/2,deep-.1);closetOpening.scale.set(wide,tall,1)
   // The high shelf, and the rail of clothes below it.
-  box(d,r.c(0xe4e1d9),mid,1.74,.22,long-.06,.022,.42);cyl(d,r.c(0xb4b1aa),mid,1.63,.27,.013,long-.06).rotation.z=pi/2
+  box(d,r.c(0xe4e1d9),mid,1.74,.22,long-.06,.022,.42);cyl(d,r.c(0xb4b1aa),mid,1.63,.22,.013,long-.06).rotation.z=pi/2
   const wardrobe=[[0x2b3442,.8],[0xe7e3da,.72],[0x7d2f34,.7],[0x5b7391,.74],[0x23252a,.92],[0x8c9a7a,.7],[0xcfc3a8,.76],[0x34506e,.72],[0xb9bcc0,.7],[0x4a3b34,.95],[0xd6d9dd,.72],[0x7b8794,.74],[0xa9583c,.7],[0x2f4a3d,.78]]
-  wardrobe.forEach(([color,drop],i)=>garment(d,r.c,-.9+i*.082,1.63,.27,drop,color,(i*7%5-2)*.05))
-  box(d,r.c(0xb79a72),-.68,1.83,.22,.3,.16,.28,.005);box(d,r.c(0xa88a62),-.68,1.915,.22,.31,.02,.29);
-  ;[0x6a7d92,0xe2dccf,0x8a4a43,0x3e4a58].forEach((color,i)=>box(d,r.c(color),-.29,1.775+i*.04,.22,.3-i*.012,.038,.26,.014))
-  cushion(d,r.c(0xd8d2c6),.12,1.84,.22,.42,.18,.32);box(d,r.c(0x3c4654),.55,1.84,.22,.32,.18,.28,.01)
-  // Shoes and a box are on its floor.
-  for(const [x,color] of [[-.66,0xe8e6e0],[-.42,0x2a2a2d]])for(const e of [-1,1]){cushion(d,r.c(color),x+e*.055,.045,.3,.085,.085,.26);box(d,r.c(color===0x2a2a2d?0xdedbd2:0xbdb8ac),x+e*.055,.012,.3,.08,.022,.255,.008)}
-  box(d,r.c(0x9b7b56),-.12,.09,.26,.3,.17,.24,.004)
-  solids.push([-8.2,-8.2+deep+.02,-6.2-right,-4.83])
+  for(let i=0;i<22;i++){const [color,drop]=wardrobe[(i+5)%14];garment(d,r.c,-1.25+i*.086,1.63,.22,drop,color,(i*7%5-2)*.04,.86)}
+  for(const [x,w,tone,top] of [[.5,.27,0xb79a72,0xa88a62],[-.95,.36,0x8d9aa2,0x7c8a93]]){box(d,r.c(tone),x,1.83,.22,w,.16,.28,.005);box(d,r.c(top),x,1.915,.22,w+.01,.02,.29)}
+  ;[0x6a7d92,0xe2dccf,0x8a4a43,0x3e4a58].forEach((color,i)=>box(d,r.c(color),.15,1.775+i*.04,.22,.3-i*.012,.038,.26,.014))
+  cushion(d,r.c(0xd8d2c6),-.36,1.84,.22,.46,.18,.32)
+  // Shoes and boxes are on its floor.
+  for(const [x,color] of [[.5,0xe8e6e0],[.24,0x2a2a2d]])for(const e of [-1,1]){cushion(d,r.c(color),x+e*.055,.045,.26,.085,.085,.26);box(d,r.c(color===0x2a2a2d?0xdedbd2:0xbdb8ac),x+e*.055,.012,.26,.08,.022,.255,.008)}
+  box(d,r.c(0x9b7b56),-.08,.09,.22,.3,.17,.24,.004);box(d,r.c(0xa98a62),-.75,.16,.22,.42,.31,.32,.005)
+  // Only for looking into: the doorway can't be walked through.
+  solids.push([-8.2,-7.62,-6.95,-4.83])
   framed(r,'e',-6.75,1.5,.26,.34,landscape('#ece8dc',['#c9c5b9','#b3b7b5','#dcd6c6'],['#8f938f','#6f7472','#b9b1a0']),0xe9e6dd,.04)
   fan(r,-6.75,-6.2,0x8d8a86,0xc0aa90,{lit:true})
   leaf(r,-7.28,-4.87,pi*.6,{wide:.72,style:'flat'})

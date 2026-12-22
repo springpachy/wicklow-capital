@@ -80,9 +80,10 @@ export function plant(p,c,x,y,z,size){
   }
 }
 // A shirt or coat on its hanger, seen edge on from the front of the closet.
-export function garment(p,c,x,y,z,long,color,turn=0){
+export function garment(p,c,x,y,z,long,color,turn=0,size=1){
   const g=group(p,x,y,z),s=new T.Shape(),m=c(color)
   g.rotation.y=pi/2+turn
+  g.scale.x=size
   s.moveTo(-.05,-.045);s.quadraticCurveTo(0,-.075,.05,-.045);s.lineTo(.17,-.1);s.quadraticCurveTo(.215,-.13,.225,-.22);s.lineTo(.235,-.55);s.lineTo(.175,-.56);s.lineTo(.165,-.27)
   s.lineTo(.175,-long);s.lineTo(-.175,-long);s.lineTo(-.165,-.27);s.lineTo(-.175,-.56);s.lineTo(-.235,-.55);s.lineTo(-.225,-.22);s.quadraticCurveTo(-.215,-.13,-.17,-.1)
   const o=mesh(g,new T.ExtrudeGeometry(s,{depth:.026,bevelThickness:.012,bevelSize:.008,bevelSegments:2,curveSegments:4}),m,0,0,-.013)

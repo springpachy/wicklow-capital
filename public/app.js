@@ -3,6 +3,7 @@ import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
+import {closetDoor,closetOpening,closetOpen} from './house.js'
 import {buildRoom,kitchenDoorway,doorwayLight,outdoors,farRooms,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
 import {buildTable,syncTable,seats,angle} from './table.js'
 
@@ -63,21 +64,28 @@ function seatAngle(){
   const turn=Math.atan2(Math.sin(to-glide.from),Math.cos(to-glide.from))
   return glide.from+turn*t*t*(3-2*t)
 }
-// The laundry room door swings on a stiff spring. Every click turns it around at
-// once, even in mid-swing, and it bounces when it hits the frame or its stop.
-let doorShut=false, swing, lastSlap, overDoorway=false
+// Doors move on a stiff spring. Every click turns one around at once, even in
+// mid-swing, and it bounces when it hits the frame or its stop. The laundry room
+// door swings on its hinge, and the closet door slides.
+const doors=[
+  {leaf:laundryHinge,opening:laundryOpening,open:doorOpen,give:.09,push:7,of:laundryHinge.rotation,axis:'y',shadows:true,shut:false},
+  {leaf:closetDoor,opening:closetOpening,open:closetOpen,give:.01,push:4,of:closetDoor.position,axis:'x',slides:true,shut:true},
+]
+let lastSlap, overDoorway=false
 const pointer=new T.Raycaster()
+// The door under the pointer, if there is one.
 function onDoor(e){
   // The door moves out from under the pointer, so more clicks in the same spot
   // count until the pointer or the view moves away.
-  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30 && Math.hypot(yaw-lastSlap.yaw,pitch-lastSlap.pitch)<.06)return true
+  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30 && Math.hypot(yaw-lastSlap.yaw,pitch-lastSlap.pitch)<.06)return lastSlap.door
   lastSlap=null
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
-  // Check the door and its doorway first, then that nothing stands in front.
-  const hit=pointer.intersectObjects([laundryHinge,laundryOpening])[0]
-  if(!hit)return false
-  const own=o=>o===laundryOpening || o.parent===laundryHinge
-  return !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
+  return doors.find(({leaf,opening})=>{
+    // Check the door and its doorway first, then that nothing stands in front.
+    const hit=pointer.intersectObjects([leaf,opening])[0]
+    const own=o=>o===opening || o.parent===leaf
+    return hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
+  })
 }
 // The kitchen doorway leads out of the poker room, and back to the table.
 function onDoorway(e){
@@ -91,35 +99,40 @@ function pointAtDoorway(on){
   overDoorway=on
   draw()
 }
-function slapDoor(e){
-  doorShut=!doorShut
-  lastSlap={x:e.clientX,y:e.clientY,yaw,pitch}
-  swing??={speed:0,at:performance.now()}
-  swing.landed=false
-  doorMoves(doorShut)
+function slapDoor(door,e){
+  door.shut=!door.shut
+  lastSlap={door,x:e.clientX,y:e.clientY,yaw,pitch}
+  door.swing??={speed:0,at:performance.now()}
+  door.swing.landed=false
+  doorMoves(door.shut,door.slides)
   // The push gets it moving on the very next frame.
-  swing.speed=doorShut?7:-7
+  door.swing.speed=door.shut?door.push:-door.push
   draw()
 }
-function moveDoor(){
-  if(!swing)return
-  const now=performance.now(),to=doorShut?0:doorOpen
-  let time=Math.min(.05,(now-swing.at)/1000),turn=laundryHinge.rotation.y,{speed}=swing
-  swing.at=now
-  for(;time>0;time-=.002){
-    speed+=((to-turn)*430-speed*19)*.002
-    turn+=speed*.002
-    const past=turn>0?0:turn<doorOpen-.09?doorOpen-.09:null
-    if(past===null)continue
-    if(!swing.landed){swing.landed=true;doorLands(doorShut,Math.abs(speed))}
-    turn=past
-    speed*=-.38
+// Doors are shut at 0 and open at a negative angle or distance.
+function moveDoors(){
+  for(const door of doors){
+    const {swing,open,give,of,axis}=door
+    if(!swing)continue
+    const now=performance.now(),to=door.shut?0:open
+    let time=Math.min(.05,(now-swing.at)/1000),place=of[axis],{speed}=swing
+    swing.at=now
+    for(;time>0;time-=.002){
+      speed+=((to-place)*430-speed*19)*.002
+      place+=speed*.002
+      const past=place>0?0:place<open-give?open-give:null
+      if(past===null)continue
+      if(!swing.landed){swing.landed=true;doorLands(door.shut,Math.abs(speed))}
+      place=past
+      speed*=-.38
+    }
+    swing.speed=speed
+    if(Math.abs(to-place)<.002 && Math.abs(speed)<.05){place=to;door.swing=null}
+    of[axis]=place
+    if(door.shadows)renderer.shadowMap.needsUpdate=true
   }
-  swing.speed=speed
-  if(Math.abs(to-turn)<.002 && Math.abs(speed)<.05){turn=to;swing=null}
-  laundryHinge.rotation.y=turn
-  renderer.shadowMap.needsUpdate=true
 }
+const doorsMoving=()=>doors.some(door=>door.swing)
 // The fire keeps moving while it's in view, at a calm frame rate to save power.
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 // Place the room first, or the fire is measured as if it were at the middle of it.
@@ -134,7 +147,7 @@ function keepBurning(){
 }
 function render(){
   frame=null
-  moveDoor()
+  moveDoors()
   if(!still.matches)burn(performance.now()/1000%3600)
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
@@ -158,7 +171,7 @@ function render(){
   if(roaming){
     aim()
     showDoorway()
-    if(swing)draw()
+    if(doorsMoving())draw()
     keepBurning()
     return
   }
@@ -179,7 +192,7 @@ function render(){
   }
   showDoorway()
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
-  if(glide || swing)draw()
+  if(glide || doorsMoving())draw()
   keepBurning()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
@@ -232,8 +245,9 @@ canvas.onpointerup=e=>{
   const click=press && e.button===0,at=aiming()?middle():e
   press=null
   if(!click)return
-  if(onDoorway(at))roaming?sitDown():getUp()
-  else if(onDoor(at))slapDoor(at)
+  const door=!onDoorway(at) && onDoor(at)
+  if(door)slapDoor(door,at)
+  else if(onDoorway(at))roaming?sitDown():getUp()
   else if(roaming)takeMouse()
 }
 canvas.onlostpointercapture=()=>drag=press=null
@@ -329,7 +343,7 @@ function aim(){
   if(!aiming())return
   const at=middle(),leaving=onDoorway(at)
   pointAtDoorway(leaving)
-  $('crosshair').classList.toggle('on',leaving || onDoor(at))
+  $('crosshair').classList.toggle('on',leaving || !!onDoor(at))
 }
 function blink(){
   if(!still.matches)$('fade').animate([{opacity:1},{opacity:1,offset:.25},{opacity:0}],{duration:420,easing:'ease-out'})
@@ -681,9 +695,15 @@ function knock(out,at,length,from,to,size){
   osc.start(at);osc.stop(at+length+.02)
 }
 // The handle clicks and the door swishes the moment it's clicked.
-function doorMoves(shutting){
+function doorMoves(shutting,slides){
   if(!mix || muted)return
   const at=audio.currentTime,pitch=.92+Math.random()*.16
+  if(slides){
+    // Rollers rumble along the track.
+    brush(channels.door,at,.2,'lowpass',shutting?340:260,shutting?520:420,.5)
+    brush(channels.door,at,.17,'bandpass',900*pitch,1500*pitch,.16,1.4)
+    return
+  }
   if(!shutting){
     brush(channels.door,at,.018,'bandpass',2600*pitch,1900*pitch,.8,3)
     brush(channels.door,at+.028,.02,'bandpass',1500*pitch,1200*pitch,.6,3)
