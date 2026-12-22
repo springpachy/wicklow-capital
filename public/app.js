@@ -264,6 +264,17 @@ $('reset').onclick=center
 // Every sound is made in code. They all pass through one volume control, so the
 // sound button mutes them together.
 let mix, hiss, slam
+// Each kind of sound has its own level from 0 to 100, kept on this device. At 50
+// it plays as designed.
+const levels={fire:50,door:50,chime:50}, channels={}
+for(const kind in levels){
+  const saved=localStorage.getItem('volume-'+kind)
+  if(saved!==null && saved>=0 && saved<=100)levels[kind]=+saved
+}
+// The fire only plays while the game is the window in use. The others still play
+// in the background, so a player hears that it's their turn.
+let focused=document.hasFocus()
+const loudness=kind=>kind==='fire' && (!focused || document.hidden)?0:levels[kind]/50
 function noise(seconds,shape){
   const buffer=audio.createBuffer(1,Math.round(seconds*audio.sampleRate),audio.sampleRate)
   shape(buffer.getChannelData(0),audio.sampleRate)
@@ -300,20 +311,41 @@ function wakeSound(){
     const limit=audio.createDynamicsCompressor()
     limit.threshold.value=-10;limit.ratio.value=8;limit.attack.value=.002;limit.release.value=.12
     mix=audio.createGain()
-    limit.connect(audio.destination);mix.connect(limit)
+    // Loud peaks round off below full scale, so the slam can't distort when turned up.
+    const half=audio.createGain(),ceiling=audio.createWaveShaper()
+    half.gain.value=.5
+    ceiling.curve=Float32Array.from({length:2049},(_,i)=>{
+      const x=i/512-2,over=Math.abs(x)-.6
+      return over>0?Math.sign(x)*(.6+.35*Math.tanh(over/.35)):x
+    })
+    mix.connect(limit).connect(half).connect(ceiling).connect(audio.destination)
+    for(const kind in levels){
+      channels[kind]=audio.createGain()
+      channels[kind].gain.value=loudness(kind)
+      channels[kind].connect(mix)
+    }
     hiss=noise(1,data=>{for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1})
     const fire=audio.createBufferSource(),level=audio.createGain()
     fire.buffer=noise(14,crackle);fire.loop=true
     level.gain.setValueAtTime(0,audio.currentTime)
     level.gain.linearRampToValueAtTime(.12,audio.currentTime+1.5)
-    fire.connect(level).connect(mix);fire.start()
+    fire.connect(level).connect(channels.fire);fire.start()
     setVolume()
   }
   if(audio.state!=='running')audio.resume()
 }
-// The fire would be odd to hear from a tab in the background.
-function setVolume(){mix?.gain.setTargetAtTime(muted || document.hidden?0:1,audio.currentTime,.015)}
-document.addEventListener('visibilitychange',setVolume)
+function setVolume(){mix?.gain.setTargetAtTime(muted?0:1,audio.currentTime,.015)}
+function setLevel(kind){
+  const gain=channels[kind]?.gain
+  if(!gain)return
+  gain.cancelScheduledValues(audio.currentTime)
+  // Only the fire is mid-sound when its level moves, so only it needs a fade.
+  if(kind==='fire')gain.setTargetAtTime(loudness(kind),audio.currentTime,.03)
+  else gain.setValueAtTime(loudness(kind),audio.currentTime)
+}
+addEventListener('blur',()=>{focused=false;setLevel('fire')})
+addEventListener('focus',()=>{focused=true;setLevel('fire')})
+document.addEventListener('visibilitychange',()=>setLevel('fire'))
 // A burst of filtered noise that slides from one pitch to another.
 function brush(out,at,length,type,from,to,size,q=1){
   const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),level=audio.createGain()
@@ -339,12 +371,12 @@ function doorMoves(shutting){
   if(!mix || muted)return
   const at=audio.currentTime,pitch=.92+Math.random()*.16
   if(!shutting){
-    brush(mix,at,.018,'bandpass',2600*pitch,1900*pitch,.8,3)
-    brush(mix,at+.028,.02,'bandpass',1500*pitch,1200*pitch,.6,3)
-    knock(mix,at,.05,320*pitch,190*pitch,.16)
+    brush(channels.door,at,.018,'bandpass',2600*pitch,1900*pitch,.8,3)
+    brush(channels.door,at+.028,.02,'bandpass',1500*pitch,1200*pitch,.6,3)
+    knock(channels.door,at,.05,320*pitch,190*pitch,.16)
   }
-  else knock(mix,at,.045,240*pitch,150*pitch,.13)
-  brush(mix,at,.13,'bandpass',shutting?500:380,shutting?1300:850,shutting?.2:.24,.8)
+  else knock(channels.door,at,.045,240*pitch,150*pitch,.13)
+  brush(channels.door,at,.13,'bandpass',shutting?500:380,shutting?1300:850,shutting?.2:.24,.8)
 }
 // The slam comes when the door really lands. A new one cuts off the last, so
 // fast clicking stays crisp.
@@ -352,7 +384,7 @@ function doorLands(shut,speed){
   if(!mix || muted)return
   const at=audio.currentTime,force=Math.min(1,speed/14)*.6,pitch=.94+Math.random()*.12
   slam?.gain.setTargetAtTime(0,at,.008)
-  slam=audio.createGain();slam.gain.value=force;slam.connect(mix)
+  slam=audio.createGain();slam.gain.value=force;slam.connect(channels.door)
   if(shut){
     knock(slam,at,.26,150*pitch,52*pitch,.95)
     knock(slam,at,.09,310*pitch,170*pitch,.35)
@@ -366,7 +398,7 @@ function doorLands(shut,speed){
 function chime(){
   if(!mix || muted)return
   const osc=audio.createOscillator(),vol=audio.createGain()
-  osc.connect(vol).connect(mix)
+  osc.connect(vol).connect(channels.chime)
   osc.frequency.value=620
   vol.gain.setValueAtTime(.08,audio.currentTime)
   vol.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.18)
@@ -374,12 +406,37 @@ function chime(){
 }
 // Browsers keep sound off until the first click, tap or key press.
 for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,wakeSound,true)
-$('sound').onclick=()=>{
-  muted=!muted
+function mute(on){
+  muted=on
   setVolume()
   $('sound').ariaLabel=muted?'Enable sound':'Mute sound'
   $('waves').setAttribute('d',muted?'M16 10l5 5m0-5-5 5':'M16 8q4 4 0 8M19 5q7 7 0 14')
+}
+$('sound').onclick=()=>{
+  mute(!muted)
   chime()
+}
+for(const kind in levels){
+  const slider=$(kind+'Volume')
+  const show=()=>{
+    $(kind+'Level').textContent=levels[kind]?levels[kind]+'%':'Off'
+    slider.ariaValueText=$(kind+'Level').textContent
+  }
+  slider.value=levels[kind]
+  show()
+  slider.oninput=()=>{
+    levels[kind]=+slider.value
+    localStorage.setItem('volume-'+kind,levels[kind])
+    show()
+    // Moving a slider is asking to hear something, so it ends the overall mute.
+    if(muted && levels[kind])mute(false)
+    setLevel(kind)
+  }
+  // Let go to hear a sample. The fire is always playing.
+  slider.onchange=()=>{
+    if(kind==='door')doorLands(true,14)
+    if(kind==='chime')chime()
+  }
 }
 
 function send(type,extra={}){
