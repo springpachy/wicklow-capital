@@ -806,8 +806,10 @@ function sideWall(p){
 // the entry wall, and the red back door is at the far end of the laundry room.
 // The door hangs on this hinge. It starts open.
 export const laundryHinge=new T.Group()
-// The same for the kitchen doorway, which leads into and out of the house.
-export const kitchenDoorway=new T.Mesh(new T.PlaneGeometry(.92,2.08),new T.MeshBasicMaterial({visible:false,side:T.DoubleSide}))
+// The same for the kitchen doorway, which leads into and out of the house. It
+// covers the frame too, and stands just in front of it.
+export const doorwayLight=new T.Group()
+export const kitchenDoorway=new T.Mesh(new T.PlaneGeometry(1.08,2.17),new T.MeshBasicMaterial({visible:false,side:T.DoubleSide}))
 // An unseen panel in the doorway, so clicking the opening works like the door.
 export const laundryOpening=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({visible:false}))
 export const doorOpen=-1.42
@@ -1020,8 +1022,22 @@ function entry(p){
   const door=group(p,0,0,.012)
   // The opening behind the sofa looks through to the kitchen.
   kitchen(p)
-  p.add(kitchenDoorway)
-  kitchenDoorway.position.set(0,1.04,-.06)
+  door.add(kitchenDoorway)
+  kitchenDoorway.position.set(0,1.085,.085)
+  // A soft light around the frame, on both sides, shows that it can be clicked.
+  const halo=texture(480,720,(c,w,h)=>{
+    const px=w/1.6
+    c.strokeStyle='#fff';c.shadowColor='#fff';c.lineJoin='round'
+    // Drawn from the top of the frame down past the floor.
+    for(const [blur,wide,alpha] of [[70,16,.5],[34,12,.4],[12,5,.3]]){
+      c.shadowBlur=blur;c.lineWidth=wide;c.globalAlpha=alpha
+      c.strokeRect(w/2-.5*px,.26*px,px,h)
+    }
+  })
+  door.add(doorwayLight)
+  for(const [z,turn] of [[.088,0],[-.13,pi]])
+    plane(doorwayLight,basic(0xff9f45,{map:halo,opacity:.62,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,1.2,z,1.6,2.4).rotation.y=turn
+  doorwayLight.visible=false
   for(const s of [-1,1])box(door,trim,s*.496,1.08,.024,.073,2.16,.11)
   box(door,trim,0,2.125,.025,1.064,.072,.108)
   cyl(door,metal,0,1.96,.134,.018,1.18).rotation.z=pi/2

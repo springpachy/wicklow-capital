@@ -3,7 +3,7 @@ import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
-import {buildRoom,kitchenDoorway,outdoors,farRooms,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
+import {buildRoom,kitchenDoorway,doorwayLight,outdoors,farRooms,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
 import {buildTable,syncTable,seats,angle} from './table.js'
 
 const $=id=>document.getElementById(id)
@@ -65,7 +65,7 @@ function seatAngle(){
 }
 // The laundry room door swings on a stiff spring. Every click turns it around at
 // once, even in mid-swing, and it bounces when it hits the frame or its stop.
-let doorShut=false, swing, lastSlap
+let doorShut=false, swing, lastSlap, overDoorway=false
 const pointer=new T.Raycaster()
 function onDoor(e){
   // The door moves out from under the pointer, so more clicks in the same spot
@@ -83,7 +83,12 @@ function onDoor(e){
 function onDoorway(e){
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
   const hit=pointer.intersectObject(kitchenDoorway)[0]
-  return !!hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && object!==laundryOpening && !object.material.transparent)
+  return !!hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && object!==laundryOpening && object.parent!==kitchenDoorway.parent && !object.material.transparent)
+}
+function pointAtDoorway(on){
+  if(on===overDoorway || (on && state?.ledger.closed && !roaming))return
+  overDoorway=on
+  draw()
 }
 function slapDoor(e){
   doorShut=!doorShut
@@ -170,6 +175,7 @@ function render(){
       tag.style.top=top+'%'
     }
   }
+  showDoorway()
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
   if(glide || swing)draw()
   keepBurning()
@@ -200,11 +206,13 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
   if(!drag){
-    canvas.style.cursor=onDoor(e) || onDoorway(e)?'pointer':''
+    const leaving=onDoorway(e)
+    canvas.style.cursor=leaving || onDoor(e)?'pointer':''
+    pointAtDoorway(leaving)
     return
   }
   // Once the pointer has moved this far, it's a look around and not a click.
-  if(press && Math.hypot(e.clientX-press[0],e.clientY-press[1])>5){
+  if(press && Math.hypot(e.clientX-press[0],e.clientY-press[1])>8){
     press=lastSlap=null
     canvas.style.cursor=''
   }
@@ -223,6 +231,9 @@ canvas.onpointerup=e=>{
   press=null
 }
 canvas.onlostpointercapture=()=>drag=press=null
+// The doorway stays lit while the pointer is on its label.
+canvas.onpointerleave=e=>{if(!$('doorway').contains(e.relatedTarget))pointAtDoorway(false)}
+$('doorway').onpointerleave=e=>{if(e.relatedTarget!==canvas)pointAtDoorway(false)}
 // Scroll up narrows the field of view, scroll down widens it. A trackpad pinch
 // arrives as ctrl+wheel with small deltas.
 canvas.addEventListener('wheel',e=>{
@@ -270,6 +281,7 @@ function setRoaming(on){
   $('walk').hidden=$('stick').hidden=!on
   $('stick').hidden=!on || !touch.matches
   $('doorway').hidden=true
+  overDoorway=false
   $('roam').hidden=on
   canvas.style.cursor=''
   canvas.ariaLabel=on?'The house. Drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Drag to look around, scroll to zoom.'
@@ -312,20 +324,32 @@ function walkOn(){
   }
 }
 // The buttons float in the doorway while it's in view and nothing covers it.
+// From a seat, they show once the player looks around or points at the doorway.
 const fridge=[-1.65,-.69,-1,0]
 function showDoorway(){
-  const v=new T.Vector3(0,1.42,2.86).project(camera)
-  let seen=place3d==='Kitchen' && v.z<1 && Math.abs(v.x)<.95 && Math.abs(v.y)<.8
-  for(let i=0;seen && i<=20;i++){
+  // Use the highest part of the doorway that is comfortably on screen.
+  let v
+  for(const y of [1.42,1.1,.8,.5]){
+    v=new T.Vector3(0,y,2.8).project(camera)
+    if(v.y<.62)break
+  }
+  let seen=v.z<1 && (overDoorway || (Math.abs(v.x)<.95 && Math.abs(v.y)<.8)) && (roaming?place3d==='Kitchen':
+    !overview && !glide && !!state && !state.ledger.closed && (overDoorway || !!yaw || !!pitch))
+  for(let i=0;roaming && seen && i<=20;i++){
     const x=walker.x*i/20,z=-.1+(walker.z+.1)*i/20
     seen=!(x>fridge[0] && x<fridge[1] && z>fridge[2] && z<fridge[3])
   }
   $('doorway').hidden=!seen
+  // Touch screens can't hover, so there the frame is lit whenever it's in view.
+  const lit=touch.matches?seen:overDoorway
+  if(lit!==doorwayLight.visible){doorwayLight.visible=lit;draw()}
+  // Center view steps aside so it doesn't cover the doorway.
+  $('reset').classList.toggle('aside',seen && !roaming)
   if(!seen)return
-  $('enter').textContent=state?'Sit down':'Take a seat'
-  $('pick').hidden=!state || !!state.ledger.closed
+  $('enter').textContent=!roaming?'Leave the table':state?'Take your seat':'Take a seat'
+  $('pick').hidden=!roaming || !state || !!state.ledger.closed
   $('doorway').style.left=Math.max(105,Math.min(innerWidth-105,(v.x+1)*innerWidth/2))+'px'
-  $('doorway').style.top=(1-v.y)*50+'%'
+  $('doorway').style.top=(1-Math.max(-.6,Math.min(.62,v.y)))*50+'%'
 }
 function walkNote(){
   if(!roaming)return
@@ -342,7 +366,8 @@ function walkNote(){
 setInterval(()=>{if(roaming && awayUntil)walkNote()},500)
 $('roam').onclick=getUp
 $('getUp').onclick=()=>{dialog.close();getUp()}
-$('sit').onclick=$('enter').onclick=sitDown
+$('sit').onclick=sitDown
+$('enter').onclick=()=>roaming?sitDown():getUp()
 $('pick').onclick=()=>{
   halt()
   seatPlan()

@@ -239,3 +239,5 @@ label{text-align:left;display:block;margin:20px auto 8px}
   /* The top bar has no room for a fifth button. */
   #roam{position:fixed;top:66px;right:3%}
 }
+#reset.aside{left:3%;top:15%;transform:none}
+.overview #doorway{display:none}
