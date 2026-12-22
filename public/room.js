@@ -128,7 +128,7 @@ function farWall(p){
 
 // Sliding doors fill an opening in the right wall. Behind them, a wooden deck
 // with steps down to the yard sits in front of a painted backdrop of trees.
-const doorway=[1.02,2.08]
+const doorway=[1.12,2.16]
 function yard(p){
   const map=texture(2048,1194,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h)
