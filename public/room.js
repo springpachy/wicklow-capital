@@ -39,10 +39,10 @@ function plant(p,x,y,z,size){
     ball(leaf,[0x344531,0x617349,0x54683a][i%3],0,.14+i*.006,.11,.044,.19,.025).rotation.x=.38+Math.sin(i)*.56
   }
 }
-function lamp(p,x,z,tuft=false) {
+function lamp(p,x,z) {
   cyl(p,metal,x,.03,z,.2,.06,.17)
   cyl(p,metal,x,.78,z,.018,1.54)
-  cyl(p,basic(0xffe5af),x,1.58,z,tuft?.07:.275,tuft?.2:.36,tuft?.23:.22)
+  cyl(p,basic(0xffe5af),x,1.58,z,.275,.36,.22)
   light(p,0xffab53,2.4,x,1.56,z,3)
   glow(p,x,1.63,z,1.6,0xffab4d,.43)
 }
@@ -217,13 +217,191 @@ function slidingDoors(p){
   })
   const cloth=material(0xffffff,{map:linen,side:T.DoubleSide,roughness:.95})
   // The curtains start open, gathered beside the doors and clear of the glass.
-  const stack=.42,rod=half+stack+.17
+  const stack=.42,rod=half+stack+.17,finial=material(0xf2f0ea,{roughness:.3})
   for(const s of [-1,1]){
     curtain(p,cloth,s*(half+stack/2+.07),stack)
-    ball(p,metal,s*rod,2.325,.135,.027)
+    ball(p,finial,s*rod,2.325,.135,.036)
     box(p,metal,s*(rod-.05),2.325,.07,.016,.016,.14)
   }
   cyl(p,metal,0,2.325,.135,.011,rod*2).rotation.z=pi/2
+  readingCorner(p)
+}
+// The near end of the right wall, past the curtain: a framed print, a floor
+// lamp in the corner and a lattice-back armchair turned toward the table.
+// Coordinates are the right wall's own: x toward the entry, z into the room.
+const espresso=timber('#35211c')
+function comicPrint(){
+  // An original ink drawing in the style of a comic cover, with sideways
+  // lettering, below the blank strip at the top of the sheet.
+  return texture(490,700,(c,w,h)=>{
+    const ink='#17171a',paper='#eeece6'
+    c.fillStyle=paper;c.fillRect(0,0,w,h)
+    const top=170
+    c.save();c.beginPath();c.rect(14,top,w-28,h-top-14);c.clip()
+    // Speed lines burst from behind the leaping figure.
+    c.fillStyle=ink
+    for(let i=0;i<46;i++){
+      const a=i/46*2*pi+Math.sin(i*7)*.04,wide=.018+.018*Math.abs(Math.sin(i*3))
+      c.beginPath();c.moveTo(170+70*Math.cos(a),330+70*Math.sin(a))
+      c.lineTo(170+620*Math.cos(a-wide),330+620*Math.sin(a-wide))
+      c.lineTo(170+620*Math.cos(a+wide),330+620*Math.sin(a+wide));c.fill()
+    }
+    // Halftone dots shade the lower left.
+    for(let y=430;y<h;y+=11)for(let x=14+(y%2)*5;x<250;x+=11){
+      c.beginPath();c.arc(x,y,1+4*(y-430)/270,0,2*pi);c.fill()
+    }
+    const stroke=(points,width,color=ink)=>{
+      c.strokeStyle=color;c.lineWidth=width;c.lineCap=c.lineJoin='round'
+      c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()
+    }
+    // Each limb gets a paper outline first so that it reads against the lines.
+    const limbs=[[[120,300],[185,345],[205,420]],[[125,300],[70,255],[96,196]],[[135,305],[205,270],[262,222]],
+      [[205,415],[150,470],[60,474]],[[205,415],[262,470],[236,560]]]
+    for(const limb of limbs)stroke(limb,50,paper)
+    c.fillStyle=paper;c.beginPath();c.arc(142,262,35,0,2*pi);c.fill()
+    for(const limb of limbs)stroke(limb,34)
+    c.fillStyle=ink;c.beginPath();c.arc(142,262,26,0,2*pi);c.fill()
+    for(const [x,y] of [[132,258],[150,262]]){c.fillStyle=paper;c.fillRect(x,y,10,4)}
+    stroke([[150,322],[188,362],[194,408]],4,paper)
+    // Sideways title panels fill the upper right.
+    const panel=(x,y,pw,ph,text,size,dark)=>{
+      c.fillStyle=dark?ink:paper;c.fillRect(x,y,pw,ph)
+      c.strokeStyle=ink;c.lineWidth=5;c.strokeRect(x,y,pw,ph)
+      c.save();c.translate(x+pw/2,y+ph/2);c.rotate(pi/2)
+      c.fillStyle=dark?paper:ink;c.textAlign='center';c.textBaseline='middle'
+      c.font='900 '+size+'px Arial Black, Arial, sans-serif';c.fillText(text,0,0,ph-14);c.restore()
+    }
+    panel(396,top+8,76,226,'WICKLOW',46)
+    panel(300,top+8,88,118,'ACE',50,true)
+    panel(300,top+134,88,100,'28',56)
+    // A face with a heavy fringe looks out of the lower right.
+    c.fillStyle=ink;c.beginPath();c.moveTo(240,h)
+    c.bezierCurveTo(232,480,262,404,362,404);c.bezierCurveTo(466,404,486,500,480,h);c.fill()
+    c.fillStyle=paper;c.beginPath();c.moveTo(288,500)
+    c.quadraticCurveTo(364,474,444,502);c.bezierCurveTo(452,590,424,650,374,674)
+    c.bezierCurveTo(316,650,286,590,288,500);c.fill()
+    c.fillStyle=ink
+    for(let i=0;i<9;i++){
+      c.beginPath();c.moveTo(280+i*19,470);c.lineTo(302+i*19,470)
+      c.lineTo(290+i*18.5,530-Math.abs(i-4)*3+(i%2)*9);c.fill()
+    }
+    for(const s of [-1,1]){
+      const x=368+s*39
+      stroke([[x-22,543],[x,534],[x+22,543]],6)
+      c.beginPath();c.ellipse(x,552,17,8,0,0,2*pi);c.fill()
+      c.fillStyle=paper;c.beginPath();c.arc(x+5,549,3.5,0,2*pi);c.fill();c.fillStyle=ink
+    }
+    stroke([[372,560],[380,594],[366,598]],4)
+    c.beginPath();c.moveTo(340,622);c.quadraticCurveTo(358,612,369,618)
+    c.quadraticCurveTo(382,612,400,622);c.quadraticCurveTo(370,646,340,622);c.fill()
+    c.restore()
+    c.strokeStyle=ink;c.lineWidth=5;c.strokeRect(14,top,w-28,h-top-14)
+    grain(c,w,h,10)
+  })
+}
+function framedPrint(p,x,y){
+  const w=.46,h=.62,black=material(0x1d1b1c,{roughness:.45})
+  const frame=group(p,x,y,.004)
+  for(const s of [-1,1]){
+    box(frame,black,s*(w-.024)/2,0,.016,.024,h,.032,.003)
+    box(frame,black,0,s*(h-.024)/2,.016,w,.024,.032,.003)
+  }
+  box(frame,0xf1eee4,0,0,.009,w-.03,h-.03,.012)
+  box(frame,black,0,-.005,.0155,.296,.416,.002)
+  plane(frame,material(0xffffff,{map:comicPrint()}),0,-.005,.0172,.28,.4)
+}
+function wallPlate(p,x,y,kind){
+  const white=material(0xf0ede5,{roughness:.45}),plate=group(p,x,y,.004)
+  box(plate,white,0,0,0,.074,.118,.008,.003)
+  if(kind==='switch')box(plate,white,0,.004,.01,.01,.022,.016,.002).rotation.x=-.4
+  if(kind==='outlet')for(const s of [-1,1]){
+    box(plate,white,0,s*.024,.004,.034,.03,.004,.0015)
+    for(const e of [-1,1])box(plate,metal,e*.007,s*.024+.003,.0062,.0022,.009,.001)
+  }
+}
+function floorLamp(p,x,z){
+  const dark=material(0x2b2423,{metalness:.25,roughness:.5}),top=1.86
+  cyl(p,dark,x,.014,z,.135,.028,.128)
+  cyl(p,dark,x,.9,z,.015,1.76)
+  cyl(p,dark,x,1.745,z,.024,.05)
+  // The bowl on top throws cool light up the wall.
+  cyl(p,dark,x,top-.05,z,.028,.1,.108)
+  cyl(p,basic(0xf6faff),x,top+.001,z,.1,.002)
+  light(p,0xbfd8ff,1.7,x-.05,top+.2,z+.08,3.6)
+  glow(p,x,top+.1,z,.75,0xcfe2ff,.5)
+  // The reading light hangs off a side arm toward the curtain.
+  const y=1.2,sx=x-.125,sz=z+.03
+  const arm=cyl(p,dark,(x+sx)/2+.015,y,(z+sz)/2,.007,.19)
+  arm.rotation.set(0,Math.atan2(.03,.125),pi/2)
+  cyl(p,dark,sx,y-.005,sz,.026,.05)
+  cyl(p,dark,sx,y+.032,sz,.007,.03)
+  cyl(p,basic(0xfff3d6),sx,y-.095,sz,.082,.135,.036)
+  light(p,0xffb35a,1.1,sx,y-.13,sz+.04,2.4)
+  glow(p,sx,y-.09,sz,.62,0xffb04e,.5)
+  shadow(p,x,.012,z,.5,.5)
+}
+// A flat bent-wood part: a strip that follows points in the chair's side view.
+function bentStrip(p,mat,x,points,width,thick){
+  const line=new T.CatmullRomCurve3(points.map(([z,y])=>new T.Vector3(z,y,0)),false,'centripetal')
+  const left=[],right=[]
+  for(let i=0;i<=40;i++){
+    const at=line.getPointAt(i/40),t=line.getTangentAt(i/40)
+    left.push(new T.Vector2(at.x-t.y*width/2,at.y+t.x*width/2))
+    right.unshift(new T.Vector2(at.x+t.y*width/2,at.y-t.x*width/2))
+  }
+  const geo=new T.ExtrudeGeometry(new T.Shape([...left,...right]),{depth:thick,bevelEnabled:false})
+  mesh(p,geo,mat,x+thick/2,0,0).rotation.y=-pi/2
+}
+function armchair(p,x,z,angle){
+  const chair=group(p,x,0,z)
+  chair.rotation.y=angle
+  const side=.262
+  for(const s of [-1,1]){
+    // Each front leg rises past the seat and bends back to become the arm.
+    bentStrip(chair,espresso,s*side,[[.235,0],[.24,.25],[.238,.45],[.2,.575],[.1,.655],[-.05,.685],[-.262,.672]],.042,.046)
+    bentStrip(chair,espresso,s*(side-.036),[[-.315,0],[-.262,.22],[-.24,.45],[-.262,.68],[-.33,.93]],.042,.032)
+    box(chair,espresso,s*(side-.02),.39,-.005,.026,.06,.46)
+    box(chair,espresso,s*(side-.02),.2,-.012,.02,.03,.5)
+  }
+  box(chair,espresso,0,.39,.228,side*2-.03,.06,.026)
+  box(chair,espresso,0,.39,-.235,side*2-.06,.06,.026)
+  // The lattice leans back with the posts.
+  const back=group(chair,0,.55,-.25),wide=side*2-.1,rows=4,columns=5,tall=.35
+  back.rotation.x=-.2
+  box(back,espresso,0,tall+.012,-.005,wide+.09,.052,.03,.005)
+  for(let i=0;i<rows;i++)box(back,espresso,0,i*tall/rows,0,wide+.02,i?.015:.026,.02)
+  for(let i=1;i<columns;i++)box(back,espresso,(i/columns-.5)*wide,tall/2,.001,.015,tall,.018)
+  const fabric=texture(512,512,(c,w,h)=>{
+    c.fillStyle='#a3bcaa';c.fillRect(0,0,w,h)
+    c.lineCap='round'
+    const branch=(x,y,a,length,width)=>{
+      if(length<16)return
+      const bend=a+(Math.random()-.5)*.35,ex=x+Math.cos(bend)*length,ey=y+Math.sin(bend)*length
+      c.strokeStyle='#dcc08c';c.lineWidth=width
+      c.beginPath();c.moveTo(x,y)
+      c.quadraticCurveTo(x+Math.cos(a)*length*.6,y+Math.sin(a)*length*.6,ex,ey);c.stroke()
+      branch(ex,ey,bend+.12,length*.76,width*.8)
+      branch(ex,ey,bend+(Math.random()<.5?-.6:.6),length*.62,width*.7)
+    }
+    for(const [x,y,a] of [[30,500,-1],[260,520,-1.35],[500,470,-2.3],[20,210,-.5],[330,250,-1.1]])branch(x,y,a,92,11)
+    grain(c,w,h,14)
+  })
+  box(chair,material(0xffffff,{map:fabric,roughness:.95}),0,.445,.0,side*2-.055,.075,.455,.028)
+  shadow(chair,0,.013,-.02,.95,.95)
+}
+function readingCorner(p){
+  framedPrint(p,2.15,1.72)
+  wallPlate(p,1.75,1.2,'switch')
+  wallPlate(p,1.82,.32,'outlet')
+  wallPlate(p,1.97,.32)
+  const entryWall=group(p,2.8,0,.32)
+  entryWall.rotation.y=-pi/2
+  wallPlate(entryWall,0,.36)
+  const cord=[[1.82,.3,.012],[1.822,.27,.04],[1.815,.15,.045],[1.84,.03,.06],[1.95,.006,.12],[2.15,.006,.15],[2.42,.006,.2]]
+  mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(cord.map(v=>new T.Vector3(...v))),60,.0035,6),0xe9e5da)
+  box(p,0xe9e5da,1.82,.3,.018,.024,.024,.022,.004)
+  floorLamp(p,2.57,.23)
+  armchair(p,2.16,.6,-.84)
 }
 // The sofa floats in front of the kitchen doorway. The passage behind it
 // connects the kitchen to the red door on the panelled side wall.
@@ -353,8 +531,9 @@ function entry(p){
   const kitchen=group(door,0,0,-.95)
   box(kitchen,0x9fb9c1,0,1.32,-1.16,4.16,2.7,.075)
   box(kitchen,oak,0,-.03,-.14,4.16,.06,2.21)
-  box(kitchen,0xf6e6c6,0,2.55,-.14,4.16,.06,2.21)
-  for(const s of [-1,1])box(kitchen,trim,s*2.05,1.27,-.14,.08,2.55,2.22)
+  // The ceiling and sides stop inside the wall so they don't show in the room.
+  box(kitchen,0xf6e6c6,0,2.55,-.205,4.16,.06,2.09)
+  for(const s of [-1,1])box(kitchen,trim,s*2.05,1.27,-.205,.08,2.55,2.09)
   box(kitchen,0xcda470,0,.5,-.633,3.8,1,.39)
   box(kitchen,oak,0,1.023,-.57,3.87,.062,.67,.016)
   for(const x of [-.82,-.22,.395,1.01]){
@@ -365,8 +544,10 @@ function entry(p){
   plant(kitchen,.355,1.054,-.55,.787)
   light(kitchen,0xffdc96,4,0,2.16,.09,3.8)
   light(door,0xff8839,1.5,0,1.3,.26,2.4)
-  lamp(p,-1.45,.39,true)
 }
+const grooves=Array.from({length:23},(_,i)=>(i-11)*.226)
+// Past the curtain, the boards are narrower and of uneven width.
+const rightGrooves=[...grooves.filter(x=>x<1.6),1.71,1.78,1.9,1.985,2.1,2.27,2.43,2.54,2.67]
 export function buildRoom(){
   scene.background=new T.Color(0x33222a)
   scene.add(new T.HemisphereLight(0xffeedf,0xb599a7,.87))
@@ -395,8 +576,7 @@ export function buildRoom(){
     for(const [start,end] of sections){
       const mid=(start+end)/2
       box(wall,0xafa99d,mid,1.36,-.055,end-start,2.72,.11)
-      for(let i=-11;i<=11;i++){
-        const x=i*.226
+      for(const x of decorate===slidingDoors?rightGrooves:grooves){
         if(x>start && x<end)box(wall,0x8c877e,x,1.36,.001,.004,2.72,.003)
       }
       box(wall,trim,mid,.07,.02,end-start,.14,.045)
