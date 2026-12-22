@@ -1014,8 +1014,7 @@ function kitchen(p){
   side(-.06,door[0],0,high);side(door[1],back-thick,0,high);side(door[0],door[1],door[2],high)
   for(const z of [door[0]+.035,door[1]-.035])box(p,white,right-.008,1.065,z,.03,2.13,.07)
   box(p,white,right-.008,2.095,-1.15,.03,.07,.94)
-  // A pair of dark spotlights on the ceiling light the room.
-  for(const x of [-.7,.15]){cyl(p,metal,x,high-.02,-1.9,.05,.04);cyl(p,metal,x,high-.09,-1.9,.035,.11,.028)}
+  // The room is lit from above, with no fixtures on the ceiling.
   light(p,0xffc27c,5.5,-.45,1.75,-1.9,3.2)
   light(p,0xffc27c,3.6,-2.75,1.85,-1.5,2.9)
   kitchenEnd(p,left,{honey,white,steel,walnut,stone:counter,cabinetDoor,paint})
