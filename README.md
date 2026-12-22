@@ -22,6 +22,18 @@ Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open 
 
 ## How the shuffle works
 
+```mermaid
+flowchart TD
+    A["Camera IDs and SHA-256 image hashes"] --> B["Camera digest (SHA-512)"]
+    B --> C["HMAC-SHA-256"]
+    D["Fresh 32-byte server secret"] -->|Key| C
+    C -->|Per-hand key| E["AES-256-CTR"]
+    F["Fresh 16-byte initial counter"] --> E
+    E --> G["Rejection sampling"]
+    G --> H["Fisher–Yates shuffle"]
+    B -->|First 8 bytes when cameras contribute| I["Public frame fingerprint"]
+```
+
 Open **Table menu** and expand the hand number to see which inputs the server used. Two hands can share a frame fingerprint and still have independent shuffles. The fingerprint describes the images only. It cannot prove what deck the server chose or whether the server ran this code.
 
 While players are connected, the Node server polls six cameras across four time zones. Different daylight hours help keep the images varied. A dark frame is safe to use because the shuffle gets its private randomness from the server.

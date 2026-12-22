@@ -23,6 +23,7 @@ const cameras = [
   }
 ]
 const minute = 60_000
+const pollEvery = 2 * minute
 const maxAge = 20 * minute
 const maxBytes = 2 * 1024 * 1024
 
@@ -33,8 +34,15 @@ async function snapshot(camera, request, now) {
   const headers = response.headers
   const modified = Date.parse(headers.get('last-modified'))
   const date = Date.parse(headers.get('date'))
-  const originAge = Number.isFinite(modified) ? Math.max(0, (date || now()) - modified) : 0
-  const age = originAge + Math.max(0, Number(headers.get('age')) || 0) * 1000
+  const received = now()
+  const cacheAge = Math.max(0, Number(headers.get('age')) || 0) * 1000
+  // Without Date, time since Last-Modified already includes time spent in caches.
+  let age = cacheAge
+  if (Number.isFinite(modified)) {
+    age = Number.isFinite(date)
+      ? Math.max(0, date - modified) + cacheAge
+      : Math.max(0, received - modified)
+  }
   const type = headers.get('content-type')?.split(';')[0].trim().toLowerCase()
   const jpegType = type === 'image/jpeg' || (camera.allowBinary && type === 'application/octet-stream')
   if (response.status !== 200 || !jpegType ||
@@ -53,17 +61,22 @@ async function snapshot(camera, request, now) {
   }
   const jpeg = Buffer.concat(chunks)
   if (size < 4 || jpeg.readUInt16BE(0) !== 0xffd8 || jpeg.readUInt16BE(size - 2) !== 0xffd9) return null
-  return {id: camera.id, hash: createHash('sha256').update(jpeg).digest('hex'), expires: now() + maxAge - age}
+  return {id: camera.id, hash: createHash('sha256').update(jpeg).digest('hex'), expires: received + maxAge - age}
 }
 
 export class CameraPool {
   #latest = new Map()
   #nextPoll = 0
 
+  pollDelay(now = Date.now()) {
+    return Math.max(0, this.#nextPoll - now)
+  }
+
   // One shared poll per server, independent of room count and hand rate.
   async refresh(request = fetch, now = Date.now) {
-    if (now() < this.#nextPoll) return
-    this.#nextPoll = now() + 2 * minute
+    const started = now()
+    if (this.pollDelay(started)) return
+    this.#nextPoll = started + pollEvery
     await Promise.allSettled(cameras.map(async camera => {
       const {id} = camera
       const frame = await snapshot(camera, request, now)
@@ -81,11 +94,15 @@ export const cameraPool = new CameraPool()
 
 export function watchCameras(sockets) {
   if (process.env.WICKLOW_CAMERAS === 'off') return
-  // First connection warms the cache. Idle servers don't keep polling.
-  sockets.on('connection', () => { void cameraPool.refresh() })
-  const poll = setInterval(() => {
-    if (sockets.clients.size) void cameraPool.refresh()
-  }, 2 * minute)
-  poll.unref()
-  sockets.on('close', () => clearInterval(poll))
+  // Use the pool's deadline for both connections and timers. An early wakeup
+  // waits only the remaining milliseconds. New players never reset the timer.
+  let timer
+  function poll() {
+    timer = null
+    if (!sockets.clients.size) return
+    void cameraPool.refresh()
+    timer = setTimeout(poll, cameraPool.pollDelay()).unref()
+  }
+  sockets.on('connection', () => { if (!timer) poll() })
+  sockets.on('close', () => clearTimeout(timer))
 }

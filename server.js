@@ -33,14 +33,18 @@ function send(ws,data) {
   if (ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify(data))
 }
 
-function update(g) {
-  clearTimeout(g.timer)
+function broadcast(g) {
   const saved=g.code?save(g):true
   g.players.forEach((p,i)=>{
     if (!p?.socket) return
     p.socket.seat=i
     send(p.socket,{...g.view(i),room:g.code || '',saved})
   })
+}
+
+function update(g) {
+  clearTimeout(g.timer)
+  broadcast(g)
   const p = g.players[g.turn]
   if (p?.bot) {
     g.timer = setTimeout(()=>{
@@ -155,7 +159,8 @@ wss.on('connection',ws=>{
       return
     }
     if(msg.type==='seat'){
-      if(g.move(ws.seat,msg.to))update(g)
+      // Reservations do not change whose turn it is or reset their timer.
+      if(g.move(ws.seat,msg.to))broadcast(g)
       else send(ws,{notice:'That seat is no longer open.'})
       return
     }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CameraPool, cameraPool} from './cameras.js'
 import {shuffle} from './shuffle.js'
-import {practice} from './game.js'
+import {Game, practice} from './game.js'
 
 const sources = ['F1cam', 'V1cam', 'V3cam', 'Hong Kong', 'Helsinki, Finland', 'Ruapehu, New Zealand']
 
@@ -90,6 +90,49 @@ test('international sources can mix without Hawaii, even when responses arrive o
     const reduced = frames.filter(f => f !== frame)
     assert.notEqual(shuffle(reduced).source.fingerprint, source.fingerprint)
   }
+})
+
+test('an early wakeup waits only for the outstanding millisecond, then polls once', async () => {
+  const pool = new CameraPool()
+  let time = 47_000, requests = 0
+  const poll = () => pool.refresh(async () => { requests++; return jpeg(1) }, () => time)
+  await poll()
+  time += 119_999
+  await poll()
+  assert.equal(requests, sources.length)
+  assert.equal(pool.pollDelay(time), 1)
+  time++
+  await poll()
+  assert.equal(requests, 2 * sources.length)
+  assert.equal(pool.pollDelay(time), 120_000)
+})
+
+test('without Date, Last-Modified already includes cache age', async () => {
+  const received = Date.parse('Tue, 22 Dec 2026 10:15:00 GMT')
+  const pool = new CameraPool()
+  await pool.refresh(async () => {
+    const response = jpeg(1)
+    response.headers.set('last-modified', 'Tue, 22 Dec 2026 10:00:00 GMT')
+    response.headers.set('age', '600')
+    return response
+  }, () => received)
+  assert.equal(pool.current(received + 299_999).length, sources.length)
+  assert.deepEqual(pool.current(received + 300_000), [])
+})
+
+test('Age still limits freshness without Last-Modified', async () => {
+  const pool = new CameraPool()
+  await pool.refresh(async () => {
+    const response = jpeg(1)
+    response.headers.set('age', '1200')
+    return response
+  })
+  assert.deepEqual(pool.current(), [])
+})
+
+test('the waiting table serializes a null shuffle source before the first hand', () => {
+  const g = new Game()
+  assert.equal(JSON.parse(JSON.stringify(g.view(0))).shuffleSource, null)
 })
 
 test('cache age counts toward the 20-minute cutoff', async () => {
