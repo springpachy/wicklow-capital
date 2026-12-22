@@ -106,6 +106,8 @@ function moveDoor(){
 }
 // The fire keeps moving while it's in view, at a calm frame rate to save power.
 const still=matchMedia('(prefers-reduced-motion: reduce)')
+// Place the room first, or the fire is measured as if it were at the middle of it.
+scene.updateMatrixWorld(true)
 const hearth=new T.Box3().setFromObject(flames), sight=new T.Frustum(), lens=new T.Matrix4()
 let flicker
 burn(2)
