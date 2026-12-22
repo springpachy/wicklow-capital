@@ -9,7 +9,7 @@ const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
 // Seats 7, 0 and 1 share the couch and seat 2 is on its leg. The two ends point at the side wall and window.
-export const seats=[[0,.58],[-.68,.56],[-1.14,0],[-.68,-.56],[0,-.58],[.68,-.56],[1.14,0],[.68,.56]]
+export const seats=[[0,.58],[-.68,.56],[-1.14,0],[-.75,-.56],[0,-.58],[.68,-.56],[1.14,0],[.68,.56]]
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
 const spots=[]

@@ -51,7 +51,7 @@ function place(e,x,y,z){
 function seatAngle(){
   const to=angle(seats[state?.you||0])
   if(!glide)return to
-  const t=(performance.now()-glide.start)/900
+  const t=(performance.now()-glide.start)/450
   if(t>=1){
     glide=null
     return to
@@ -92,7 +92,7 @@ function render(){
   if(glide)draw()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
-const baseFov=()=>camera.aspect<1?67:Math.max(56,Math.min(66,89/camera.aspect))
+const baseFov=()=>camera.aspect<1?72:Math.max(61,Math.min(71,96/camera.aspect))
 function setFov(){
   camera.fov=baseFov()*zoom
   camera.updateProjectionMatrix()
