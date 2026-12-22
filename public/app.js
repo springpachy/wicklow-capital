@@ -2,7 +2,7 @@ import {sessionBook} from './book.js'
 import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
-import {buildRoom,tableArea,laundryHinge,doorOpen} from './room.js'
+import {buildRoom,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
 import {buildTable,syncTable,seats,angle} from './table.js'
 
 const $=id=>document.getElementById(id)
@@ -59,30 +59,60 @@ function seatAngle(){
   const turn=Math.atan2(Math.sin(to-glide.from),Math.cos(to-glide.from))
   return glide.from+turn*t*t*(3-2*t)
 }
-// The laundry room door closes or opens when it's clicked.
-let doorShut=false, swing
+// The laundry room door swings on a stiff spring. Every click turns it around at
+// once, even in mid-swing, and it bounces when it hits the frame or its stop.
+let doorShut=false, swing, lastSlap
 const pointer=new T.Raycaster()
 function onDoor(e){
+  // The door moves out from under the pointer, so more clicks in the same spot
+  // count until the pointer or the view moves away.
+  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30)return true
+  lastSlap=null
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
-  // Check the door alone first, then that nothing stands in front of it.
-  const hit=pointer.intersectObject(laundryHinge)[0]
-  return !!hit && !pointer.intersectObject(scene).some(o=>o.distance<hit.distance-.001 && !o.object.material.transparent)
+  // Check the door and its doorway first, then that nothing stands in front.
+  const hit=pointer.intersectObjects([laundryHinge,laundryOpening])[0]
+  if(!hit)return false
+  const own=o=>o===laundryOpening || o.parent===laundryHinge
+  return !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
 }
-function toggleDoor(){
+function slapDoor(e){
   doorShut=!doorShut
-  swing={from:laundryHinge.rotation.y,start:performance.now()}
+  lastSlap={x:e.clientX,y:e.clientY}
+  swing??={speed:0,at:performance.now()}
+  // The push gets it moving on the very next frame.
+  swing.speed=doorShut?7:-7
   draw()
 }
 function moveDoor(){
   if(!swing)return
-  const t=Math.min(1,(performance.now()-swing.start)/550),to=doorShut?0:doorOpen
-  laundryHinge.rotation.y=swing.from+(to-swing.from)*t*t*(3-2*t)
+  const now=performance.now(),to=doorShut?0:doorOpen
+  let time=Math.min(.05,(now-swing.at)/1000),turn=laundryHinge.rotation.y,{speed}=swing
+  swing.at=now
+  for(;time>0;time-=.002){
+    speed+=((to-turn)*430-speed*19)*.002
+    turn+=speed*.002
+    if(turn>0){turn=0;speed*=-.38}
+    if(turn<doorOpen-.09){turn=doorOpen-.09;speed*=-.38}
+  }
+  swing.speed=speed
+  if(Math.abs(to-turn)<.002 && Math.abs(speed)<.05){turn=to;swing=null}
+  laundryHinge.rotation.y=turn
   renderer.shadowMap.needsUpdate=true
-  if(t===1)swing=null
+}
+// The fire keeps moving while it's in view, at a calm frame rate to save power.
+const still=matchMedia('(prefers-reduced-motion: reduce)')
+const hearth=new T.Box3().setFromObject(flames), sight=new T.Frustum(), lens=new T.Matrix4()
+let flicker
+burn(2)
+function keepBurning(){
+  sight.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  if(flicker || still.matches || !sight.intersectsBox(hearth))return
+  flicker=setTimeout(()=>{flicker=null;draw()},45)
 }
 function render(){
   frame=null
   moveDoor()
+  if(!still.matches)burn(performance.now()/1000%3600)
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
   if(overview){
@@ -112,6 +142,7 @@ function render(){
   }
   if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
   if(glide || swing)draw()
+  keepBurning()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
 const baseFov=()=>camera.aspect<1?72:Math.max(61,Math.min(71,96/camera.aspect))
@@ -140,7 +171,7 @@ canvas.onpointermove=e=>{
   }
   // Once the pointer has moved this far, it's a look around and not a click.
   if(press && Math.hypot(e.clientX-press[0],e.clientY-press[1])>5){
-    press=null
+    press=lastSlap=null
     canvas.style.cursor=''
   }
   // Turn less per pixel when zoomed in, so the view stays easy to aim.
@@ -151,7 +182,7 @@ canvas.onpointermove=e=>{
   draw()
 }
 canvas.onpointerup=e=>{
-  if(press && e.button===0 && onDoor(e))toggleDoor()
+  if(press && e.button===0 && onDoor(e))slapDoor(e)
   press=null
 }
 canvas.onlostpointercapture=()=>drag=press=null
@@ -163,6 +194,7 @@ canvas.addEventListener('wheel',e=>{
   const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
   const step=Math.max(-120,Math.min(120,pixels))*(e.ctrlKey?.01:.001)
   const base=baseFov()
+  lastSlap=null
   zoom=Math.min(90/base,Math.max(20/base,zoom*Math.exp(step)))
   setFov()
   if(drag)drag=[e.clientX,e.clientY,yaw,pitch]
@@ -171,6 +203,7 @@ canvas.addEventListener('wheel',e=>{
 },{passive:false})
 function changeView(wide){
   overview=wide
+  lastSlap=null
   yaw=pitch=0
   zoom=1
   setFov()

@@ -266,25 +266,26 @@ function pokerCase(){
   }
   const handle=ring(set,leather,w/2+.004,.03,0,.034,.006)
   handle.scale.set(.55,1.3,1)
-  // Chips stand on edge, half sunk in the foam. Some slots are part empty.
-  const turn=new T.Matrix4().makeRotationX(pi/2),spin=new T.Matrix4(),length=35
-  const fill=[[0,35],[1,35],[2,24],[3,13],[0,0]],second=[[1,35],[0,19],[2,8]]
-  for(const [rows,side] of [[fill,-1],[second,1]])rows.forEach(([kind,count],i)=>{
-    const x=-.1+i*.05,z=side*.108
-    box(set,slot,x,.0628,z,.044,.0006,length*.0053+.006)
+  // Chips stand on edge, half sunk in the foam, in rows across the case. Some
+  // slots are part empty.
+  const turn=new T.Matrix4().makeRotationZ(pi/2),spin=new T.Matrix4(),length=46,start=-length*.0053/2
+  const rows=[[0,46],[1,46],[1,31],[2,46],[2,19],[0,0],[3,14]]
+  rows.forEach(([kind,count],i)=>{
+    const z=-.193+i*.05
+    box(set,slot,0,.0628,z,length*.0053+.006,.0006,.044)
     if(!count)return
     const row=new T.InstancedMesh(chipShape,chipSets[kind],count)
     for(let n=0;n<count;n++){
       const mat=spin.makeRotationY(n*2.12).premultiply(turn)
-      mat.setPosition(x,.063,z-length*.0053/2+(n+.5)*.0053)
+      mat.setPosition(start+(n+.5)*.0053,.063,z)
       row.setMatrixAt(n,mat)
     }
     row.castShadow=row.receiveShadow=true
     set.add(row)
   })
-  for(const z of [.063,.153]){
-    box(set,0xfff6e3,.1,.068,z,.058,.016,.083,.002)
-    plane(set,face(null),.1,.0764,z,.056,.081,true)
+  for(const x of [-.055,.055]){
+    box(set,0xfff6e3,x,.068,.172,.083,.016,.058,.002)
+    plane(set,face(null),x,.0764,.172,.056,.081,true).rotation.z=pi/2
   }
   shadow(set,0,.001,0,.48,.66)
 }

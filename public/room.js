@@ -104,6 +104,8 @@ function brick(w,h){
   return material(0xffffff,{map,bumpMap,bumpScale:1.6,roughness:.72})
 }
 // A polished brass surround with a vent along the top and dark glass doors.
+// The clear part of the fire doors: its width, bottom and top, from the center.
+const fireGlass=[.928,-.36,.239]
 function fireDoors(p,w,h){
   const face=texture(1160,Math.round(1160*h/w),(c,cw,ch)=>{
     const edge=112,shine=['#6d4d17','#d9b45a','#fff0b4','#b98a34','#7b581c','#e2c06c']
@@ -121,16 +123,100 @@ function fireDoors(p,w,h){
     c.fillStyle='#b48a3b';c.fillRect(edge,edge,cw-edge*2,56)
     c.fillStyle='#2b1e0c'
     for(let x=edge+10;x<cw-edge-8;x+=9)c.fillRect(x,edge+12,4,32)
-    const top=edge+56,g=c.createLinearGradient(edge,top,cw-edge,base)
-    g.addColorStop(0,'#1b1d20');g.addColorStop(.38,'#0b0c0e');g.addColorStop(.52,'#24272b')
-    g.addColorStop(.6,'#0c0d0f');g.addColorStop(1,'#15171a')
-    c.fillStyle=g;c.fillRect(edge,top,cw-edge*2,base-top)
+    // The glass is left clear so the fire shows behind it.
+    const top=edge+56
+    c.clearRect(edge,top,cw-edge*2,base-top)
     c.strokeStyle='#caa04a';c.lineWidth=9;c.strokeRect(edge+4,top+4,cw-edge*2-8,base-top-8)
     c.fillStyle='#040405';c.fillRect(cw/2-2,top+9,4,base-top-18)
   })
-  box(p,brass,0,0,-.012,w,h,.05,.006)
-  plane(p,material(0xffffff,{map:face,roughness:.34,emissive:0xffffff,emissiveMap:face,emissiveIntensity:.22}),0,0,.0145,w-.008,h-.008)
+  const [glassW,low,high]=fireGlass
+  for(const s of [-1,1])box(p,brass,s*(w+glassW)/4,0,-.012,(w-glassW)/2,h,.05,.004)
+  box(p,brass,0,(low-h/2)/2,-.012,glassW,low+h/2,.05);box(p,brass,0,(high+h/2)/2,-.012,glassW,h/2-high,.05)
+  plane(p,material(0xffffff,{map:face,alphaTest:.5,roughness:.34,emissive:0xffffff,emissiveMap:face,emissiveIntensity:.22}),0,0,.0145,w-.008,h-.008)
   for(const s of [-1,1])box(p,brass,s*.065,h/2-.178,.026,.09,.014,.022,.005)
+  // A faint reflection keeps it looking like glass.
+  const shine=texture(256,160,(c,cw,ch)=>{
+    const g=c.createLinearGradient(0,ch,cw,0)
+    g.addColorStop(.3,'#fff0');g.addColorStop(.42,'#ffffff2b');g.addColorStop(.5,'#ffffff12');g.addColorStop(.62,'#fff0')
+    c.fillStyle=g;c.fillRect(0,0,cw,ch)
+  })
+  plane(p,basic(0xffffff,{map:shine,transparent:true,depthWrite:false}),0,(low+high)/2,.0135,glassW,high-low).renderOrder=3
+}
+// Flames are drawn by a small shader. They climb, sway and fade with time.
+const flameTime={value:0}
+let fireLight
+export const flames=new T.Group()
+export function burn(seconds){
+  flameTime.value=seconds
+  if(fireLight)fireLight.intensity=1.15+.16*Math.sin(seconds*7.3)+.11*Math.sin(seconds*12.7+1)+.09*Math.sin(seconds*3.1)
+}
+function flame(x,y,z,w,h,seed){
+  const m=new T.ShaderMaterial({
+    uniforms:{time:flameTime,seed:{value:seed}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`
+      uniform float time,seed;varying vec2 at;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){
+        vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+      }
+      float layers(vec2 p){return noise(p)*.55+noise(p*2.1+7.)*.3+noise(p*4.3+19.)*.15;}
+      void main(){
+        float t=time+seed*13.;
+        float x=(at.x-.5)*2.+(noise(vec2(at.y*2.5-t*1.4,seed))-.5)*.5*at.y;
+        float tip=.35+.75*noise(vec2(x*3.2+seed*5.,t*.9));
+        tip*=1.-pow(abs(x),2.2);
+        float body=1.-at.y/max(tip,.02)+(layers(vec2(x*3.5+seed,at.y*3.-t*2.3))-.5)*1.25;
+        float heat=clamp(body,0.,1.)*smoothstep(1.,.75,abs(x))*smoothstep(0.,.05,at.y);
+        vec3 color=mix(vec3(.75,.08,.01),vec3(1.,.36,.03),smoothstep(.05,.4,heat));
+        color=mix(color,vec3(1.,.78,.32),smoothstep(.4,.95,heat));
+        gl_FragColor=vec4(color,smoothstep(0.,.35,heat)*.85);
+        #include <colorspace_fragment>
+      }`})
+  const o=plane(flames,m,x,y,z,w,h)
+  o.renderOrder=2
+}
+function firebox(p){
+  const [w,low,high]=fireGlass,deep=.235,mid=(low+high)/2,tall=high-low,wide=w+.06
+  const soot=texture(512,256,(c,cw,ch)=>{
+    c.fillStyle='#1a120e';c.fillRect(0,0,cw,ch)
+    for(let row=0;row<8;row++)for(let i=-1;i<8;i++){
+      const v=20+Math.random()*16
+      c.fillStyle=`rgb(${v*1.5},${v},${v*.75})`;c.fillRect(i*68+(row%2)*34+2,row*32+2,64,28)
+    }
+    grain(c,cw,ch,10)
+  })
+  const inside=material(0xffffff,{map:soot,roughness:1})
+  plane(p,inside,0,mid,-deep,wide,tall+.04)
+  for(const s of [-1,1])plane(p,inside,s*wide/2,mid,-deep/2,deep,tall+.04).rotation.y=-s*pi/2
+  plane(p,inside,0,low-.012,-deep/2,wide,deep,true)
+  plane(p,inside,0,high+.012,-deep/2,wide,deep).rotation.x=pi/2
+  // Glowing coals under three logs on an iron grate.
+  const coals=texture(512,128,(c,cw,ch)=>{
+    c.fillStyle='#140804';c.fillRect(0,0,cw,ch)
+    for(let i=0;i<420;i++){
+      const x=cw*(.5+(Math.random()+Math.random()-1)*.48),near=1-Math.abs(x/cw-.5)*2
+      c.fillStyle=Math.random()<near*.8?['#ff7a1c','#ff4d0c','#ffb347','#c22c06'][i%4]:'#24130c'
+      c.beginPath();c.ellipse(x,Math.random()*ch,5+Math.random()*9,4+Math.random()*6,Math.random()*3,0,2*pi);c.fill()
+    }
+  })
+  plane(p,basic(0xffffff,{map:coals}),0,low+.022,-.125,.66,.15,true)
+  for(let i=-3;i<=3;i++)box(p,0x100d0c,i*.1,low+.045,-.12,.012,.012,.17)
+  const bark=timber('#3b2417'),ember=basic(0xd9541a)
+  for(const [x,y,z,long,thick,turn,tilt] of [[-.03,.085,-.17,.62,.038,.05,0],[.04,.08,-.085,.56,.034,-.08,.02],[.02,.145,-.128,.5,.031,.2,.1]]){
+    const log=group(p,x,low+y,z)
+    log.rotation.set(0,turn,pi/2+tilt)
+    cyl(log,bark,0,0,0,thick,long,thick*.9,14)
+    for(const s of [-1,1])cyl(log,ember,0,s*(long/2+.001),0,thick*.55,.003,thick*.55,14)
+  }
+  p.add(flames)
+  flame(-.13,low+.25,-.175,.46,.46,1.7);flame(.15,low+.235,-.165,.44,.43,4.1)
+  flame(0,low+.27,-.125,.56,.5,2.6)
+  flame(-.17,low+.17,-.07,.3,.28,6.3);flame(.19,low+.16,-.065,.28,.26,8.9)
+  glow(p,0,low+.16,-.1,.75,0xff6a1e,.4)
+  // The light sits inside the firebox and reaches only the hearth and the floor by it.
+  fireLight=light(p,0xff7a2e,1.15,0,low+.24,-.06,1.9)
 }
 // White scroll bracket under the mantel, seen from the side as an S curve.
 function corbel(p,mat,x,y,z){
@@ -143,13 +229,24 @@ function corbel(p,mat,x,y,z){
 }
 function fireplace(p){
   const width=1.72,front=.27,white=material(0xebe8df,{roughness:.7})
-  box(p,white,0,1.36,front/2-.002,width-.004,2.72,front)
-  plane(p,brick(width,2.72),0,1.36,front,width,2.72)
+  // The chimney is built around an opening for the fire.
+  const [openW,low,high]=fireGlass,middle=.505,open=openW+.08,from=middle+low-.02,to=middle+high+.02
+  for(const s of [-1,1])box(p,white,s*(width-.004+open)/4,1.36,front/2-.002,(width-.004-open)/2,2.72,front)
+  box(p,white,0,from/2,front/2-.002,open,from,front);box(p,white,0,(to+2.72)/2,front/2-.002,open,2.72-to,front)
+  const wall=new T.Shape(),hole=new T.Path(),x=width/2,a=open/2
+  wall.moveTo(-x,0);wall.lineTo(x,0);wall.lineTo(x,2.72);wall.lineTo(-x,2.72);wall.closePath()
+  hole.moveTo(-a,from);hole.lineTo(-a,to);hole.lineTo(a,to);hole.lineTo(a,from);hole.closePath()
+  wall.holes.push(hole)
+  const face=new T.ShapeGeometry(wall),{position,uv}=face.attributes
+  for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)/width+.5,position.getY(i)/2.72)
+  mesh(p,face,brick(width,2.72),0,0,front)
   const side=brick(front,2.72)
   for(const s of [-1,1])plane(p,side,s*width/2,1.36,front/2,front,2.72).rotation.y=s*pi/2
   // A low painted hearth runs the width of the chimney.
   box(p,white,0,.05,.31,width+.04,.1,.62,.012)
-  fireDoors(group(p,0,.505,front+.022),1.15,.81)
+  const hearth=group(p,0,middle,front+.022)
+  firebox(hearth)
+  fireDoors(hearth,1.15,.81)
   const shelf=1.47
   box(p,timber('#a57a4e'),0,shelf,.385,1.8,.09,.23,.008)
   for(const s of [-1,1])corbel(p,white,s*.5,shelf-.045,front)
@@ -165,17 +262,75 @@ function fireplace(p){
     glow(p,x,ledge+.04+h,.4,.23,0xffa03d)
   }
 }
+// A low bookcase with glass doors. The two upper shelves are full of books, and
+// the two lower ones hold a few flat things.
+function bookcase(p){
+  const w=1.06,h=1,d=.41,side=.035,floor=.075,ceiling=.955,rise=(ceiling-floor)/4
+  for(const s of [-1,1])box(p,walnut,s*(w-side)/2,h/2,0,side,h,d,.006)
+  box(p,walnut,0,h-.014,0,w+.02,.034,d+.015,.008);box(p,walnut,0,.0375,0,w-.02,.075,d-.02)
+  box(p,walnut,0,h/2,-d/2+.012,w-.02,h-.02,.018);box(p,walnut,0,h/2,-.01,.02,h-.03,d-.05)
+  for(let i=1;i<4;i++)box(p,walnut,0,floor+i*rise-.009,-.015,w-.03,.018,d-.06)
+  // Books stand in runs. Each run gives its shelf, start, end and lean, then its colors.
+  const dark=[0x23262d,0x2f3a44,0x1c1b20,0x4a4f55],runs=[
+    [3,-.48,-.05,0,[...dark,0x7d868a,0xc9c7bf,0x35404a,0x8f9ba0,0x26282c]],
+    [3,.03,.2,0,[0x5d7688,0x8ea0a8,0x3f5566,0xb7bdbb]],[3,.215,.47,0,[0x17161a,0x8d2424,0x1d1b1f,0x232127,0x6e1d20]],
+    [2,-.48,-.27,0,[0xd9d6cc,0x9fa9ab,0xe4e1d8,0x5b6a72]],[2,-.255,-.06,-.13,[0x2f5f94,0x3d78a8,0xd8d5cb,0x27466f]],
+    [2,.03,.2,.15,[0x9d2b26,0xb8442e,0x7e2320,0xc56a35]],[2,.235,.47,0,[0xe6e2d7,0xdcd7ca,0xf0ede4,0xc9c3b4]],
+  ]
+  const books=[],labels=[]
+  let seed=7
+  const roll=()=>(seed=seed*16807%2147483647)/2147483647
+  for(const [shelf,from,to,lean,colors] of runs){
+    let i=0
+    for(let x=from;;i++){
+      const thick=.017+roll()*.017,tall=rise*(.7+roll()*.17),deep=.15+roll()*.04
+      if(x+thick>to)break
+      const base=floor+shelf*rise,front=.105-roll()*.02
+      const place=(list,color,y,ww,hh,zz,dd)=>{
+        const at=new T.Object3D()
+        // Leaning books turn about their bottom corner.
+        at.rotation.z=lean
+        at.position.set(x+thick/2-Math.sin(lean)*y,base+Math.cos(lean)*y+Math.abs(Math.sin(lean))*thick/2,zz)
+        at.scale.set(ww,hh,dd);at.updateMatrix();list.push([at.matrix,color])
+      }
+      const color=colors[i%colors.length],pale=(color>>8&255)>140
+      place(books,color,tall/2,thick-.0015,tall,front-deep/2,deep)
+      place(labels,pale?[0x8c3b32,0x3f5870,0x55524c][i%3]:[0xd8cfb4,0xc7a559,0xe6e3da][i%3],tall*(.56+roll()*.12),thick*.5,tall*(.2+roll()*.22),front,.0012)
+      if(i%2)place(labels,pale?0x6f6a60:0xb89a5a,tall*.12,thick*.8,.004,front,.0012)
+      x+=thick/Math.cos(lean)
+    }
+  }
+  for(const list of [books,labels]){
+    const all=new T.InstancedMesh(new T.BoxGeometry(),material(0xffffff,{roughness:.7}),list.length)
+    list.forEach(([matrix,color],i)=>{all.setMatrixAt(i,matrix);all.setColorAt(i,new T.Color(color))})
+    all.castShadow=all.receiveShadow=true
+    p.add(all)
+  }
+  // Below, a row of white boxes, a stack of papers and a blue game box.
+  const third=floor+rise,lowest=floor
+  for(let i=0;i<5;i++)box(p,[0xe8e4da,0xdcd6c8,0xeeebe2][i%3],.085+i*.083,third+.045,.02,.079,.09,.17,.003)
+  box(p,0x3a2c28,-.3,third+.02,.0,.26,.04,.2,.004);box(p,0x77675a,-.29,third+.05,.0,.2,.02,.16,.003)
+  box(p,0x3557a6,-.27,lowest+.045,.01,.36,.09,.24,.004);box(p,0xe9e6dc,-.28,lowest+.102,.01,.32,.022,.22,.003)
+  plane(p,material(0x8fa9dd),-.27,lowest+.045,.1306,.26,.035)
+  for(let i=0;i<4;i++)box(p,[0xe6e3da,0xcfcabd][i%2],.24+(i%2)*.012,lowest+.007+i*.012,.0,.3,.011,.21)
+  // Each door has two columns of four panes.
+  const glass=basic(0xcfe0ea,{transparent:true,opacity:.07,depthWrite:false}),wide=w/2-.03
+  for(const s of [-1,1]){
+    const door=group(p,s*(wide/2+.003),(floor+ceiling)/2,d/2),tall=ceiling-floor+.02
+    for(const e of [-1,1]){
+      box(door,walnut,e*(wide-.05)/2,0,0,.05,tall,.022,.003)
+      box(door,walnut,0,e*(tall-.045)/2,0,wide-.02,.045,.022,.003)
+    }
+    box(door,walnut,0,0,.002,.014,tall-.04,.014)
+    for(let i=1;i<4;i++)box(door,walnut,0,-tall/2+.01+i*rise,.002,wide-.06,.016,.014)
+    plane(door,glass,0,0,-.004,wide-.06,tall-.06)
+    ball(door,brass,-s*(wide/2-.024),.03,.02,.011)
+  }
+}
 function farWall(p){
   fireplace(p)
   // The bookcase stands flat against the wall.
-  const books=group(p,-1.67,0,.212)
-  box(books,walnut,0,.5,0,1.06,1,.41,.025)
-  for(const s of [-1,1]){
-    box(books,0x1a171c,s*.244,.5,.21,.445,.87,.01)
-    for(let i=1;i<=3;i++) box(books,oak,s*.244,.232*i,.225,.445,.028,.025)
-    box(books,oak,s*.244,.5,.225,.026,.87,.025)
-    ball(books,brass,s*.052,.52,.241,.019)
-  }
+  bookcase(group(p,-1.67,0,.212))
   // The TV hangs above it on an arm that turns the screen toward the table.
   box(p,metal,-1.67,1.6,.012,.24,.3,.024,.004)
   box(p,metal,-1.67,1.6,.12,.05,.09,.22)
@@ -641,6 +796,8 @@ function sideWall(p){
 // the entry wall, and the red back door is at the far end of the laundry room.
 // The door hangs on this hinge. It starts open.
 export const laundryHinge=new T.Group()
+// An unseen panel in the doorway, so clicking the opening works like the door.
+export const laundryOpening=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({visible:false}))
 export const doorOpen=-1.42
 const laundryDoor=[-2.7,-1.87,2.1]
 function laundry(p){
@@ -655,6 +812,9 @@ function laundry(p){
   p.add(door)
   door.position.set(from+.02,.012,.035)
   door.rotation.y=doorOpen
+  p.add(laundryOpening)
+  laundryOpening.position.set((from+to)/2,top/2,.01)
+  laundryOpening.scale.set(to-from,top,1)
   box(door,white,wide/2,top/2-.01,0,wide,top-.03,.036,.003)
   for(const side of [-1,1]){
     for(const [y,h] of [[.53,.72],[1.43,.88]])for(const e of [-1,1])
@@ -1010,7 +1170,8 @@ function planks(p,x,z,w,d,px=440){
 // A white five-blade fan, mounted close to the ceiling and switched off.
 function ceilingFan(x,z){
   const white=material(0xf1ede4,{roughness:.5}),fan=group(scene,x,2.72,z)
-  fan.scale.setScalar(1.2)
+  // Only the spread grows much, so the blades stay clear of the corner view.
+  fan.scale.set(1.6,1.25,1.6)
   cyl(fan,white,0,-.09,0,.105,.18,.125)
   cyl(fan,white,0,-.2,0,.085,.05,.105)
   cyl(fan,white,0,-.238,0,.05,.028,.085)
