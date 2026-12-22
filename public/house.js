@@ -856,7 +856,7 @@ function redRoom(p){
   // The door slides left behind the front wall. Its x is 0 when shut.
   d.add(closetDoor,closetOpening)
   box(closetDoor,r.c(0xf0eee8),middle,tall/2,deep-.12,wide+.04,tall-.04,.028)
-  cyl(closetDoor,r.c(0xa39e94),from+.075,1,deep-.105,.027,.004).rotation.x=pi/2
+  cyl(closetDoor,r.c(0xa39e94),to-.075,1,deep-.105,.027,.004).rotation.x=pi/2
   r.moving.push(closetDoor)
   closetOpening.position.set(middle,tall/2,deep-.1);closetOpening.scale.set(wide,tall,1)
   // The high shelf, and the rail of clothes below it.
