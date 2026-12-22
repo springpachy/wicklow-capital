@@ -134,7 +134,8 @@ function render(){
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
     const index=(i-state.you+8)%8
-    if(yaw || pitch || zoom!==1 || glide) place(tag,sx,1.055,sz)
+    // Facing the table, every name stays on screen, however far in the view is zoomed.
+    if(yaw || pitch || glide) place(tag,sx,1.055,sz)
     else {
       const portrait=innerWidth/innerHeight<.98
       const [left,top]=portrait?
@@ -207,15 +208,12 @@ canvas.addEventListener('wheel',e=>{
   zoom=Math.min(100/base,Math.max(20/base,zoom*Math.exp(step)))
   setFov()
   if(drag)drag=[e.clientX,e.clientY,yaw,pitch]
-  $('reset').hidden=false
   draw()
 },{passive:false})
 function changeView(wide){
   overview=wide
   lastSlap=null
   yaw=pitch=0
-  zoom=1
-  setFov()
   document.body.classList.toggle('overview',wide)
   $('reset').textContent=wide?'Return to seat':'↺ Center view'
   $('reset').hidden=!wide
@@ -227,13 +225,13 @@ function showFov(){
   $('fovValue').textContent=$('fov').value+'°'
   $('fov').ariaValueText=$('fov').value+' degrees'
   $('fovReset').hidden=!validFov(savedFov)
+  $('zoomReset').hidden=zoom===1
 }
 function chooseFov(degrees){
   savedFov=degrees
   if(degrees)localStorage.setItem('fov',degrees)
   else localStorage.removeItem('fov')
   zoom=1
-  $('reset').hidden=!yaw && !pitch
   setFov()
   showFov()
   draw()
@@ -253,6 +251,15 @@ $('fov').onpointerup=$('fov').onpointercancel=()=>{
 $('fov').oninput=()=>{
   chooseFov(Number($('fov').value))
   previewFov()
+}
+// Undo any scroll zoom and go back to the default field of view.
+$('zoomReset').onclick=()=>{
+  zoom=1
+  setFov()
+  showFov()
+  draw()
+  previewFov()
+  $('fov').focus()
 }
 $('fovReset').onclick=()=>{
   chooseFov(0)
