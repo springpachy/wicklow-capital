@@ -6,8 +6,8 @@ Updated December 22, 2026
 
 ## Room and table
 
-- Rebuilt the room from the group's photos and videos with Three.js. The couch faces the fireplace and sits perpendicular to the window. Its leg turns up the side wall and stops short of a woven-top bench holding the open chip case. The long rail runs parallel to the couch. The kitchen doorway is centered behind it with a pull-up bar across the opening and a floor lamp to the left.
-- Modeled the navy folding table with its padded rail, silver cup holders, cream spade pattern, queens, printed card spaces and fold seam. The room includes the TV, shelf, paneling, patio, cushions and throw.
+- Rebuilt the room from the group's photos and videos with Three.js. The couch faces the fireplace and sits perpendicular to the window. The fireplace is white-painted brick with a brass surround and unlit glass doors. The couch's leg turns up the side wall, has a low armrest halfway down it, and stops short of a woven-top bench holding the open chip case. The long rail runs parallel to the couch. The kitchen doorway is centered behind it with a pull-up bar across the opening. To its left, the corner past the sliding doors has a floor lamp, a lattice-back armchair and a framed print.
+- Modeled the navy folding table with its padded rail, silver cup holders, cream spade pattern, queens, printed card spaces and fold seam. The room includes the TV, shelf, paneling, cushions and throw. The right wall has a pair of sliding glass doors onto a wooden balcony with guardrails, stairs down to the left and autumn trees beyond, with curtains that start open.
 - Each player has a seat perspective. Drag to look around, center the view or inspect the room from the back corner. Dimensions are estimates. Reference media stays local.
 
 ## Gameplay

@@ -1,5 +1,5 @@
 ﻿import * as T from 'three'
-import {pi,scene,group,texture,grain,material,box,cyl,ball,plane,basic,shadow,glow,light,timber} from './model.js'
+import {pi,scene,group,texture,grain,material,mesh,box,cyl,ball,plane,basic,shadow,glow,light,timber} from './model.js'
 
 const oak=timber('#79472d'), walnut=timber('#412623'), trim=0xe8d8bd, metal=0x211919
 const brass=material(0xc7934f,{metalness:.36,roughness:.38})
@@ -39,58 +39,91 @@ function plant(p,x,y,z,size){
     ball(leaf,[0x344531,0x617349,0x54683a][i%3],0,.14+i*.006,.11,.044,.19,.025).rotation.x=.38+Math.sin(i)*.56
   }
 }
-function lamp(p,x,z,tuft=false) {
+function lamp(p,x,z) {
   cyl(p,metal,x,.03,z,.2,.06,.17)
   cyl(p,metal,x,.78,z,.018,1.54)
-  cyl(p,basic(0xffe5af),x,1.58,z,tuft?.07:.275,tuft?.2:.36,tuft?.23:.22)
+  cyl(p,basic(0xffe5af),x,1.58,z,.275,.36,.22)
   light(p,0xffab53,2.4,x,1.56,z,3)
   glow(p,x,1.63,z,1.6,0xffab4d,.43)
 }
-function fireplace(p){
-  const stone=0xd4bda0
-  box(p,stone,0,1.36,.135,1.72,2.72,.27)
-  box(p,trim,0,.055,.31,1.91,.11,.62,.02)
-  box(p,metal,0,.516,.28,1.32,.84,.05)
-  box(p,0x1a0e0b,0,.51,.313,1.19,.7,.02)
-  for(let j=0;j<8;j++) {
-    for(let i=0;i<4;i++) {
-      if(j<6 && (i===1||i===2)) continue
-      const x=[-.753,-.33,.33,.753][i]
-      box(p,[0xdac6ab,0xdac2a5,0xead4b9][(j+i)%3],x,.18+.14*j,.287,i===0||i===3?.181:.651,.135,.038,.005)
+// White-painted brick in running bond. The canvas covers w by h metres.
+function brick(w,h){
+  const px=560,bw=.23,bh=.08
+  const draw=relief=>(c,cw,ch)=>{
+    c.fillStyle=relief?'#555':'#dedbd4';c.fillRect(0,0,cw,ch)
+    for(let row=0;row*bh<h;row++)for(let i=-1;i*bw<w;i++){
+      const x=(i+(row%2)/2)*bw*px,y=ch-(row+1)*bh*px
+      const v=Math.abs(Math.sin(row*12.9+i*78.2)*437)%1
+      const tone=relief?205+v*50:236+v*12
+      c.fillStyle=`rgb(${tone},${tone-(relief?0:2)},${tone-(relief?0:8)})`
+      c.beginPath();c.roundRect(x+2.5,y+2.5,bw*px-5,bh*px-5,4);c.fill()
     }
+    grain(c,cw,ch,relief?26:9)
   }
-  box(p,walnut,0,1.265,.31,1.95,.091,.46,.013)
-  box(p,oak,0,1.195,.305,1.76,.055,.33)
-  for(const s of [-1,1]) box(p,oak,s*.67,1.115,.36,.11,.19,.14,.015)
-  const painting=group(p,0,0,.27)
+  const map=texture(w*px,h*px,draw(false)),bumpMap=texture(w*px,h*px,draw(true))
+  bumpMap.colorSpace=T.NoColorSpace
+  return material(0xffffff,{map,bumpMap,bumpScale:1.6,roughness:.72})
+}
+// A polished brass surround with a vent along the top and dark glass doors.
+function fireDoors(p,w,h){
+  const face=texture(1160,Math.round(1160*h/w),(c,cw,ch)=>{
+    const edge=112,shine=['#6d4d17','#d9b45a','#fff0b4','#b98a34','#7b581c','#e2c06c']
+    const strip=(points,x0,y0,x1,y1)=>{
+      const g=c.createLinearGradient(x0,y0,x1,y1)
+      shine.forEach((color,i)=>g.addColorStop(i/(shine.length-1),color))
+      c.fillStyle=g;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.fill()
+    }
+    const base=ch-46
+    strip([[0,0],[cw,0],[cw-edge,edge],[edge,edge]],0,0,0,edge)
+    strip([[0,0],[edge,edge],[edge,base],[0,ch]],0,0,edge,0)
+    strip([[cw,0],[cw,ch],[cw-edge,base],[cw-edge,edge]],cw,0,cw-edge,0)
+    strip([[0,ch],[edge,base],[cw-edge,base],[cw,ch]],0,ch,0,base)
+    // Fine slots let warm air out above the doors.
+    c.fillStyle='#b48a3b';c.fillRect(edge,edge,cw-edge*2,56)
+    c.fillStyle='#2b1e0c'
+    for(let x=edge+10;x<cw-edge-8;x+=9)c.fillRect(x,edge+12,4,32)
+    const top=edge+56,g=c.createLinearGradient(edge,top,cw-edge,base)
+    g.addColorStop(0,'#1b1d20');g.addColorStop(.38,'#0b0c0e');g.addColorStop(.52,'#24272b')
+    g.addColorStop(.6,'#0c0d0f');g.addColorStop(1,'#15171a')
+    c.fillStyle=g;c.fillRect(edge,top,cw-edge*2,base-top)
+    c.strokeStyle='#caa04a';c.lineWidth=9;c.strokeRect(edge+4,top+4,cw-edge*2-8,base-top-8)
+    c.fillStyle='#040405';c.fillRect(cw/2-2,top+9,4,base-top-18)
+  })
+  box(p,brass,0,0,-.012,w,h,.05,.006)
+  plane(p,material(0xffffff,{map:face,roughness:.34,emissive:0xffffff,emissiveMap:face,emissiveIntensity:.22}),0,0,.0145,w-.008,h-.008)
+  for(const s of [-1,1])box(p,brass,s*.065,h/2-.178,.026,.09,.014,.022,.005)
+}
+// White scroll bracket under the mantel, seen from the side as an S curve.
+function corbel(p,mat,x,y,z){
+  const shape=new T.Shape()
+  shape.moveTo(0,0);shape.lineTo(.15,0);shape.lineTo(.15,-.035)
+  shape.bezierCurveTo(.15,-.1,.075,-.075,.07,-.14)
+  shape.bezierCurveTo(.066,-.185,.045,-.21,0,-.21)
+  const geo=new T.ExtrudeGeometry(shape,{depth:.075,bevelEnabled:false,curveSegments:16})
+  mesh(p,geo,mat,x+.0375,y,z).rotation.y=-pi/2
+}
+function fireplace(p){
+  const width=1.72,front=.27,white=material(0xebe8df,{roughness:.7})
+  box(p,white,0,1.36,front/2-.002,width-.004,2.72,front)
+  plane(p,brick(width,2.72),0,1.36,front,width,2.72)
+  const side=brick(front,2.72)
+  for(const s of [-1,1])plane(p,side,s*width/2,1.36,front/2,front,2.72).rotation.y=s*pi/2
+  // A low painted hearth runs the width of the chimney.
+  box(p,white,0,.05,.31,width+.04,.1,.62,.012)
+  fireDoors(group(p,0,.505,front+.022),1.15,.81)
+  const shelf=1.47
+  box(p,timber('#a57a4e'),0,shelf,.385,1.8,.09,.23,.008)
+  for(const s of [-1,1])corbel(p,white,s*.5,shelf-.045,front)
+  const painting=group(p,0,0,front)
   art(painting,0,1.86,.69,.56,true)
-  plant(p,-.68,1.312,.39,.65)
+  const ledge=shelf+.047
+  plant(p,-.68,ledge,.385,.65)
   for(let i=0;i<3;i++){
     const x=.42+i*.106,h=.11+i*.043
-    cyl(p,0xf2c88b,x,1.31+h/2,.4,.039,h)
-    ball(p,basic(0xffe599),x,1.32+h,.4,.009,.026,.009)
-    glow(p,x,1.35+h,.4,.23,0xffa03d)
+    cyl(p,0xf2c88b,x,ledge+h/2,.4,.039,h)
+    ball(p,basic(0xffe599),x,ledge+.01+h,.4,.009,.026,.009)
+    glow(p,x,ledge+.04+h,.4,.23,0xffa03d)
   }
-  for(let i=0;i<6;i++){
-    const log=cyl(p,walnut,Math.sin(i)*.21,.185+i*.022,.405,.044,.54)
-    log.rotation.z=pi/2+Math.sin(i)*.16;log.rotation.x=Math.sin(i)
-  }
-  const fire=texture(512,256,(c,w,h)=>{
-    c.globalCompositeOperation='lighter'
-    for(let i=0;i<70;i++){
-      const x=55+Math.random()*400, tall=25+Math.random()**2*155
-      const g=c.createLinearGradient(x,h-28,x,h-tall-45)
-      g.addColorStop(0,'#ffa12faa');g.addColorStop(.45,'#fc4b0677');g.addColorStop(1,'#f8410000')
-      c.fillStyle=g;c.beginPath();c.moveTo(x-21,h-25)
-      c.quadraticCurveTo(x-12,h-tall*.7,x+15,h-tall-45)
-      c.quadraticCurveTo(x-6,h-tall*.45,x+24,h-25);c.fill()
-    }
-  })
-  plane(p,basic(0xffffff,{map:fire,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,.55,.45,1.15,.77)
-  light(p,0xff671f,2.2,0,.49,.65,2.3)
-  glow(p,0,.39,.53,1.65,0xff560c,.45)
-  for(let i=-5;i<=5;i++) cyl(p,metal,i*.095,.205,.51,.007,.19)
-  box(p,metal,0,.244,.51,1.06,.018,.02)
 }
 function farWall(p){
   fireplace(p)
@@ -126,29 +159,311 @@ function farWall(p){
   lamp(p,2.095,1.01)
 }
 
-function patio(p){
-  const map=texture(1200,700,(c,w,h)=>{
+// Sliding doors fill an opening in the right wall. Behind them, a wooden
+// balcony overlooks a painted backdrop of autumn trees. Stairs lead down from
+// its left side, and guardrails close the front and the right.
+const doorway=[1.12,2.16]
+function balcony(p){
+  const map=texture(3072,1194,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h)
-    g.addColorStop(0,'#909bc3');g.addColorStop(.46,'#ffcd8c');g.addColorStop(.81,'#9b5d42');g.addColorStop(1,'#432925')
+    g.addColorStop(0,'#d3dfe4');g.addColorStop(.5,'#f3dfb4');g.addColorStop(.76,'#d9a35c');g.addColorStop(1,'#a8703c')
     c.fillStyle=g;c.fillRect(0,0,w,h)
-    for(let j=0;j<55;j++){
-      const x=Math.random()*w,y=Math.random()*420+135
-      c.fillStyle='#38243288';c.fillRect(x,y,4+j*.12,h)
-      for(let i=0;i<420;i++){
-        const a=Math.random()*6.28,r=Math.random()*103
-        c.fillStyle=['#101d23a0','#353425a6','#91392183','#4f33237a','#fb97462f'][i%5]
-        c.beginPath();c.arc(x+Math.cos(a)*r,y+Math.sin(a)*r*1.45,2+Math.random()*10,0,2*pi);c.fill()
+    const leaves=(x,y,wide,tall,count,size,shades)=>{
+      for(let i=0;i<count;i++){
+        const a=Math.random()*2*pi,r=Math.sqrt(Math.random())
+        c.fillStyle=shades[i%shades.length]
+        c.beginPath()
+        c.ellipse(x+Math.cos(a)*r*wide,y+Math.sin(a)*r*tall,size*(.5+Math.random()),size*(.3+Math.random()*.5),a,0,2*pi)
+        c.fill()
       }
     }
-    grain(c,w,h,15)
+    // Pale distant trees come first, then darker ones nearer the balcony. Each
+    // tree keeps to one family of color, from gold through rust to deep red.
+    const crowns=[['#e2a52e99','#f0bf4a99','#c9862588','#f7d77a77'],['#d9702299','#ee923a99','#b4531c88','#f6b45f77'],
+      ['#a8321f99','#c9482a99','#7f231c88','#e0714477'],['#b8602a99','#8f451f99','#d98a3c88','#e9b26a77']]
+    for(let j=0;j<165;j++){
+      const near=j/165,x=Math.random()*w,y=Math.random()*h*.5
+      c.fillStyle=near>.5?'#4a352899':'#8a6f5a44'
+      c.fillRect(x,y,3+near*11,h*(.7+near*.1)-y)
+      leaves(x,y,110+near*50,120,260,7+near*4,near>.5?
+        crowns[j%4]:['#dfa95a77','#d98f4f77','#ecc67e77'])
+    }
+    for(let j=0;j<105;j++)leaves(Math.random()*w,h*(.74+Math.random()*.06),80,42,150,6,crowns[j%4])
+    // Fallen leaves cover the ground.
+    leaves(w/2,h*.92,w*.6,h*.13,7500,5,crowns.flat())
+    grain(c,w,h,8)
   })
-  plane(p,basic(0xffffff,{map}),0,1.2,.01,4.1,2.37)
-  box(p,walnut,0,.89,.055,4.1,.075,.08)
-  for(let i=-9;i<=9;i++) box(p,walnut,i*.21,.44,.046,.035,.9,.04)
-  for(const x of [-2,0,2]) box(p,trim,x,1.2,.12,.084,2.4,.13)
-  box(p,trim,0,2.36,.12,4.08,.08,.15)
-  for(const s of [-1,1]) for(let i=0;i<9;i++)
-    cyl(p,0xac9079,s*(1.67+i*.065),1.24,.24+Math.sin(i*3.5)*.046,.083,2.48,.073)
+  // The backdrop curves around so its ends stay hidden from every seat.
+  const backdrop=new T.CylinderGeometry(6,6,7,48,1,true,pi/2,pi)
+  mesh(p,backdrop,basic(0xffffff,{map,side:T.BackSide}),0,1.35,0).scale.z=.8
+  const boards=['#a98a68','#9c7e5d','#b39673'].map(color=>basic(color))
+  const rail=basic(0x9a6f4a),post=basic(0x7d5637),baluster=basic(0x8a6140)
+  const left=-1.35,right=1.75,wide=right-left,middle=(left+right)/2,deep=1.6,edge=-.13-deep
+  for(let i=0;i<11;i++)box(p,boards[i%3],middle,-.07,-.2-i*.145,wide+.1,.05,.137)
+  const guard=(x,z,length,angle)=>{
+    const side=group(p,x,0,z)
+    side.rotation.y=angle
+    box(side,rail,0,.99,0,length+.09,.04,.13)
+    box(side,post,0,.92,0,length,.07,.04)
+    box(side,post,0,.07,0,length,.07,.04)
+    const count=Math.round(length/.115)
+    for(let i=1;i<count;i++)box(side,baluster,(i/count-.5)*length,.495,0,.034,.79,.034)
+  }
+  guard(middle,edge,wide,0)
+  guard(right,edge+deep/2,deep,pi/2)
+  for(const x of [left,middle,right])box(p,post,x,.49,edge,.09,1.06,.09)
+  // The stairs take up the whole left side, with a sloping handrail on each edge.
+  const count=8,run=.26,rise=.17,slope=Math.atan2(rise,run)
+  const length=count*Math.hypot(run,rise),x=left-count*run/2,drop=count*rise/2
+  for(let i=1;i<=count;i++){
+    box(p,boards[i%3],left-(i-.5)*run,-.07-i*rise,edge+deep/2,run+.03,.045,deep-.06)
+    box(p,post,left-(i-1)*run,-.07-(i-.5)*rise,edge+deep/2,.02,rise,deep-.1)
+  }
+  for(const z of [edge,edge+deep-.07]){
+    box(p,post,x,-.12-drop,z,length,.24,.045).rotation.z=slope
+    box(p,rail,x,.99-drop,z,length+.06,.04,.12).rotation.z=slope
+    box(p,post,x,.92-drop,z,length,.07,.04).rotation.z=slope
+    for(let i=1;i<count*2;i++)box(p,baluster,left-i*run/2,.44-i*rise/2,z,.034,.92,.034)
+    box(p,post,left-count*run,.42-count*rise,z,.09,1.2,.09)
+  }
+  box(p,post,left,.49,edge+deep-.07,.09,1.06,.09)
+}
+function curtain(p,cloth,x,width){
+  const height=2.25,folds=5
+  const geo=new T.PlaneGeometry(width,height,120,16)
+  const v=geo.attributes.position
+  for(let i=0;i<v.count;i++){
+    const u=v.getX(i)/width,drop=.5-v.getY(i)/height
+    const wave=(u+.5)*folds*2*pi
+    const depth=.026+.022*drop
+    v.setX(i,u*width*(1-.1*Math.sin(drop*pi))+.012*Math.sin(wave*2))
+    v.setZ(i,depth*Math.sin(wave+.5*drop*Math.sin(u*9))+.008*Math.sin(wave*1.7+drop*4))
+  }
+  geo.computeVertexNormals()
+  mesh(p,geo,cloth,x,.02+height/2,.135)
+  for(let i=0;i<=folds;i++){
+    const at=x+(i/folds-.5)*width*.96
+    mesh(p,new T.TorusGeometry(.021,.0035,6,20),metal,at,2.305,.135).rotation.y=pi/2
+  }
+}
+function slidingDoors(p){
+  const [half,top]=doorway
+  const white=material(0xeeebe2,{roughness:.5})
+  balcony(p)
+  for(const s of [-1,1])box(p,white,s*(half+.025),top/2+.02,-.03,.09,top+.04,.17)
+  box(p,white,0,top+.035,-.03,half*2+.14,.1,.17)
+  box(p,white,0,.02,-.045,half*2,.04,.14)
+  box(p,metal,0,.043,-.045,half*2,.008,.012)
+  // Each door runs in its own track, and the two overlap at the middle.
+  const width=half+.02,bottom=.045,height=top-bottom-.012,stile=.085
+  const glass=basic(0xf4fbff,{transparent:true,opacity:.07,depthWrite:false})
+  for(const s of [-1,1]){
+    const door=group(p,s*(half-width/2-.02),bottom,s<0?-.022:-.07)
+    for(const e of [-1,1])box(door,white,e*(width-stile)/2,height/2,0,stile,height,.04,.006)
+    box(door,white,0,.065,0,width-stile,.13,.038)
+    box(door,white,0,height-.045,0,width-stile,.09,.038)
+    plane(door,glass,0,height/2,0,width-stile*2,height-.2)
+    if(s<0){
+      box(door,metal,-(width-stile)/2,.98,.024,.034,.2,.012,.004)
+      box(door,metal,-(width-stile)/2,.98,.052,.018,.15,.018,.006)
+    }
+  }
+  const linen=texture(256,512,(c,w,h)=>{
+    c.fillStyle='#8b9996';c.fillRect(0,0,w,h)
+    for(let i=0;i<900;i++){
+      c.fillStyle=i%2?'#ffffff12':'#1c2b3012'
+      if(i%3)c.fillRect(Math.random()*w,Math.random()*h,1,30+Math.random()*120)
+      else c.fillRect(Math.random()*w,Math.random()*h,20+Math.random()*60,1)
+    }
+    grain(c,w,h,18)
+  })
+  const cloth=material(0xffffff,{map:linen,side:T.DoubleSide,roughness:.95})
+  // The curtains start open, gathered beside the doors and clear of the glass.
+  const stack=.42,rod=half+stack+.17,finial=material(0xf2f0ea,{roughness:.3})
+  for(const s of [-1,1]){
+    curtain(p,cloth,s*(half+stack/2+.07),stack)
+    ball(p,finial,s*rod,2.325,.135,.036)
+    box(p,metal,s*(rod-.05),2.325,.07,.016,.016,.14)
+  }
+  cyl(p,metal,0,2.325,.135,.011,rod*2).rotation.z=pi/2
+  readingCorner(p)
+}
+// The near end of the right wall, past the curtain: a framed print, a floor
+// lamp in the corner and a lattice-back armchair turned toward the table.
+// Coordinates are the right wall's own: x toward the entry, z into the room.
+const espresso=timber('#35211c')
+function comicPrint(){
+  // An original ink drawing in the style of a comic cover, with sideways
+  // lettering. It has the proportions of the mat's opening and fills it.
+  return texture(490,700,(c,w,h)=>{
+    const ink='#17171a',paper='#eeece6'
+    c.fillStyle=paper;c.fillRect(0,0,w,h)
+    // Speed lines burst from behind the leaping figure.
+    c.fillStyle=ink
+    for(let i=0;i<46;i++){
+      const a=i/46*2*pi+Math.sin(i*7)*.04,wide=.018+.018*Math.abs(Math.sin(i*3))
+      c.beginPath();c.moveTo(165+80*Math.cos(a),270+80*Math.sin(a))
+      c.lineTo(165+720*Math.cos(a-wide),270+720*Math.sin(a-wide))
+      c.lineTo(165+720*Math.cos(a+wide),270+720*Math.sin(a+wide));c.fill()
+    }
+    // Halftone dots shade the lower left.
+    for(let y=430;y<h;y+=11)for(let x=(y%2)*5;x<250;x+=11){
+      c.beginPath();c.arc(x,y,1+4*(y-430)/270,0,2*pi);c.fill()
+    }
+    const stroke=(points,width,color=ink)=>{
+      c.strokeStyle=color;c.lineWidth=width;c.lineCap=c.lineJoin='round'
+      c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()
+    }
+    c.save();c.translate(-30,-110);c.scale(1.15,1.15)
+    // Each limb gets a paper outline first so that it reads against the lines.
+    const limbs=[[[120,300],[185,345],[205,420]],[[125,300],[70,255],[96,196]],[[135,305],[205,270],[262,222]],
+      [[205,415],[150,470],[60,474]],[[205,415],[262,470],[236,560]]]
+    for(const limb of limbs)stroke(limb,50,paper)
+    c.fillStyle=paper;c.beginPath();c.arc(142,262,35,0,2*pi);c.fill()
+    for(const limb of limbs)stroke(limb,34)
+    c.fillStyle=ink;c.beginPath();c.arc(142,262,26,0,2*pi);c.fill()
+    for(const [x,y] of [[132,258],[150,262]]){c.fillStyle=paper;c.fillRect(x,y,10,4)}
+    stroke([[150,322],[188,362],[194,408]],4,paper)
+    c.restore()
+    // Sideways title panels fill the upper right.
+    const panel=(x,y,pw,ph,text,size,dark)=>{
+      c.fillStyle=dark?ink:paper;c.fillRect(x,y,pw,ph)
+      c.strokeStyle=ink;c.lineWidth=5;c.strokeRect(x,y,pw,ph)
+      c.save();c.translate(x+pw/2,y+ph/2);c.rotate(pi/2)
+      c.fillStyle=dark?paper:ink;c.textAlign='center';c.textBaseline='middle'
+      c.font='900 '+size+'px Arial Black, Arial, sans-serif';c.fillText(text,0,0,ph-14);c.restore()
+    }
+    panel(402,3,85,330,'WICKLOW',60)
+    panel(306,3,96,176,'ACE',66,true)
+    panel(306,179,96,154,'28',76)
+    // A face with a heavy fringe looks out of the lower right.
+    c.save();c.translate(w,h);c.scale(1.2,1.2);c.translate(-w,-h)
+    c.fillStyle=ink;c.beginPath();c.moveTo(240,h)
+    c.bezierCurveTo(232,480,262,404,362,404);c.bezierCurveTo(466,404,486,500,480,h);c.fill()
+    c.fillStyle=paper;c.beginPath();c.moveTo(288,500)
+    c.quadraticCurveTo(364,474,444,502);c.bezierCurveTo(452,590,424,650,374,674)
+    c.bezierCurveTo(316,650,286,590,288,500);c.fill()
+    c.fillStyle=ink
+    for(let i=0;i<9;i++){
+      c.beginPath();c.moveTo(280+i*19,470);c.lineTo(302+i*19,470)
+      c.lineTo(290+i*18.5,530-Math.abs(i-4)*3+(i%2)*9);c.fill()
+    }
+    for(const s of [-1,1]){
+      const x=368+s*39
+      stroke([[x-22,543],[x,534],[x+22,543]],6)
+      c.beginPath();c.ellipse(x,552,17,8,0,0,2*pi);c.fill()
+      c.fillStyle=paper;c.beginPath();c.arc(x+5,549,3.5,0,2*pi);c.fill();c.fillStyle=ink
+    }
+    stroke([[372,560],[380,594],[366,598]],4)
+    c.beginPath();c.moveTo(340,622);c.quadraticCurveTo(358,612,369,618)
+    c.quadraticCurveTo(382,612,400,622);c.quadraticCurveTo(370,646,340,622);c.fill()
+    c.restore()
+    grain(c,w,h,10)
+  })
+}
+function framedPrint(p,x,y){
+  const w=.46,h=.62,black=material(0x1d1b1c,{roughness:.45})
+  const frame=group(p,x,y,.004)
+  for(const s of [-1,1]){
+    box(frame,black,s*(w-.024)/2,0,.016,.024,h,.032,.003)
+    box(frame,black,0,s*(h-.024)/2,.016,w,.024,.032,.003)
+  }
+  box(frame,0xf1eee4,0,0,.009,w-.03,h-.03,.012)
+  box(frame,black,0,-.005,.0155,.296,.416,.002)
+  plane(frame,material(0xffffff,{map:comicPrint()}),0,-.005,.0172,.28,.4)
+}
+function wallPlate(p,x,y,kind){
+  const white=material(0xf0ede5,{roughness:.45}),plate=group(p,x,y,.004)
+  box(plate,white,0,0,0,.074,.118,.008,.003)
+  if(kind==='switch')box(plate,white,0,.004,.01,.01,.022,.016,.002).rotation.x=-.4
+  if(kind==='outlet')for(const s of [-1,1]){
+    box(plate,white,0,s*.024,.004,.034,.03,.004,.0015)
+    for(const e of [-1,1])box(plate,metal,e*.007,s*.024+.003,.0062,.0022,.009,.001)
+  }
+}
+function floorLamp(p,x,z){
+  const dark=material(0x2b2423,{metalness:.25,roughness:.5}),top=1.86
+  cyl(p,dark,x,.014,z,.135,.028,.128)
+  cyl(p,dark,x,.9,z,.015,1.76)
+  cyl(p,dark,x,1.745,z,.024,.05)
+  // The bowl on top throws cool light up the wall.
+  cyl(p,dark,x,top-.05,z,.028,.1,.108)
+  cyl(p,basic(0xf6faff),x,top+.001,z,.1,.002)
+  light(p,0xbfd8ff,1.7,x-.05,top+.2,z+.08,3.6)
+  glow(p,x,top+.1,z,.75,0xcfe2ff,.5)
+  // The reading light hangs off a side arm toward the curtain.
+  const y=1.2,sx=x-.125,sz=z+.03
+  const arm=cyl(p,dark,(x+sx)/2+.015,y,(z+sz)/2,.007,.19)
+  arm.rotation.set(0,Math.atan2(.03,.125),pi/2)
+  cyl(p,dark,sx,y-.005,sz,.026,.05)
+  cyl(p,dark,sx,y+.032,sz,.007,.03)
+  cyl(p,basic(0xfff3d6),sx,y-.095,sz,.082,.135,.036)
+  light(p,0xffb35a,1.1,sx,y-.13,sz+.04,2.4)
+  glow(p,sx,y-.09,sz,.62,0xffb04e,.5)
+  shadow(p,x,.012,z,.5,.5)
+}
+// A flat bent-wood part: a strip that follows points in the chair's side view.
+function bentStrip(p,mat,x,points,width,thick){
+  const line=new T.CatmullRomCurve3(points.map(([z,y])=>new T.Vector3(z,y,0)),false,'centripetal')
+  const left=[],right=[]
+  for(let i=0;i<=40;i++){
+    const at=line.getPointAt(i/40),t=line.getTangentAt(i/40)
+    left.push(new T.Vector2(at.x-t.y*width/2,at.y+t.x*width/2))
+    right.unshift(new T.Vector2(at.x+t.y*width/2,at.y-t.x*width/2))
+  }
+  const geo=new T.ExtrudeGeometry(new T.Shape([...left,...right]),{depth:thick,bevelEnabled:false})
+  mesh(p,geo,mat,x+thick/2,0,0).rotation.y=-pi/2
+}
+function armchair(p,x,z,angle){
+  const chair=group(p,x,0,z)
+  chair.rotation.y=angle
+  const side=.262
+  for(const s of [-1,1]){
+    // Each front leg rises past the seat and bends back to become the arm.
+    bentStrip(chair,espresso,s*side,[[.235,0],[.24,.25],[.238,.45],[.2,.575],[.1,.655],[-.05,.685],[-.262,.672]],.042,.046)
+    bentStrip(chair,espresso,s*(side-.036),[[-.315,0],[-.262,.22],[-.24,.45],[-.262,.68],[-.33,.93]],.042,.032)
+    box(chair,espresso,s*(side-.02),.39,-.005,.026,.06,.46)
+    box(chair,espresso,s*(side-.02),.2,-.012,.02,.03,.5)
+  }
+  box(chair,espresso,0,.39,.228,side*2-.03,.06,.026)
+  box(chair,espresso,0,.39,-.235,side*2-.06,.06,.026)
+  // The lattice leans back with the posts.
+  const back=group(chair,0,.55,-.25),wide=side*2-.1,rows=4,columns=5,tall=.35
+  back.rotation.x=-.2
+  box(back,espresso,0,tall+.012,-.005,wide+.09,.052,.03,.005)
+  for(let i=0;i<rows;i++)box(back,espresso,0,i*tall/rows,0,wide+.02,i?.015:.026,.02)
+  for(let i=1;i<columns;i++)box(back,espresso,(i/columns-.5)*wide,tall/2,.001,.015,tall,.018)
+  const fabric=texture(512,512,(c,w,h)=>{
+    c.fillStyle='#a3bcaa';c.fillRect(0,0,w,h)
+    c.lineCap='round'
+    const branch=(x,y,a,length,width)=>{
+      if(length<16)return
+      const bend=a+(Math.random()-.5)*.35,ex=x+Math.cos(bend)*length,ey=y+Math.sin(bend)*length
+      c.strokeStyle='#dcc08c';c.lineWidth=width
+      c.beginPath();c.moveTo(x,y)
+      c.quadraticCurveTo(x+Math.cos(a)*length*.6,y+Math.sin(a)*length*.6,ex,ey);c.stroke()
+      branch(ex,ey,bend+.12,length*.76,width*.8)
+      branch(ex,ey,bend+(Math.random()<.5?-.6:.6),length*.62,width*.7)
+    }
+    for(const [x,y,a] of [[30,500,-1],[260,520,-1.35],[500,470,-2.3],[20,210,-.5],[330,250,-1.1]])branch(x,y,a,92,11)
+    grain(c,w,h,14)
+  })
+  box(chair,material(0xffffff,{map:fabric,roughness:.95}),0,.445,.0,side*2-.055,.075,.455,.028)
+  shadow(chair,0,.013,-.02,.95,.95)
+}
+function readingCorner(p){
+  framedPrint(p,2.15,1.72)
+  wallPlate(p,1.75,1.2,'switch')
+  wallPlate(p,1.82,.32,'outlet')
+  wallPlate(p,1.97,.32)
+  const entryWall=group(p,2.8,0,.32)
+  entryWall.rotation.y=-pi/2
+  wallPlate(entryWall,0,.36)
+  const cord=[[1.82,.3,.012],[1.822,.27,.04],[1.815,.15,.045],[1.84,.03,.06],[1.95,.006,.12],[2.15,.006,.15],[2.42,.006,.2]]
+  mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(cord.map(v=>new T.Vector3(...v))),60,.0035,6),0xe9e5da)
+  box(p,0xe9e5da,1.82,.3,.018,.024,.024,.022,.004)
+  floorLamp(p,2.57,.23)
+  armchair(p,2.16,.6,-.84)
 }
 // The sofa floats in front of the kitchen doorway. The passage behind it
 // connects the kitchen to the red door on the panelled side wall.
@@ -165,33 +480,36 @@ function couch(){
     grain(c,w,h,40)
   })
   const cloth=material(0xffffff,{map:weave})
-  // The leg runs up the side wall. Its local axes match the main section:
-  // x along the cushions, z toward the table.
-  const leg=group(sofa,1.49,0,.64)
-  leg.rotation.y=-pi/2
-  const backCushion=(p,x,width)=>{
-    const back=group(p,x,.723,-.226)
+  // Every seat cushion is the same square: three along the main section, one in
+  // the corner and one more past it, so the leg is two squares long. Coordinates
+  // are the sofa's own: x toward the side wall, z toward the table.
+  const seat=.8,wall=1.785,rear=-.272
+  const start=wall-seat*4,front=rear+seat,end=front+seat
+  const cushion=(x,z)=>box(sofa,cloth,x,.434,z,seat-.005,.173,seat-.005,.061)
+  for(let i=0;i<4;i++){
+    const x=start+seat*(i+.5)
+    cushion(x,rear+seat/2)
+    const back=group(sofa,x,.723,-.226)
     back.rotation.x=-.17
-    box(back,cloth,0,0,0,width,.575,.229,.073)
-    box(back,0x574f49,0,.268,.035,width-.07,.009,.015,.004)
+    box(back,cloth,0,0,0,seat+.004,.575,.229,.073)
+    box(back,0x574f49,0,.268,.035,seat-.066,.009,.015,.004)
   }
-  box(sofa,cloth,.335,.265,0,3.23,.285,.92,.065)
-  box(leg,cloth,.24,.265,0,1.03,.285,.92,.065)
-  box(sofa,cloth,.335,.582,-.386,3.22,.66,.182,.048)
-  box(leg,cloth,-.09,.582,-.386,1.69,.66,.182,.048)
-  box(sofa,cloth,-1.21,.458,0,.182,.615,.971,.045)
-  box(sofa,cloth,-1.21,.751,0,.186,.046,.967,.022)
-  for(const z of [-.35,.35])box(sofa,walnut,-1.14,.09,z,.088,.18,.088,.015)
-  for(const z of [-.35,.35])box(leg,walnut,.66,.09,z,.088,.18,.088,.015)
-  box(sofa,walnut,1.84,.09,-.35,.088,.18,.088,.015)
-  for(let i=-1;i<=1;i++){
-    backCushion(sofa,-.045+.717*i,.722)
-    box(sofa,cloth,-.045+.717*i,.434,.105,.712,.173,.755,.061)
+  cushion(wall-seat/2,front+seat/2)
+  const outer=wall+.182,depth=front-.02+.46
+  box(sofa,cloth,(start+outer)/2,.265,depth/2-.46,outer-start,.285,depth,.065)
+  box(sofa,cloth,wall-seat/2,.265,(front+end)/2-.08,seat-.04,.285,seat+.12,.065)
+  box(sofa,cloth,(start+outer)/2,.582,-.386,outer-start,.66,.182,.048)
+  // Matching low arms close the window end and the side wall. The wall arm stops
+  // where the leg's two cushions meet, so the last one has no arm or back.
+  const arm=(x,from,to)=>{
+    box(sofa,cloth,x,.458,(from+to)/2,.182,.615,to-from,.045)
+    box(sofa,cloth,x,.751,(from+to)/2,.186,.046,to-from-.004,.022)
   }
-  backCushion(sofa,1.33,.6)
-  // One long cushion runs from the corner to the open end, which has no arm.
-  box(leg,cloth,-.065,.434,.105,1.69,.173,.755,.061)
-  for(const x of [-.355,.36])backCushion(leg,x,.71)
+  const armX=start-.091
+  arm(armX,-.485,front)
+  arm(wall+.091,-.31,front)
+  for(const [x,z] of [[armX+.07,-.35],[armX+.07,front-.13],[outer-.12,-.35],[outer-.12,front-.13],
+    [wall-.12,end-.14],[wall-seat+.12,end-.14]])box(sofa,walnut,x,.09,z,.088,.18,.088,.015)
   const pillow=box(sofa,0x7c2e31,1.36,.708,.05,.537,.474,.217,.097)
   pillow.rotation.set(-.36,-.62,.15)
   box(sofa,0xddc7a6,1.12,.66,.13,.41,.377,.196,.087).rotation.set(-.41,-.2,.16)
@@ -202,15 +520,15 @@ function couch(){
     const u=v.getX(i),z=v.getY(i)
     const edge=Math.max(0,Math.abs(u)-.117)
     const fold=.021*Math.sin(z*36+u*5)+.013*Math.cos(z*59-u*7)
-    v.setXYZ(i,-1.205+Math.sign(u)*(Math.min(Math.abs(u),.117)+Math.sin(edge*6)*.051)+fold,
+    v.setXYZ(i,armX+.005+Math.sign(u)*(Math.min(Math.abs(u),.117)+Math.sin(edge*6)*.051)+fold,
       .834-edge+fold+.016*Math.cos(z*14),z+.061)
   }
   throwGeo.computeVertexNormals()
   const blanket=new T.Mesh(throwGeo,material(0xc9bdb3,{side:T.DoubleSide}))
   blanket.castShadow=blanket.receiveShadow=true
   sofa.add(blanket)
-  shadow(sofa,.335,.012,0,4.6,1.97)
-  shadow(leg,.11,.013,0,2.72,1.97)
+  shadow(sofa,(armX+outer)/2,.012,.03,4.9,2.05)
+  shadow(sofa,wall-seat/2,.013,.56,1.75,2.55)
 }
 // A woven-top bench stands along the side wall, clear of the couch, with room
 // for a chair between it and the table. The poker case sits on benchTop.
@@ -278,8 +596,9 @@ function entry(p){
   const kitchen=group(door,0,0,-.95)
   box(kitchen,0x9fb9c1,0,1.32,-1.16,4.16,2.7,.075)
   box(kitchen,oak,0,-.03,-.14,4.16,.06,2.21)
-  box(kitchen,0xf6e6c6,0,2.55,-.14,4.16,.06,2.21)
-  for(const s of [-1,1])box(kitchen,trim,s*2.05,1.27,-.14,.08,2.55,2.22)
+  // The ceiling and sides stop inside the wall so they don't show in the room.
+  box(kitchen,0xf6e6c6,0,2.55,-.205,4.16,.06,2.09)
+  for(const s of [-1,1])box(kitchen,trim,s*2.05,1.27,-.205,.08,2.55,2.09)
   box(kitchen,0xcda470,0,.5,-.633,3.8,1,.39)
   box(kitchen,oak,0,1.023,-.57,3.87,.062,.67,.016)
   for(const x of [-.82,-.22,.395,1.01]){
@@ -290,8 +609,10 @@ function entry(p){
   plant(kitchen,.355,1.054,-.55,.787)
   light(kitchen,0xffdc96,4,0,2.16,.09,3.8)
   light(door,0xff8839,1.5,0,1.3,.26,2.4)
-  lamp(p,-1.45,.39,true)
 }
+const grooves=Array.from({length:23},(_,i)=>(i-11)*.226)
+// Past the curtain, the boards are narrower and of uneven width.
+const rightGrooves=[...grooves.filter(x=>x<1.6),1.71,1.78,1.9,1.985,2.1,2.27,2.43,2.54,2.67]
 export function buildRoom(){
   scene.background=new T.Color(0x33222a)
   scene.add(new T.HemisphereLight(0xffeedf,0xb599a7,.87))
@@ -311,16 +632,16 @@ export function buildRoom(){
   const floors=[walnut,timber('#503331'),timber('#51362d')]
   for(let i=0;i<29;i++) box(scene,floors[i%3],(i-14)*.18,-.035,0,.178,.07,5.6)
   box(scene,0xc1b095,0,2.75,0,5.2,.06,5.6)
-  for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,patio],[0,2.8,pi,5.2,entry]]){
+  for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,slidingDoors],[0,2.8,pi,5.2,entry]]){
     const wall=group(scene,x,0,z)
     wall.rotation.y=angle
-    const sections=decorate===entry?[[-width/2,-.46],[.46,width/2]]:[[-width/2,width/2]]
-    if(decorate===entry)box(wall,0xafa99d,0,2.41,-.055,.92,.62,.11)
+    const opening=decorate===entry?[.46,2.1]:decorate===slidingDoors?doorway:null
+    const sections=opening?[[-width/2,-opening[0]],[opening[0],width/2]]:[[-width/2,width/2]]
+    if(opening)box(wall,0xafa99d,0,(opening[1]+2.72)/2,-.055,opening[0]*2,2.72-opening[1],.11)
     for(const [start,end] of sections){
       const mid=(start+end)/2
       box(wall,0xafa99d,mid,1.36,-.055,end-start,2.72,.11)
-      for(let i=-11;i<=11;i++){
-        const x=i*.226
+      for(const x of decorate===slidingDoors?rightGrooves:grooves){
         if(x>start && x<end)box(wall,0x8c877e,x,1.36,.001,.004,2.72,.003)
       }
       box(wall,trim,mid,.07,.02,end-start,.14,.045)
