@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {pi,group,texture,grain,material,mesh,box,cyl,ball,ring,plane,basic,shadow,timber} from './model.js'
 
-import {tableArea,trunkTop} from './room.js'
+import {tableArea,benchTop} from './room.js'
 
 import {chips,counts,ANTE} from './stakes.js'
 
@@ -248,9 +248,9 @@ function chair(p,i){
   shadow(p,0,.006,.23,.89,.89)
 }
 
-// The open chip case on the trunk. Its lid leans toward the side wall.
+// The open chip case on the bench. Its lid leans toward the side wall.
 function pokerCase(){
-  const set=group(trunkTop,.03,.001,0)
+  const set=group(benchTop,.03,.001,.12)
   set.rotation.y=.07
   const w=.29,d=.46,foam=0x1d1b20,slot=basic(0x08070a)
   box(set,silver,0,.03,0,w,.06,d,.008)
