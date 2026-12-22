@@ -159,13 +159,13 @@ function farWall(p){
   lamp(p,2.095,1.01)
 }
 
-// Sliding doors fill an opening in the right wall. Behind them, a wooden deck
-// with steps down to the yard sits in front of a painted backdrop of trees.
+// Sliding doors fill an opening in the right wall. Behind them, a wooden
+// balcony with guardrails overlooks a painted backdrop of autumn trees.
 const doorway=[1.12,2.16]
-function yard(p){
+function balcony(p){
   const map=texture(2048,1194,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h)
-    g.addColorStop(0,'#dbe8cb');g.addColorStop(.6,'#a9c480');g.addColorStop(.8,'#86a65a');g.addColorStop(1,'#6f8d48')
+    g.addColorStop(0,'#d3dfe4');g.addColorStop(.5,'#f3dfb4');g.addColorStop(.76,'#d9a35c');g.addColorStop(1,'#a8703c')
     c.fillStyle=g;c.fillRect(0,0,w,h)
     const leaves=(x,y,wide,tall,count,size,shades)=>{
       for(let i=0;i<count;i++){
@@ -176,28 +176,40 @@ function yard(p){
         c.fill()
       }
     }
-    // Pale distant trees come first, then darker ones nearer the deck.
+    // Pale distant trees come first, then darker ones nearer the balcony. Each
+    // tree keeps to one family of color, from gold through rust to deep red.
+    const crowns=[['#e2a52e99','#f0bf4a99','#c9862588','#f7d77a77'],['#d9702299','#ee923a99','#b4531c88','#f6b45f77'],
+      ['#a8321f99','#c9482a99','#7f231c88','#e0714477'],['#b8602a99','#8f451f99','#d98a3c88','#e9b26a77']]
     for(let j=0;j<110;j++){
       const near=j/110,x=Math.random()*w,y=Math.random()*h*.5
-      c.fillStyle=near>.5?'#54452f88':'#7d7a5a44'
-      c.fillRect(x,y,3+near*11,h*(.6+near*.1)-y)
+      c.fillStyle=near>.5?'#4a352899':'#8a6f5a44'
+      c.fillRect(x,y,3+near*11,h*(.7+near*.1)-y)
       leaves(x,y,110+near*50,120,260,7+near*4,near>.5?
-        ['#3f5e2d99','#55793a99','#6f964688','#a9c76a77']:['#7fa05a77','#94b36b77','#b9d08c77'])
+        crowns[j%4]:['#dfa95a77','#d98f4f77','#ecc67e77'])
     }
-    for(let j=0;j<70;j++)leaves(Math.random()*w,h*(.63+Math.random()*.05),80,42,150,6,
-      ['#4a6b3388','#66893f88','#88a95488','#a9c46a77'])
+    for(let j=0;j<70;j++)leaves(Math.random()*w,h*(.74+Math.random()*.06),80,42,150,6,crowns[j%4])
+    // Fallen leaves cover the ground.
+    leaves(w/2,h*.92,w*.6,h*.13,5000,5,crowns.flat())
     grain(c,w,h,8)
   })
   plane(p,basic(0xffffff,{map}),0,1.35,-4.6,12,7)
-  const boards=['#b9a184','#ad9577','#c4ad90'].map(color=>basic(color))
-  for(let i=0;i<14;i++)box(p,boards[i%3],0,-.07,-.2-i*.145,4.6,.05,.137)
-  // One handrail follows the steps down from the far end of the deck.
-  const rail=basic(0x9a7450),post=basic(0x86633f)
-  const steps=group(p,-.95,0,-2.05)
-  box(steps,post,0,.4,0,.09,.94,.09)
-  box(steps,post,0,-.1,-1.3,.09,.94,.09)
-  box(steps,rail,0,.62,-.65,.12,.05,1.5).rotation.x=-.367
-  for(let i=1;i<8;i++)box(steps,post,0,.22-i*.0625,-i*.1625,.03,.72,.03)
+  const boards=['#a98a68','#9c7e5d','#b39673'].map(color=>basic(color))
+  const rail=basic(0x9a6f4a),post=basic(0x7d5637),baluster=basic(0x8a6140)
+  const wide=3.5,deep=1.6,edge=-.13-deep
+  for(let i=0;i<11;i++)box(p,boards[i%3],0,-.07,-.2-i*.145,wide+.1,.05,.137)
+  // The guardrail runs across the front and back to the house on both sides.
+  const guard=(x,z,length,angle)=>{
+    const side=group(p,x,0,z)
+    side.rotation.y=angle
+    box(side,rail,0,.99,0,length+.09,.04,.13)
+    box(side,post,0,.92,0,length,.07,.04)
+    box(side,post,0,.07,0,length,.07,.04)
+    const count=Math.round(length/.115)
+    for(let i=1;i<count;i++)box(side,baluster,(i/count-.5)*length,.495,0,.034,.79,.034)
+  }
+  guard(0,edge,wide,0)
+  for(const s of [-1,1])guard(s*wide/2,edge+deep/2,deep,pi/2)
+  for(const x of [-wide/2,0,wide/2])box(p,post,x,.49,edge,.09,1.06,.09)
 }
 function curtain(p,cloth,x,width){
   const height=2.25,folds=5
@@ -220,7 +232,7 @@ function curtain(p,cloth,x,width){
 function slidingDoors(p){
   const [half,top]=doorway
   const white=material(0xeeebe2,{roughness:.5})
-  yard(p)
+  balcony(p)
   for(const s of [-1,1])box(p,white,s*(half+.025),top/2+.02,-.03,.09,top+.04,.17)
   box(p,white,0,top+.035,-.03,half*2+.14,.1,.17)
   box(p,white,0,.02,-.045,half*2,.04,.14)
