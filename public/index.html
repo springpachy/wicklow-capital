@@ -31,6 +31,7 @@
 </div>
 <div id="stick" aria-hidden="true" hidden><i></i></div>
 <div id="doorway" hidden><button id="enter" class="gold">Sit down</button><button id="pick">Choose a seat</button></div>
+<div id="crosshair" aria-hidden="true"></div>
 <div id="fade"></div>
 <button id="reset" hidden>↺ Center view</button>
 <div id="toast" role="status"></div>
@@ -78,6 +79,10 @@
           <input id="fov" type="range" min="50" max="100" step="1">
           <button type="button" id="zoomReset">Reset zoom to this default</button>
           <button type="button" id="fovReset">Use the game's default</button>
+        </div>
+        <div id="mouseRow" class="pref">
+          <label for="mouseSpeed">Mouse speed when walking</label><output id="mouseSpeedLevel" for="mouseSpeed"></output>
+          <input id="mouseSpeed" type="range" min="25" max="300" step="5">
         </div>
       </div>
       <div id="audioPrefs" role="tabpanel" aria-labelledby="audioTab" hidden>

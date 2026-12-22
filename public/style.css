@@ -241,3 +241,8 @@ label{text-align:left;display:block;margin:20px auto 8px}
 }
 #reset.aside{left:3%;top:15%;transform:none}
 .overview #doorway{display:none}
+#crosshair{display:none;position:fixed;left:50%;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;border:1.5px solid #100e17b0;box-sizing:content-box;transform:translate(-50%,-50%);pointer-events:none;z-index:3;transition:width .12s,height .12s}
+.aiming #crosshair{display:block}
+#crosshair.on{width:18px;height:18px;background:#ffcd8540;border:2px solid var(--gold)}
+#mouseRow{margin-top:12px}
+#mouseRow[hidden]{display:none}

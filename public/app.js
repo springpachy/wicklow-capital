@@ -70,7 +70,7 @@ const pointer=new T.Raycaster()
 function onDoor(e){
   // The door moves out from under the pointer, so more clicks in the same spot
   // count until the pointer or the view moves away.
-  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30)return true
+  if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30 && Math.hypot(yaw-lastSlap.yaw,pitch-lastSlap.pitch)<.06)return true
   lastSlap=null
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
   // Check the door and its doorway first, then that nothing stands in front.
@@ -81,6 +81,7 @@ function onDoor(e){
 }
 // The kitchen doorway leads out of the poker room, and back to the table.
 function onDoorway(e){
+  if(roaming && place3d!=='Kitchen')return false
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
   const hit=pointer.intersectObject(kitchenDoorway)[0]
   return !!hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && object!==laundryOpening && object.parent!==kitchenDoorway.parent && !object.material.transparent)
@@ -92,7 +93,7 @@ function pointAtDoorway(on){
 }
 function slapDoor(e){
   doorShut=!doorShut
-  lastSlap={x:e.clientX,y:e.clientY}
+  lastSlap={x:e.clientX,y:e.clientY,yaw,pitch}
   swing??={speed:0,at:performance.now()}
   swing.landed=false
   doorMoves(doorShut)
@@ -155,6 +156,7 @@ function render(){
   camera.updateMatrixWorld()
   renderer.render(scene,camera)
   if(roaming){
+    aim()
     showDoorway()
     if(swing)draw()
     keepBurning()
@@ -200,12 +202,15 @@ function resize(){
 addEventListener('resize',resize)
 resize()
 canvas.onpointerdown=e=>{
+  if(aiming()){press=[e.clientX,e.clientY];return}
   canvas.setPointerCapture(e.pointerId)
   drag=[e.clientX,e.clientY,yaw,pitch]
   press=[e.clientX,e.clientY]
 }
 canvas.onpointermove=e=>{
+  if(aiming())return
   if(!drag){
+    if(following && roaming && e.pointerType==='mouse')follow(e)
     const leaving=onDoorway(e)
     canvas.style.cursor=leaving || onDoor(e)?'pointer':''
     pointAtDoorway(leaving)
@@ -224,15 +229,16 @@ canvas.onpointermove=e=>{
   draw()
 }
 canvas.onpointerup=e=>{
-  if(press && e.button===0){
-    if(onDoor(e))slapDoor(e)
-    else if(onDoorway(e))roaming?sitDown():getUp()
-  }
+  const click=press && e.button===0,at=aiming()?middle():e
   press=null
+  if(!click)return
+  if(onDoorway(at))roaming?sitDown():getUp()
+  else if(onDoor(at))slapDoor(at)
+  else if(roaming)takeMouse()
 }
 canvas.onlostpointercapture=()=>drag=press=null
 // The doorway stays lit while the pointer is on its label.
-canvas.onpointerleave=e=>{if(!$('doorway').contains(e.relatedTarget))pointAtDoorway(false)}
+canvas.onpointerleave=e=>{edge=0;if(!aiming() && !$('doorway').contains(e.relatedTarget))pointAtDoorway(false)}
 $('doorway').onpointerleave=e=>{if(e.relatedTarget!==canvas)pointAtDoorway(false)}
 // Scroll up narrows the field of view, scroll down widens it. A trackpad pinch
 // arrives as ctrl+wheel with small deltas.
@@ -262,6 +268,69 @@ function center(){changeView(false)}
 // Walking around the house. The poker room itself is only for sitting: its
 // doorway, or the Return to seat button, puts the player back in their chair.
 const touch=matchMedia('(pointer: coarse)')
+// While walking, the mouse turns the view directly, as in a first-person game.
+// The browser hides the cursor for that, so a crosshair shows what a click hits.
+// Where the browser refuses, the view follows the visible cursor instead, and
+// keeps turning while the cursor is near the left or right edge.
+const aiming=()=>document.pointerLockElement===canvas
+const middle=()=>({clientX:innerWidth/2,clientY:innerHeight/2})
+let hadMouse=false, following=false, edge=0
+let mouseSpeed=Number(localStorage.getItem('mouseSpeed'))
+if(!(mouseSpeed>=25 && mouseSpeed<=300))mouseSpeed=100
+function takeMouse(){
+  if(!roaming || touch.matches || aiming() || !canvas.requestPointerLock || document.querySelector('dialog[open]'))return
+  // Older browsers return nothing here and only report a refusal as an event.
+  try{canvas.requestPointerLock()?.catch?.(()=>{})}catch{}
+}
+function freeMouse(){if(aiming())document.exitPointerLock()}
+function walkHint(){
+  $('walkHint').hidden=false
+  $('walkHint').textContent=touch.matches?'Use the stick to walk and drag to look.':
+    aiming()?'Walk with W A S D. Press Esc to free the mouse.':
+    hadMouse?'Click the view to look around with the mouse.':
+    following?'Walk with W A S D. Move the mouse to look, and to a side to keep turning.':'Walk with W A S D or the arrow keys. Drag to look.'
+}
+document.addEventListener('pointerlockchange',()=>{
+  const on=aiming()
+  // It can arrive after the player already sat down or opened a menu.
+  if(on && (!roaming || document.querySelector('dialog[open]'))){freeMouse();return}
+  if(on){hadMouse=true;following=false;edge=0}
+  document.body.classList.toggle('aiming',on)
+  drag=press=lastSlap=null
+  canvas.style.cursor=''
+  if(!roaming)return
+  if(!on)pointAtDoorway(false)
+  walkHint()
+  walkNote()
+  draw()
+})
+document.addEventListener('pointerlockerror',()=>{
+  // Right after Esc a browser may refuse for a moment. The next click works.
+  if(hadMouse || !roaming)return
+  following=true
+  walkHint()
+})
+document.addEventListener('mousemove',e=>{if(aiming())look(e)})
+function follow(e){
+  look(e)
+  const side=e.clientX/innerWidth*2-1
+  edge=Math.sign(side)*Math.max(0,Math.abs(side)-.7)/.3
+}
+function look(e){
+  // Some browsers report a huge jump now and then. Nobody moves that far at once.
+  if(Math.abs(e.movementX)>400 || Math.abs(e.movementY)>400)return
+  const turn=.0022*mouseSpeed/100*Math.min(1,zoom)
+  yaw-=e.movementX*turn
+  pitch=Math.min(1.3,Math.max(-1.3,pitch-e.movementY*turn))
+  draw()
+}
+// Walking changes what the crosshair is on too, so check with every picture.
+function aim(){
+  if(!aiming())return
+  const at=middle(),leaving=onDoorway(at)
+  pointAtDoorway(leaving)
+  $('crosshair').classList.toggle('on',leaving || onDoor(at))
+}
 function blink(){
   if(!still.matches)$('fade').animate([{opacity:1},{opacity:1,offset:.25},{opacity:0}],{duration:420,easing:'ease-out'})
 }
@@ -269,6 +338,7 @@ function setRoaming(on){
   if(roaming===on)return
   roaming=on
   startWalk()
+  edge=0
   stepped=0
   if(on){seatZoom=zoom;zoom=1}
   else zoom=seatZoom
@@ -283,12 +353,13 @@ function setRoaming(on){
   $('doorway').hidden=true
   overDoorway=false
   $('roam').hidden=on
+  if(on)takeMouse()
+  else freeMouse()
   canvas.style.cursor=''
-  canvas.ariaLabel=on?'The house. Drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Drag to look around, scroll to zoom.'
+  canvas.ariaLabel=on?'The house. Move the mouse or drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Drag to look around, scroll to zoom.'
   setLevel('fire')
   if(on){
-    $('walkHint').hidden=false
-    $('walkHint').textContent=touch.matches?'Use the stick to walk and drag to look.':'Walk with W A S D or the arrow keys. Drag to look.'
+    walkHint()
     $('roomName').textContent=place3d
     walkNote()
   }
@@ -307,7 +378,8 @@ function sitDown(){
 }
 function walkOn(){
   const now=performance.now(),seconds=stepped?Math.min(.1,(now-stepped)/1000):1/60
-  const {turn,moving}=step(seconds,yaw)
+  const walked=step(seconds,yaw),turning=following && !drag && edge
+  const moving=walked.moving || !!turning,turn=walked.turn-(turning?edge*1.8*seconds*mouseSpeed/100:0)
   stepped=moving?now:0
   yaw+=turn
   // Turning by key during a drag carries on from the new angle.
@@ -319,7 +391,7 @@ function walkOn(){
     setLevel('fire')
   }
   if(moving){
-    if(Math.hypot(walker.x,walker.z+1.15)>2)$('walkHint').hidden=true
+    if(Math.hypot(walker.x,walker.z+1.15)>2 && (aiming() || !hadMouse))$('walkHint').hidden=true
     draw()
   }
 }
@@ -327,13 +399,11 @@ function walkOn(){
 // From a seat, they show once the player looks around or points at the doorway.
 const fridge=[-1.65,-.69,-1,0]
 function showDoorway(){
-  // Use the highest part of the doorway that is comfortably on screen.
-  let v
-  for(const y of [1.42,1.1,.8,.5]){
-    v=new T.Vector3(0,y,2.8).project(camera)
-    if(v.y<.62)break
-  }
-  let seen=v.z<1 && (overDoorway || (Math.abs(v.x)<.95 && Math.abs(v.y)<.8)) && (roaming?place3d==='Kitchen':
+  // The labels stay at one spot in the doorway, wherever the player points. Only
+  // when that spot leaves the screen do they wait at its edge.
+  const v=new T.Vector3(0,1.1,2.8).project(camera)
+  const inView=y=>{const p=new T.Vector3(0,y,2.8).project(camera);return p.z<1 && Math.abs(p.x)<.95 && Math.abs(p.y)<.8}
+  let seen=v.z<1 && (overDoorway || [1.1,1.5,1.9,.6].some(inView)) && (roaming?place3d==='Kitchen':
     !overview && !glide && !!state && !state.ledger.closed && (overDoorway || !!yaw || !!pitch))
   for(let i=0;roaming && seen && i<=20;i++){
     const x=walker.x*i/20,z=-.1+(walker.z+.1)*i/20
@@ -346,7 +416,10 @@ function showDoorway(){
   // Center view steps aside so it doesn't cover the doorway.
   $('reset').classList.toggle('aside',seen && !roaming)
   if(!seen)return
-  $('enter').textContent=!roaming?'Leave the table':state?'Take your seat':'Take a seat'
+  // With the cursor hidden, the labels name the keys that do the same.
+  const keys=aiming()
+  $('enter').textContent=(!roaming?'Leave the table':state?'Take your seat':'Take a seat')+(keys?' (E)':'')
+  $('pick').textContent='Choose a seat'+(keys?' (C)':'')
   $('pick').hidden=!roaming || !state || !!state.ledger.closed
   $('doorway').style.left=Math.max(105,Math.min(innerWidth-105,(v.x+1)*innerWidth/2))+'px'
   $('doorway').style.top=(1-Math.max(-.6,Math.min(.62,v.y)))*50+'%'
@@ -356,7 +429,7 @@ function walkNote(){
   const me=state?.players[state.you],turn=!!me && state.turn===state.you
   const left=Math.max(0,Math.ceil((awayUntil-performance.now())/1000))
   $('walk').classList.toggle('playing',turn)
-  $('sit').textContent=me?'Return to seat':'Take a seat'
+  $('sit').textContent=(me?'Return to seat':'Take a seat')+(aiming()?' (R)':'')
   $('walkNote').textContent=!me?'You haven’t joined the table yet.':
     state.ledger.closed?'The session is closed.':
     turn?state.room?`It’s your turn. You’ll ${state.options.call?'fold':'check'} in ${left}s.`:'It’s your turn. The table is waiting for you.':
@@ -370,13 +443,17 @@ $('sit').onclick=sitDown
 $('enter').onclick=()=>roaming?sitDown():getUp()
 $('pick').onclick=()=>{
   halt()
+  freeMouse()
   seatPlan()
   $('seatMap').showModal()
 }
 const busy=()=>!roaming || !!document.querySelector('dialog[open]')
 addEventListener('keydown',e=>{
   if(busy() || e.ctrlKey || e.metaKey || e.altKey)return
-  if(e.code==='KeyE' && !$('doorway').hidden){sitDown();return}
+  if(!e.repeat){
+    if(e.code==='KeyE' && !$('doorway').hidden || e.code==='KeyR' && aiming()){sitDown();return}
+    if(e.code==='KeyC' && !$('doorway').hidden && !$('pick').hidden){$('pick').click();return}
+  }
   if(!pressKey(e.code,true))return
   e.preventDefault()
   draw()
@@ -402,6 +479,18 @@ $('stick').onlostpointercapture=()=>{
   stick.x=stick.y=0
   $('stick').firstChild.style.transform=''
 }
+function showMouseSpeed(){
+  $('mouseSpeed').value=mouseSpeed
+  $('mouseSpeedLevel').textContent=mouseSpeed+'%'
+  $('mouseSpeed').ariaValueText=mouseSpeed+' percent'
+}
+$('mouseRow').hidden=touch.matches
+$('mouseSpeed').oninput=()=>{
+  mouseSpeed=Number($('mouseSpeed').value)
+  localStorage.setItem('mouseSpeed',mouseSpeed)
+  showMouseSpeed()
+}
+showMouseSpeed()
 function showFov(){
   $('fov').value=Math.round(baseFov())
   $('fovValue').textContent=$('fov').value+'°'
@@ -814,6 +903,8 @@ function show(g){
 
 const dialog=$('dialog')
 function modal(title,desc,primary,submit,opts={}){
+  halt()
+  freeMouse()
   const menu=title==='Table menu'
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
@@ -870,7 +961,11 @@ function practice(bomb=false){
   send('practice',{token,name:'You',buyIn,bomb:bomb===true})
 }
 $('close').onclick=()=>dialog.close()
-dialog.onclose=()=>{if(!state && !touring && socket.readyState===1)practice()}
+dialog.onclose=()=>{
+  if(!state && !touring && socket.readyState===1)practice()
+  takeMouse()
+}
+$('seatMap').onclose=takeMouse
 function invite(){
   if(room){
     const local=['127.0.0.1','localhost'].includes(location.hostname)
