@@ -58,6 +58,14 @@
       <div id="shuffleDetail"></div>
       <code id="frameHash"></code>
     </details>
+    <section id="prefs" aria-labelledby="prefsTitle" hidden>
+      <h2 id="prefsTitle">Settings</h2>
+      <div id="fovRow" class="pref">
+        <label for="fov">Default field of view</label><output id="fovValue" for="fov"></output>
+        <input id="fov" type="range" min="50" max="100" step="1">
+        <button type="button" id="fovReset">Use the game's default</button>
+      </div>
+    </section>
     <label id="buyRow">Buy-in in play dollars<input id="buy" type="number" min="0.01" step="0.01" inputmode="decimal" value="20" required></label>
     <input id="link" readonly aria-label="Invite link" hidden>
     <button class="gold" id="primary"></button>

@@ -150,7 +150,11 @@ function render(){
   keepBurning()
 }
 function draw(){if(!frame) frame=requestAnimationFrame(render)}
-const baseFov=()=>camera.aspect<1?82:Math.max(72,Math.min(82,110/camera.aspect))
+// A field of view chosen in the table menu, in degrees, kept on this device.
+// Without one, the default depends on the shape of the window.
+const validFov=n=>n>=50 && n<=100
+let savedFov=Number(localStorage.getItem('fov'))
+const baseFov=()=>validFov(savedFov)?savedFov:camera.aspect<1?82:Math.max(72,Math.min(82,110/camera.aspect))
 function setFov(){
   camera.fov=baseFov()*zoom
   camera.updateProjectionMatrix()
@@ -218,6 +222,43 @@ function changeView(wide){
   draw()
 }
 function center(){changeView(false)}
+function showFov(){
+  $('fov').value=Math.round(baseFov())
+  $('fovValue').textContent=$('fov').value+'°'
+  $('fov').ariaValueText=$('fov').value+' degrees'
+  $('fovReset').hidden=!validFov(savedFov)
+}
+function chooseFov(degrees){
+  savedFov=degrees
+  if(degrees)localStorage.setItem('fov',degrees)
+  else localStorage.removeItem('fov')
+  zoom=1
+  $('reset').hidden=!yaw && !pitch
+  setFov()
+  showFov()
+  draw()
+}
+// Clear the menu out of the way while the slider moves, so the room shows.
+let fovHeld=false, fovTimer
+function previewFov(){
+  clearTimeout(fovTimer)
+  dialog.classList.add('previewing')
+  if(!fovHeld)fovTimer=setTimeout(()=>dialog.classList.remove('previewing'),700)
+}
+$('fov').onpointerdown=()=>{fovHeld=true}
+$('fov').onpointerup=$('fov').onpointercancel=()=>{
+  fovHeld=false
+  if(dialog.classList.contains('previewing'))previewFov()
+}
+$('fov').oninput=()=>{
+  chooseFov(Number($('fov').value))
+  previewFov()
+}
+$('fovReset').onclick=()=>{
+  chooseFov(0)
+  previewFov()
+  $('fov').focus()
+}
 $('corner').onclick=()=>{dialog.close();changeView(true)}
 $('reset').onclick=center
 // Every sound is made in code. They all pass through one volume control, so the
@@ -495,6 +536,8 @@ function modal(title,desc,primary,submit,opts={}){
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
   $('corner').hidden=!menu
+  $('prefs').hidden=!menu
+  showFov()
   $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
   $('bombPractice').hidden=!menu || !!room
   $('buyRow').hidden=!opts.buy

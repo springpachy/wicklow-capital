@@ -183,3 +183,14 @@ label{text-align:left;display:block;margin:20px auto 8px}
   #seatPlan{--r:117px}
   #seatPlan button{width:78px;font-size:13px}
 }
+#prefs{margin:14px 0;text-align:left;font-size:14px}
+#prefs h2{font:22px Wicklow;margin:0 0 6px}
+.pref{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-radius:12px}
+.pref label{margin:0}
+.pref output{color:var(--gold)}
+.pref input[type=range]{accent-color:var(--gold);padding:0;margin:8px 0}
+.pref button{min-height:36px;margin-top:4px;font-size:13px}
+#dialog.previewing{background:none;border-color:#0000;scrollbar-color:#0000 #0000}
+#dialog.previewing::backdrop{background:none;backdrop-filter:none}
+#dialog.previewing #form{visibility:hidden}
+#dialog.previewing #fovRow{visibility:visible;background:#18161fee;box-shadow:0 0 0 10px #18161fee}
