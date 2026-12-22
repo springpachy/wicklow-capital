@@ -46,51 +46,84 @@ function lamp(p,x,z) {
   light(p,0xffab53,2.4,x,1.56,z,3)
   glow(p,x,1.63,z,1.6,0xffab4d,.43)
 }
-function fireplace(p){
-  const stone=0xd4bda0
-  box(p,stone,0,1.36,.135,1.72,2.72,.27)
-  box(p,trim,0,.055,.31,1.91,.11,.62,.02)
-  box(p,metal,0,.516,.28,1.32,.84,.05)
-  box(p,0x1a0e0b,0,.51,.313,1.19,.7,.02)
-  for(let j=0;j<8;j++) {
-    for(let i=0;i<4;i++) {
-      if(j<6 && (i===1||i===2)) continue
-      const x=[-.753,-.33,.33,.753][i]
-      box(p,[0xdac6ab,0xdac2a5,0xead4b9][(j+i)%3],x,.18+.14*j,.287,i===0||i===3?.181:.651,.135,.038,.005)
+// White-painted brick in running bond. The canvas covers w by h metres.
+function brick(w,h){
+  const px=560,bw=.23,bh=.08
+  const draw=relief=>(c,cw,ch)=>{
+    c.fillStyle=relief?'#555':'#dedbd4';c.fillRect(0,0,cw,ch)
+    for(let row=0;row*bh<h;row++)for(let i=-1;i*bw<w;i++){
+      const x=(i+(row%2)/2)*bw*px,y=ch-(row+1)*bh*px
+      const v=Math.abs(Math.sin(row*12.9+i*78.2)*437)%1
+      const tone=relief?205+v*50:236+v*12
+      c.fillStyle=`rgb(${tone},${tone-(relief?0:2)},${tone-(relief?0:8)})`
+      c.beginPath();c.roundRect(x+2.5,y+2.5,bw*px-5,bh*px-5,4);c.fill()
     }
+    grain(c,cw,ch,relief?26:9)
   }
-  box(p,walnut,0,1.265,.31,1.95,.091,.46,.013)
-  box(p,oak,0,1.195,.305,1.76,.055,.33)
-  for(const s of [-1,1]) box(p,oak,s*.67,1.115,.36,.11,.19,.14,.015)
-  const painting=group(p,0,0,.27)
+  const map=texture(w*px,h*px,draw(false)),bumpMap=texture(w*px,h*px,draw(true))
+  bumpMap.colorSpace=T.NoColorSpace
+  return material(0xffffff,{map,bumpMap,bumpScale:1.6,roughness:.72})
+}
+// A polished brass surround with a vent along the top and dark glass doors.
+function fireDoors(p,w,h){
+  const face=texture(1160,Math.round(1160*h/w),(c,cw,ch)=>{
+    const edge=112,shine=['#6d4d17','#d9b45a','#fff0b4','#b98a34','#7b581c','#e2c06c']
+    const strip=(points,x0,y0,x1,y1)=>{
+      const g=c.createLinearGradient(x0,y0,x1,y1)
+      shine.forEach((color,i)=>g.addColorStop(i/(shine.length-1),color))
+      c.fillStyle=g;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.fill()
+    }
+    const base=ch-46
+    strip([[0,0],[cw,0],[cw-edge,edge],[edge,edge]],0,0,0,edge)
+    strip([[0,0],[edge,edge],[edge,base],[0,ch]],0,0,edge,0)
+    strip([[cw,0],[cw,ch],[cw-edge,base],[cw-edge,edge]],cw,0,cw-edge,0)
+    strip([[0,ch],[edge,base],[cw-edge,base],[cw,ch]],0,ch,0,base)
+    // Fine slots let warm air out above the doors.
+    c.fillStyle='#b48a3b';c.fillRect(edge,edge,cw-edge*2,56)
+    c.fillStyle='#2b1e0c'
+    for(let x=edge+10;x<cw-edge-8;x+=9)c.fillRect(x,edge+12,4,32)
+    const top=edge+56,g=c.createLinearGradient(edge,top,cw-edge,base)
+    g.addColorStop(0,'#1b1d20');g.addColorStop(.38,'#0b0c0e');g.addColorStop(.52,'#24272b')
+    g.addColorStop(.6,'#0c0d0f');g.addColorStop(1,'#15171a')
+    c.fillStyle=g;c.fillRect(edge,top,cw-edge*2,base-top)
+    c.strokeStyle='#caa04a';c.lineWidth=9;c.strokeRect(edge+4,top+4,cw-edge*2-8,base-top-8)
+    c.fillStyle='#040405';c.fillRect(cw/2-2,top+9,4,base-top-18)
+  })
+  box(p,brass,0,0,-.012,w,h,.05,.006)
+  plane(p,material(0xffffff,{map:face,roughness:.34,emissive:0xffffff,emissiveMap:face,emissiveIntensity:.22}),0,0,.0145,w-.008,h-.008)
+  for(const s of [-1,1])box(p,brass,s*.065,h/2-.178,.026,.09,.014,.022,.005)
+}
+// White scroll bracket under the mantel, seen from the side as an S curve.
+function corbel(p,mat,x,y,z){
+  const shape=new T.Shape()
+  shape.moveTo(0,0);shape.lineTo(.15,0);shape.lineTo(.15,-.035)
+  shape.bezierCurveTo(.15,-.1,.075,-.075,.07,-.14)
+  shape.bezierCurveTo(.066,-.185,.045,-.21,0,-.21)
+  const geo=new T.ExtrudeGeometry(shape,{depth:.075,bevelEnabled:false,curveSegments:16})
+  mesh(p,geo,mat,x+.0375,y,z).rotation.y=-pi/2
+}
+function fireplace(p){
+  const width=1.72,front=.27,white=material(0xebe8df,{roughness:.7})
+  box(p,white,0,1.36,front/2-.002,width-.004,2.72,front)
+  plane(p,brick(width,2.72),0,1.36,front,width,2.72)
+  const side=brick(front,2.72)
+  for(const s of [-1,1])plane(p,side,s*width/2,1.36,front/2,front,2.72).rotation.y=s*pi/2
+  // A low painted hearth runs the width of the chimney.
+  box(p,white,0,.05,.31,width+.04,.1,.62,.012)
+  fireDoors(group(p,0,.505,front+.022),1.15,.81)
+  const shelf=1.47
+  box(p,timber('#a57a4e'),0,shelf,.385,1.8,.09,.23,.008)
+  for(const s of [-1,1])corbel(p,white,s*.5,shelf-.045,front)
+  const painting=group(p,0,0,front)
   art(painting,0,1.86,.69,.56,true)
-  plant(p,-.68,1.312,.39,.65)
+  const ledge=shelf+.047
+  plant(p,-.68,ledge,.385,.65)
   for(let i=0;i<3;i++){
     const x=.42+i*.106,h=.11+i*.043
-    cyl(p,0xf2c88b,x,1.31+h/2,.4,.039,h)
-    ball(p,basic(0xffe599),x,1.32+h,.4,.009,.026,.009)
-    glow(p,x,1.35+h,.4,.23,0xffa03d)
+    cyl(p,0xf2c88b,x,ledge+h/2,.4,.039,h)
+    ball(p,basic(0xffe599),x,ledge+.01+h,.4,.009,.026,.009)
+    glow(p,x,ledge+.04+h,.4,.23,0xffa03d)
   }
-  for(let i=0;i<6;i++){
-    const log=cyl(p,walnut,Math.sin(i)*.21,.185+i*.022,.405,.044,.54)
-    log.rotation.z=pi/2+Math.sin(i)*.16;log.rotation.x=Math.sin(i)
-  }
-  const fire=texture(512,256,(c,w,h)=>{
-    c.globalCompositeOperation='lighter'
-    for(let i=0;i<70;i++){
-      const x=55+Math.random()*400, tall=25+Math.random()**2*155
-      const g=c.createLinearGradient(x,h-28,x,h-tall-45)
-      g.addColorStop(0,'#ffa12faa');g.addColorStop(.45,'#fc4b0677');g.addColorStop(1,'#f8410000')
-      c.fillStyle=g;c.beginPath();c.moveTo(x-21,h-25)
-      c.quadraticCurveTo(x-12,h-tall*.7,x+15,h-tall-45)
-      c.quadraticCurveTo(x-6,h-tall*.45,x+24,h-25);c.fill()
-    }
-  })
-  plane(p,basic(0xffffff,{map:fire,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,.55,.45,1.15,.77)
-  light(p,0xff671f,2.2,0,.49,.65,2.3)
-  glow(p,0,.39,.53,1.65,0xff560c,.45)
-  for(let i=-5;i<=5;i++) cyl(p,metal,i*.095,.205,.51,.007,.19)
-  box(p,metal,0,.244,.51,1.06,.018,.02)
 }
 function farWall(p){
   fireplace(p)
@@ -431,7 +464,9 @@ function couch(){
   box(sofa,cloth,.335,.265,0,3.23,.285,.92,.065)
   box(leg,cloth,.24,.265,0,1.03,.285,.92,.065)
   box(sofa,cloth,.335,.582,-.386,3.22,.66,.182,.048)
-  box(leg,cloth,-.09,.582,-.386,1.69,.66,.182,.048)
+  // Along the wall the leg has only a low armrest, which stops halfway down.
+  box(leg,cloth,-.3225,.458,-.386,1.225,.615,.182,.045)
+  box(leg,cloth,-.3225,.751,-.386,1.221,.046,.186,.022)
   box(sofa,cloth,-1.21,.458,0,.182,.615,.971,.045)
   box(sofa,cloth,-1.21,.751,0,.186,.046,.967,.022)
   for(const z of [-.35,.35])box(sofa,walnut,-1.14,.09,z,.088,.18,.088,.015)
@@ -441,10 +476,10 @@ function couch(){
     backCushion(sofa,-.045+.717*i,.722)
     box(sofa,cloth,-.045+.717*i,.434,.105,.712,.173,.755,.061)
   }
-  backCushion(sofa,1.33,.6)
-  // One long cushion runs from the corner to the open end, which has no arm.
-  box(leg,cloth,-.065,.434,.105,1.69,.173,.755,.061)
-  for(const x of [-.355,.36])backCushion(leg,x,.71)
+  backCushion(sofa,1.407,.754)
+  // Past the armrest, the seat runs back to the wall and has no arm or back.
+  box(leg,cloth,-.306,.434,.105,1.208,.173,.755,.061)
+  box(leg,cloth,.539,.434,.011,.482,.173,.943,.061)
   const pillow=box(sofa,0x7c2e31,1.36,.708,.05,.537,.474,.217,.097)
   pillow.rotation.set(-.36,-.62,.15)
   box(sofa,0xddc7a6,1.12,.66,.13,.41,.377,.196,.087).rotation.set(-.41,-.2,.16)
