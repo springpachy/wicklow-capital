@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {pi,group,texture,grain,material,mesh,box,cyl,ball,ring,plane,basic,shadow,timber} from './model.js'
 
-import {tableArea} from './room.js'
+import {tableArea,trunkTop} from './room.js'
 
 import {chips,counts,ANTE} from './stakes.js'
 
 const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
-// Seats 7, 0 and 1 share the couch. The two ends point at the side wall and window.
+// Seats 7, 0 and 1 share the couch and seat 2 is on its leg. The two ends point at the side wall and window.
 export const seats=[[0,.58],[-.68,.56],[-1.14,0],[-.68,-.56],[0,-.58],[.68,-.56],[1.14,0],[.68,.56]]
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
@@ -248,6 +248,46 @@ function chair(p,i){
   shadow(p,0,.006,.23,.89,.89)
 }
 
+// The open chip case on the trunk. Its lid leans toward the side wall.
+function pokerCase(){
+  const set=group(trunkTop,.03,.001,0)
+  set.rotation.y=.07
+  const w=.29,d=.46,foam=0x1d1b20,slot=basic(0x08070a)
+  box(set,silver,0,.03,0,w,.06,d,.008)
+  box(set,foam,0,.0605,0,w-.022,.004,d-.022)
+  const lid=group(set,-w/2,.062,0)
+  lid.rotation.z=.24
+  box(lid,silver,-.014,w/2,0,.028,w,d,.008)
+  box(lid,foam,.0005,w/2,0,.003,w-.024,d-.024)
+  for(const z of [-.13,.13]){
+    box(set,silver,w/2+.002,.05,z,.007,.034,.034,.002)
+    cyl(set,silver,-w/2,.061,z,.006,.05).rotation.x=pi/2
+  }
+  const handle=ring(set,leather,w/2+.004,.03,0,.034,.006)
+  handle.scale.set(.55,1.3,1)
+  // Chips stand on edge, half sunk in the foam. Some slots are part empty.
+  const turn=new T.Matrix4().makeRotationX(pi/2),spin=new T.Matrix4(),length=35
+  const fill=[[0,35],[1,35],[2,24],[3,13],[0,0]],second=[[1,35],[0,19],[2,8]]
+  for(const [rows,side] of [[fill,-1],[second,1]])rows.forEach(([kind,count],i)=>{
+    const x=-.1+i*.05,z=side*.108
+    box(set,slot,x,.0628,z,.044,.0006,length*.0053+.006)
+    if(!count)return
+    const row=new T.InstancedMesh(chipShape,chipSets[kind],count)
+    for(let n=0;n<count;n++){
+      const mat=spin.makeRotationY(n*2.12).premultiply(turn)
+      mat.setPosition(x,.063,z-length*.0053/2+(n+.5)*.0053)
+      row.setMatrixAt(n,mat)
+    }
+    row.castShadow=row.receiveShadow=true
+    set.add(row)
+  })
+  for(const z of [.063,.153]){
+    box(set,0xfff6e3,.1,.068,z,.058,.016,.083,.002)
+    plane(set,face(null),.1,.0764,z,.056,.081,true)
+  }
+  shadow(set,0,.001,0,.48,.66)
+}
+
 const board=[],double=[],pot=group(center,0,0,-.184)
 const updatePot=chipRack(pot,-.069,0)
 export function buildTable(){
@@ -262,6 +302,7 @@ export function buildTable(){
     box(tableArea,0x21191b,side*.57,.33,0,.086,.67,.59)
   }
   felt()
+  pokerCase()
   for(const x of boardX)board.push(card(center,x,0,.112))
   for(const z of [-.088,.088]){
     double.push(boardX.map(x=>card(center,x,z,.105)))
@@ -275,7 +316,7 @@ export function buildTable(){
     const pos=group(tableArea,x,0,z)
     const dx=x-Math.max(-straight,Math.min(straight,x))
     pos.rotation.y=angle([dx,z])
-    if(i>=2 && i<=6) chair(pos,i)
+    if(i>=3 && i<=6) chair(pos,i)
     const place=group(pos,0,top,.374-Math.hypot(dx,z))
     const cards=[card(place,-.043,0,.079,.13),card(place,.033,0,.079,-.12,.009)]
     const four=Array.from({length:4},(_,j)=>card(place,(j-1.5)*.038,0,.07,.13-j*.086,.004+j*.003))
