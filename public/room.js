@@ -195,11 +195,12 @@ function farWall(p){
     box(shelf,oak,0,y,0,1.39,.046,.36)
     if(j%2===0) for(let i=0;i<6;i++){
       const h=.19+Math.sin(i)*.046
-      box(shelf,[0x8e4c36,0xc89b61,0x364949,0x4b2531][i%4],-.24+i*.048,y+h/2+.025,.053,.046,h,.181)
+      box(shelf,[0x8e4c36,0xc89b61,0x364949,0x4b2531][i%4],(j?-.12:-.24)+i*.048,y+h/2+.025,.053,.046,h,.181)
     }
   }
-  plant(shelf,0,1.583,0,1.05)
-  plant(shelf,.22,.723,0,.54)
+  // The large plant stands outside the frame, where its leaves have room.
+  plant(shelf,.49,1.584,.05,1.05)
+  plant(shelf,.05,.724,0,.54)
   lamp(p,2.095,1.01)
 }
 
@@ -240,6 +241,20 @@ function balcony(p){
   // The backdrop curves around so its ends stay hidden from every seat.
   const backdrop=new T.CylinderGeometry(6,6,7,48,1,true,pi/2,pi)
   mesh(p,backdrop,basic(0xffffff,{map,side:T.BackSide}),0,1.35,0).scale.z=.8
+  // From high in the room you can see past the balcony, down to a yard covered
+  // in fallen leaves. It runs out to the backdrop, level with the lowest step.
+  const yard=-1.52,ground=texture(2048,820,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h)
+    g.addColorStop(0,'#bb8045');g.addColorStop(1,'#8d6237')
+    c.fillStyle=g;c.fillRect(0,0,w,h)
+    const shades=['#e2a52e99','#c9862588','#d9702288','#b4531c88','#a8321f77','#8f451f99','#6f4a2a88','#7d7a3a66']
+    for(let i=0;i<15000;i++){
+      c.fillStyle=shades[i%shades.length]
+      c.beginPath();c.ellipse(Math.random()*w,Math.random()*h,3+Math.random()*5,2+Math.random()*3,Math.random()*pi,0,2*pi);c.fill()
+    }
+    grain(c,w,h,12)
+  })
+  plane(p,basic(0xffffff,{map:ground}),0,yard,-2.4,12,4.8,true)
   const boards=['#a98a68','#9c7e5d','#b39673'].map(color=>basic(color))
   const rail=basic(0x9a6f4a),post=basic(0x7d5637),baluster=basic(0x8a6140)
   const left=-1.35,right=1.75,wide=right-left,middle=(left+right)/2,deep=1.6,edge=-.13-deep
@@ -256,6 +271,10 @@ function balcony(p){
   guard(middle,edge,wide,0)
   guard(right,edge+deep/2,deep,pi/2)
   for(const x of [left,middle,right])box(p,post,x,.49,edge,.09,1.06,.09)
+  // Posts and a beam hold the balcony up above the yard.
+  box(p,post,middle,-.18,edge,wide+.1,.18,.05)
+  for(const x of [left,middle,right])box(p,post,x,(yard-.1)/2,edge+.06,.11,-yard-.1,.11)
+  shadow(p,middle,yard+.01,-.9,wide+1.2,3)
   // The stairs take up the whole left side, with a sloping handrail on each edge.
   const count=8,run=.26,rise=.17,slope=Math.atan2(rise,run)
   const length=count*Math.hypot(run,rise),x=left-count*run/2,drop=count*rise/2
@@ -510,7 +529,7 @@ function readingCorner(p){
   armchair(p,2.16,.6,-.84)
 }
 // The sofa floats in front of the kitchen doorway. The passage behind it
-// connects the kitchen to the red door on the panelled side wall.
+// connects the kitchen to the laundry doorway on the panelled side wall.
 export const tableArea=group(scene,-.38,0,.14)
 function couch(){
   const sofa=group(tableArea,-.19,0,1.155)
@@ -616,13 +635,81 @@ function bench(){
 function sideWall(p){
   const ash=material(0xc9a983,{side:T.DoubleSide})
   picture(p,0,1.8,.74,.85,.1,abstractPrint(),ash,.02,.028)
-  const outside=group(p,-2.25,0,.06)
-  box(outside,trim,0,1.09,0,1.08,2.18,.08)
-  box(outside,0x68211d,0,1.055,.047,.958,2.11,.036)
-  box(outside,basic(0xffd8ac),0,1.5,.073,.727,.795,.02)
-  for(let i=-1;i<=1;i++) box(outside,trim,i*.18,1.5,.091,.018,.795,.02)
-  box(outside,trim,0,1.5,.091,.727,.019,.02)
-  ball(outside,brass,-.378,.92,.13,.046)
+  laundry(p)
+}
+// An open doorway beside the entry corner. Its white door is swung back against
+// the entry wall, and the red back door is at the far end of the laundry room.
+const laundryDoor=[-2.7,-1.87,2.1]
+function laundry(p){
+  const [from,to,top]=laundryDoor,white=material(0xf0ece2,{roughness:.55}),steel=material(0xb9b2a6,{metalness:.4,roughness:.35})
+  for(const x of [from-.035,to+.035])box(p,white,x,(top+.07)/2,.012,.07,top+.07,.04,.004)
+  box(p,white,(from+to)/2,top+.035,.014,to-from+.14,.07,.044,.004)
+  for(const x of [from+.008,to-.008])box(p,white,x,top/2,-.065,.016,top,.13)
+  box(p,white,(from+to)/2,top-.008,-.065,to-from,.016,.13)
+  box(p,walnut,(from+to)/2,.004,-.06,to-from,.012,.13)
+  // The door's own x runs from its hinges to its handle.
+  const door=group(p,from+.02,.012,.035),wide=to-from-.03
+  door.rotation.y=-1.42
+  box(door,white,wide/2,top/2-.01,0,wide,top-.03,.036,.003)
+  for(const side of [-1,1]){
+    for(const [y,h] of [[.53,.72],[1.43,.88]])for(const e of [-1,1])
+      box(door,0xe2ddd1,wide/2+e*.175,y,side*.0175,.24,h,.006,.002)
+    cyl(door,steel,wide-.065,.97,side*.024,.029,.012).rotation.x=pi/2
+    cyl(door,steel,wide-.065,.97,side*.04,.01,.04).rotation.x=pi/2
+    ball(door,steel,wide-.065,.97,side*.066,.028,.028,.02)
+  }
+  // The room behind sits just outside the wall. x runs away from the entry.
+  const left=-2.86,right=-.85,back=-2.15,mid=(left+right)/2,span=right-left,deep=back+.11
+  const paint=0xbdb3b0
+  box(p,0x4a3a30,mid,-.035,deep/2-.11,span,.07,-deep)
+  box(p,0xd9d5d2,mid,2.5,deep/2-.11,span,.05,-deep)
+  box(p,paint,mid,1.25,back-.03,span,2.5,.06)
+  for(const x of [left-.03,right+.03])box(p,paint,x,1.25,deep/2-.11,.06,2.5,-deep)
+  box(p,white,mid,.05,back+.01,span,.1,.02)
+  // The back door: bright red, with a lace curtain over its window.
+  const red=material(0xcb1f3d,{roughness:.5}),exit=group(p,-2.3,0,back)
+  for(const s of [-1,1])box(exit,red,s*.445,1.03,.02,.06,2.06,.05)
+  box(exit,red,0,2.06,.02,.95,.06,.05)
+  box(exit,red,0,1.015,.012,.83,2.03,.04)
+  for(let i=0;i<3;i++)box(exit,red,0,.24+i*.27,.036,.64,.19,.014,.005)
+  const lace=texture(330,430,(c,w,h)=>{
+    c.fillStyle='#fbfbff';c.fillRect(0,0,w,h)
+    for(let x=0;x<w;x+=22){c.fillStyle='#dfe4f066';c.fillRect(x,0,9,h)}
+    for(let i=0;i<70;i++){
+      const x=Math.random()*w,y=h*.76+Math.random()*h*.2
+      c.fillStyle=['#e58a98','#9fc49a','#8fb2d8','#f0c9a0'][i%4]
+      c.beginPath();c.ellipse(x,y,9,6,Math.random()*3,0,2*pi);c.fill()
+    }
+    c.fillStyle='#e9ecf5';for(let x=11;x<w;x+=22){c.beginPath();c.arc(x,h-3,10,0,2*pi);c.fill()}
+  })
+  plane(exit,basic(0xffffff,{map:lace}),0,1.47,.0335,.6,.8)
+  for(const s of [-1,1])box(exit,red,s*.31,1.47,.036,.022,.84,.014)
+  for(const s of [-1,1])box(exit,red,0,1.47+s*.41,.036,.64,.022,.014)
+  ball(exit,brass,.345,.96,.06,.028);cyl(exit,brass,.345,1.08,.038,.024,.02).rotation.x=pi/2
+  // A top-loading washer stands to the right, with a shelf above it.
+  const washer=group(p,-1.42,0,-1.55),shell=material(0xf1f1f4,{roughness:.35})
+  box(washer,shell,0,.47,0,.68,.92,.68,.025)
+  box(washer,0xd6d8df,.0,.934,.05,.56,.012,.5,.005)
+  box(washer,shell,0,1.0,-.28,.68,.16,.12,.03)
+  box(washer,0x4c5059,0,1.01,-.217,.6,.09,.006)
+  for(const x of [-.2,.05,.2])cyl(washer,steel,x,1.01,-.207,.027,.02).rotation.x=pi/2
+  box(p,white,-1.4,1.62,back+.16,1.02,.025,.3)
+  const rug=texture(420,560,(c,w,h)=>{
+    c.fillStyle='#cfcfda';c.fillRect(0,0,w,h)
+    for(const [x,y,rw,rh,color] of [[0,0,120,110,'#5a3a48'],[300,60,120,120,'#4a2b35'],[250,330,170,110,'#3f5688'],[0,400,130,160,'#8f93a8'],[150,190,130,90,'#e6e6ee']]){
+      c.fillStyle=color;c.fillRect(x,y,rw,rh)
+    }
+    grain(c,w,h,26)
+  })
+  plane(p,material(0xffffff,{map:rug,roughness:1}),-2.28,.006,-1.35,.8,1.05,true)
+  const matting=texture(256,160,(c,w,h)=>{
+    c.fillStyle='#57483b';c.fillRect(0,0,w,h);c.strokeStyle='#3a2e25';c.lineWidth=4
+    for(let x=-h;x<w;x+=14){c.beginPath();c.moveTo(x,0);c.lineTo(x+h,h);c.moveTo(x+h,0);c.lineTo(x,h);c.stroke()}
+    grain(c,w,h,20)
+  })
+  plane(p,material(0xffffff,{map:matting,roughness:1}),-2.28,.007,-.46,.78,.5,true)
+  // Its reach ends at the doorway so it can't brighten the poker room.
+  light(p,0xeaf0ff,4.5,-1.95,1.95,-1.3,1.6)
 }
 function entry(p){
   const door=group(p,0,0,.012)
@@ -696,6 +783,7 @@ function floor(){
 // A white five-blade fan, mounted close to the ceiling and switched off.
 function ceilingFan(x,z){
   const white=material(0xf1ede4,{roughness:.5}),fan=group(scene,x,2.72,z)
+  fan.scale.setScalar(1.2)
   cyl(fan,white,0,-.09,0,.105,.18,.125)
   cyl(fan,white,0,-.2,0,.085,.05,.105)
   cyl(fan,white,0,-.238,0,.05,.028,.085)
@@ -717,7 +805,7 @@ export function buildRoom(){
   const key=new T.DirectionalLight(0xffe2bd,1.62)
   key.position.set(2.2,4,1.4)
   key.castShadow=true
-  Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:11})
+  Object.assign(key.shadow.camera,{left:-6.5,right:6.5,top:6.5,bottom:-6.5,near:.1,far:11})
   key.shadow.mapSize.set(2048,2048)
   key.shadow.normalBias=.003
   key.shadow.bias=-.00024
@@ -737,9 +825,10 @@ export function buildRoom(){
   for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,slidingDoors],[0,2.8,pi,5.2,entry]]){
     const wall=group(scene,x,0,z)
     wall.rotation.y=angle
-    const opening=decorate===entry?[.46,2.1]:decorate===slidingDoors?doorway:null
-    const sections=opening?[[-width/2,-opening[0]],[opening[0],width/2]]:[[-width/2,width/2]]
-    if(opening)box(wall,0xafa99d,0,(opening[1]+2.72)/2,-.055,opening[0]*2,2.72-opening[1],.11)
+    const opening=decorate===entry?[-.46,.46,2.1]:decorate===sideWall?laundryDoor:
+      decorate===slidingDoors?[-doorway[0],...doorway]:null
+    const sections=opening?[[-width/2,opening[0]],[opening[1],width/2]]:[[-width/2,width/2]]
+    if(opening)box(wall,0xafa99d,(opening[0]+opening[1])/2,(opening[2]+2.72)/2,-.055,opening[1]-opening[0],2.72-opening[2],.11)
     for(const [start,end] of sections){
       const mid=(start+end)/2
       box(wall,0xafa99d,mid,1.36,-.055,end-start,2.72,.11)
