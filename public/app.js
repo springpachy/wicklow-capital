@@ -262,7 +262,7 @@ function setRoaming(on){
   setFov()
   changeView(false)
   // Facing away from the poker room, into the kitchen.
-  if(on)yaw=Math.PI-.35
+  if(on)yaw=Math.PI+.3
   place3d=on?'Kitchen':undefined
   document.body.classList.toggle('roaming',on)
   $('walk').hidden=$('stick').hidden=!on
@@ -917,6 +917,7 @@ function joinTable(){
 $('tour').onclick=()=>{
   touring=true
   dialog.close()
+  $('mode').textContent='Private table'
   setRoaming(true)
 }
 function connect(){

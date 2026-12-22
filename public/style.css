@@ -234,3 +234,8 @@ label{text-align:left;display:block;margin:20px auto 8px}
   #walk b{font-size:18px}#walk span,#walk small{font-size:12px;margin:0}
   #stick{bottom:72px}
 }
+.roaming #shade{opacity:.5}
+@media(max-width:700px) and (orientation:portrait){
+  /* The top bar has no room for a fifth button. */
+  #roam{position:fixed;top:66px;right:3%}
+}
