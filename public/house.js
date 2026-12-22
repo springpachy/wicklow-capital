@@ -571,7 +571,7 @@ function bathroom(p){
   return r
 }
 function blueRoom(p){
-  const r=new Room(p,'Blue bedroom',[-10,-6.5,-3.49,-.2],{
+  const r=new Room(p,"Maxwell's Mancave",[-10,-6.5,-3.49,-.2],{
     wall:0xb0b8bd,ceiling:0xd2d8da,floor:'oak',accent:{s:0x5492aa},lamp:[-8.2,2.2,-1.9],lampColor:0xf2f5fa,lampPower:.35,sky:[-7.1,1.5,-.6],skyPower:1,ambient:0xeef3f8,ambientPower:.56,
     holes:{n:[{from:-7.95,to:-7.2,top:2.03}]}})
   const gray=0x85868f,sheer=0xf4f6f8
@@ -607,7 +607,7 @@ function blueRoom(p){
   return r
 }
 function redRoom(p){
-  const r=new Room(p,'Front bedroom',[-8.2,-4.7,-7.4,-4.83],{
+  const r=new Room(p,"Matthew's Gooning Room",[-8.2,-4.7,-7.4,-4.83],{
     wall:0xcac4ba,ceiling:0xe8e2d8,floor:'dark',lamp:[-6.6,2.2,-6.1],lampPower:1,sky:[-7.4,1.5,-7.1],skyPower:.6,ambientPower:.52,
     holes:{s:[{from:-7.3,to:-6.55,top:2.03}]}})
   const teal=0x3d7d92
@@ -643,7 +643,7 @@ function redRoom(p){
   return r
 }
 function coralRoom(p){
-  const r=new Room(p,'Coral bedroom',[-11.8,-8.33,-7.4,-3.6],{
+  const r=new Room(p,"Tri Bu Le's Room",[-11.8,-8.33,-7.4,-3.6],{
     wall:0xb3b9bb,ceiling:0xdde2e1,floor:'oak',along:true,accent:{w:0xd98472},lamp:[-10,2.2,-5.4],lampColor:0xf2f3ff,lampPower:.35,sky:[-9.6,1.5,-7],skyPower:1.1,ambientPower:.58,
     holes:{e:[{from:-4.55,to:-3.8,top:2.03}]}})
   const teal=0x2f8f95,sheer=0xf7f7f3
@@ -756,5 +756,5 @@ export function buildHouse(p){
   // Keeps the poker room's key light, which comes from above, out of the kitchen.
   const lid=mesh(p,new T.BoxGeometry(),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}),-1,2.68,-4.8)
   lid.scale.set(6,.04,2.6);lid.castShadow=true
-  return {far:all.filter(r=>['Bathroom','Blue bedroom'].includes(r.name)).map(r=>r.g)}
+  return {far:all.filter(r=>['Bathroom',"Maxwell's Mancave"].includes(r.name)).map(r=>r.g)}
 }
