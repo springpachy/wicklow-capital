@@ -451,35 +451,36 @@ function couch(){
     grain(c,w,h,40)
   })
   const cloth=material(0xffffff,{map:weave})
-  // The leg runs up the side wall. Its local axes match the main section:
-  // x along the cushions, z toward the table.
-  const leg=group(sofa,1.49,0,.64)
-  leg.rotation.y=-pi/2
-  const backCushion=(p,x,width)=>{
-    const back=group(p,x,.723,-.226)
+  // Every seat cushion is the same square: three along the main section, one in
+  // the corner and one more past it, so the leg is two squares long. Coordinates
+  // are the sofa's own: x toward the side wall, z toward the table.
+  const seat=.8,wall=1.785,rear=-.272
+  const start=wall-seat*4,front=rear+seat,end=front+seat
+  const cushion=(x,z)=>box(sofa,cloth,x,.434,z,seat-.005,.173,seat-.005,.061)
+  for(let i=0;i<4;i++){
+    const x=start+seat*(i+.5)
+    cushion(x,rear+seat/2)
+    const back=group(sofa,x,.723,-.226)
     back.rotation.x=-.17
-    box(back,cloth,0,0,0,width,.575,.229,.073)
-    box(back,0x574f49,0,.268,.035,width-.07,.009,.015,.004)
+    box(back,cloth,0,0,0,seat+.004,.575,.229,.073)
+    box(back,0x574f49,0,.268,.035,seat-.066,.009,.015,.004)
   }
-  box(sofa,cloth,.335,.265,0,3.23,.285,.92,.065)
-  box(leg,cloth,.24,.265,0,1.03,.285,.92,.065)
-  box(sofa,cloth,.335,.582,-.386,3.22,.66,.182,.048)
-  // Along the wall the leg has only a low armrest, which stops halfway down.
-  box(leg,cloth,-.3225,.458,-.386,1.225,.615,.182,.045)
-  box(leg,cloth,-.3225,.751,-.386,1.221,.046,.186,.022)
-  box(sofa,cloth,-1.21,.458,0,.182,.615,.971,.045)
-  box(sofa,cloth,-1.21,.751,0,.186,.046,.967,.022)
-  for(const z of [-.35,.35])box(sofa,walnut,-1.14,.09,z,.088,.18,.088,.015)
-  for(const z of [-.35,.35])box(leg,walnut,.66,.09,z,.088,.18,.088,.015)
-  box(sofa,walnut,1.84,.09,-.35,.088,.18,.088,.015)
-  for(let i=-1;i<=1;i++){
-    backCushion(sofa,-.045+.717*i,.722)
-    box(sofa,cloth,-.045+.717*i,.434,.105,.712,.173,.755,.061)
+  cushion(wall-seat/2,front+seat/2)
+  const outer=wall+.182,depth=front-.02+.46
+  box(sofa,cloth,(start+outer)/2,.265,depth/2-.46,outer-start,.285,depth,.065)
+  box(sofa,cloth,wall-seat/2,.265,(front+end)/2-.08,seat-.04,.285,seat+.12,.065)
+  box(sofa,cloth,(start+outer)/2,.582,-.386,outer-start,.66,.182,.048)
+  // Matching low arms close the window end and the side wall. The wall arm stops
+  // where the leg's two cushions meet, so the last one has no arm or back.
+  const arm=(x,from,to)=>{
+    box(sofa,cloth,x,.458,(from+to)/2,.182,.615,to-from,.045)
+    box(sofa,cloth,x,.751,(from+to)/2,.186,.046,to-from-.004,.022)
   }
-  backCushion(sofa,1.407,.754)
-  // Past the armrest, the seat runs back to the wall and has no arm or back.
-  box(leg,cloth,-.306,.434,.105,1.208,.173,.755,.061)
-  box(leg,cloth,.539,.434,.011,.482,.173,.943,.061)
+  const armX=start-.091
+  arm(armX,-.485,front)
+  arm(wall+.091,-.31,front)
+  for(const [x,z] of [[armX+.07,-.35],[armX+.07,front-.13],[outer-.12,-.35],[outer-.12,front-.13],
+    [wall-.12,end-.14],[wall-seat+.12,end-.14]])box(sofa,walnut,x,.09,z,.088,.18,.088,.015)
   const pillow=box(sofa,0x7c2e31,1.36,.708,.05,.537,.474,.217,.097)
   pillow.rotation.set(-.36,-.62,.15)
   box(sofa,0xddc7a6,1.12,.66,.13,.41,.377,.196,.087).rotation.set(-.41,-.2,.16)
@@ -490,15 +491,15 @@ function couch(){
     const u=v.getX(i),z=v.getY(i)
     const edge=Math.max(0,Math.abs(u)-.117)
     const fold=.021*Math.sin(z*36+u*5)+.013*Math.cos(z*59-u*7)
-    v.setXYZ(i,-1.205+Math.sign(u)*(Math.min(Math.abs(u),.117)+Math.sin(edge*6)*.051)+fold,
+    v.setXYZ(i,armX+.005+Math.sign(u)*(Math.min(Math.abs(u),.117)+Math.sin(edge*6)*.051)+fold,
       .834-edge+fold+.016*Math.cos(z*14),z+.061)
   }
   throwGeo.computeVertexNormals()
   const blanket=new T.Mesh(throwGeo,material(0xc9bdb3,{side:T.DoubleSide}))
   blanket.castShadow=blanket.receiveShadow=true
   sofa.add(blanket)
-  shadow(sofa,.335,.012,0,4.6,1.97)
-  shadow(leg,.11,.013,0,2.72,1.97)
+  shadow(sofa,(armX+outer)/2,.012,.03,4.9,2.05)
+  shadow(sofa,wall-seat/2,.013,.56,1.75,2.55)
 }
 // A woven-top bench stands along the side wall, clear of the couch, with room
 // for a chair between it and the table. The poker case sits on benchTop.
