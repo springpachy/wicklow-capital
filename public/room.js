@@ -826,9 +826,11 @@ function laundry(p){
   }
   // The room behind sits just outside the wall. x runs away from the entry.
   const left=-2.86,right=-.85,back=-2.15,mid=(left+right)/2,span=right-left,deep=back+.11
-  const paint=0xbdb3b0
+  // The walls are flat matte. Most of their brightness is even, since a lamp this
+  // close would leave a shiny-looking patch.
+  const matte=(color,glow)=>material(color,{roughness:1,emissive:color,emissiveIntensity:glow}),paint=matte(0xb3aaa7,.3)
   box(p,0x4a3a30,mid,-.035,deep/2-.11,span,.07,-deep)
-  box(p,0xd9d5d2,mid,2.5,deep/2-.11,span,.05,-deep)
+  box(p,matte(0xcfcbc8,.34),mid,2.5,deep/2-.11,span,.05,-deep)
   box(p,paint,mid,1.25,back-.03,span,2.5,.06)
   for(const x of [left-.03,right+.03])box(p,paint,x,1.25,deep/2-.11,.06,2.5,-deep)
   box(p,white,mid,.05,back+.01,span,.1,.02)
@@ -875,7 +877,7 @@ function laundry(p){
   })
   plane(p,material(0xffffff,{map:matting,roughness:1}),-2.28,.007,-.46,.78,.5,true)
   // Its reach ends at the doorway so it can't brighten the poker room.
-  light(p,0xeaf0ff,4.5,-1.95,1.95,-1.3,1.6)
+  light(p,0xeaf0ff,.9,-1.85,1.45,-1.15,1.6)
 }
 // Rooms past the kitchen are lit by nothing but these colors. Each side of a
 // block gets its own shade, so the shapes still read.

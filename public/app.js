@@ -79,6 +79,8 @@ function slapDoor(e){
   doorShut=!doorShut
   lastSlap={x:e.clientX,y:e.clientY}
   swing??={speed:0,at:performance.now()}
+  swing.landed=false
+  doorMoves(doorShut)
   // The push gets it moving on the very next frame.
   swing.speed=doorShut?7:-7
   draw()
@@ -91,8 +93,11 @@ function moveDoor(){
   for(;time>0;time-=.002){
     speed+=((to-turn)*430-speed*19)*.002
     turn+=speed*.002
-    if(turn>0){turn=0;speed*=-.38}
-    if(turn<doorOpen-.09){turn=doorOpen-.09;speed*=-.38}
+    const past=turn>0?0:turn<doorOpen-.09?doorOpen-.09:null
+    if(past===null)continue
+    if(!swing.landed){swing.landed=true;doorLands(doorShut,Math.abs(speed))}
+    turn=past
+    speed*=-.38
   }
   swing.speed=speed
   if(Math.abs(to-turn)<.002 && Math.abs(speed)<.05){turn=to;swing=null}
@@ -215,18 +220,122 @@ function changeView(wide){
 function center(){changeView(false)}
 $('corner').onclick=()=>{dialog.close();changeView(true)}
 $('reset').onclick=center
+// Every sound is made in code. They all pass through one volume control, so the
+// sound button mutes them together.
+let mix, hiss, slam
+function noise(seconds,shape){
+  const buffer=audio.createBuffer(1,Math.round(seconds*audio.sampleRate),audio.sampleRate)
+  shape(buffer.getChannelData(0),audio.sampleRate)
+  return buffer
+}
+// A low rumble with scattered crackles and a few bigger pops. Crackles wrap from
+// the end to the start and the rumble is blended there, so the loop has no seam.
+function crackle(data,rate){
+  const n=data.length,blend=rate>>1,bed=new Float32Array(n+blend)
+  let low=0,slow=0
+  for(let i=0;i<bed.length;i++){
+    low+=(Math.random()*2-1-low)*.035
+    slow+=(Math.random()-.5-slow)*.0004
+    bed[i]=low*(.8+slow*25)
+  }
+  for(let i=0;i<n;i++){
+    const t=Math.min(1,i/blend)
+    data[i]=(i<blend?bed[i]*Math.sqrt(t)+bed[n+i]*Math.sqrt(1-t):bed[i])*.55
+  }
+  const pop=(at,size,length)=>{
+    let last=0
+    const tone=.25+Math.random()*.6
+    for(let i=0;i<length*6;i++){
+      last+=(Math.random()*2-1-last)*tone
+      data[(at+i)%n]+=last*size*Math.exp(-i/length)*Math.min(1,i/6)
+    }
+  }
+  for(let t=0;t<n/rate;t+=-Math.log(1-Math.random())/9)pop(Math.floor(t*rate),.08+Math.random()**3*.45,rate*(.0008+Math.random()*.0025))
+  for(let t=1;t<n/rate;t+=1.2+Math.random()*2.6)pop(Math.floor(t*rate),.7+Math.random()*.4,rate*(.004+Math.random()*.005))
+}
+function wakeSound(){
+  if(!audio){
+    audio=new AudioContext()
+    const limit=audio.createDynamicsCompressor()
+    limit.threshold.value=-10;limit.ratio.value=8;limit.attack.value=.002;limit.release.value=.12
+    mix=audio.createGain()
+    limit.connect(audio.destination);mix.connect(limit)
+    hiss=noise(1,data=>{for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1})
+    const fire=audio.createBufferSource(),level=audio.createGain()
+    fire.buffer=noise(14,crackle);fire.loop=true
+    level.gain.setValueAtTime(0,audio.currentTime)
+    level.gain.linearRampToValueAtTime(.6,audio.currentTime+1.5)
+    fire.connect(level).connect(mix);fire.start()
+    setVolume()
+  }
+  if(audio.state!=='running')audio.resume()
+}
+// The fire would be odd to hear from a tab in the background.
+function setVolume(){mix?.gain.setTargetAtTime(muted || document.hidden?0:1,audio.currentTime,.015)}
+document.addEventListener('visibilitychange',setVolume)
+// A burst of filtered noise that slides from one pitch to another.
+function brush(out,at,length,type,from,to,size,q=1){
+  const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),level=audio.createGain()
+  source.buffer=hiss;filter.type=type;filter.Q.value=q
+  filter.frequency.setValueAtTime(from,at);filter.frequency.exponentialRampToValueAtTime(to,at+length)
+  level.gain.setValueAtTime(0,at)
+  level.gain.linearRampToValueAtTime(size,at+Math.min(.004,length*.2))
+  level.gain.exponentialRampToValueAtTime(.0001,at+length)
+  source.connect(filter).connect(level).connect(out)
+  source.start(at,Math.random()*.6,length+.02)
+}
+function knock(out,at,length,from,to,size){
+  const osc=audio.createOscillator(),level=audio.createGain()
+  osc.frequency.setValueAtTime(from,at);osc.frequency.exponentialRampToValueAtTime(to,at+length*.6)
+  level.gain.setValueAtTime(0,at)
+  level.gain.linearRampToValueAtTime(size,at+.003)
+  level.gain.exponentialRampToValueAtTime(.0001,at+length)
+  osc.connect(level).connect(out)
+  osc.start(at);osc.stop(at+length+.02)
+}
+// The handle clicks and the door swishes the moment it's clicked.
+function doorMoves(shutting){
+  if(!mix || muted)return
+  const at=audio.currentTime,pitch=.92+Math.random()*.16
+  if(!shutting){
+    brush(mix,at,.018,'bandpass',2600*pitch,1900*pitch,.8,3)
+    brush(mix,at+.028,.02,'bandpass',1500*pitch,1200*pitch,.6,3)
+    knock(mix,at,.05,320*pitch,190*pitch,.16)
+  }
+  else knock(mix,at,.045,240*pitch,150*pitch,.13)
+  brush(mix,at,.13,'bandpass',shutting?500:380,shutting?1300:850,shutting?.2:.24,.8)
+}
+// The slam comes when the door really lands. A new one cuts off the last, so
+// fast clicking stays crisp.
+function doorLands(shut,speed){
+  if(!mix || muted)return
+  const at=audio.currentTime,force=Math.min(1,speed/14)*.6,pitch=.94+Math.random()*.12
+  slam?.gain.setTargetAtTime(0,at,.008)
+  slam=audio.createGain();slam.gain.value=force;slam.connect(mix)
+  if(shut){
+    knock(slam,at,.26,150*pitch,52*pitch,.95)
+    knock(slam,at,.09,310*pitch,170*pitch,.35)
+    brush(slam,at,.09,'lowpass',2400*pitch,300,.75)
+    brush(slam,at+.022,.016,'bandpass',2300*pitch,1700*pitch,.55,3)
+  }else{
+    knock(slam,at,.13,190*pitch,95*pitch,.4)
+    brush(slam,at,.05,'lowpass',900*pitch,250,.3)
+  }
+}
 function chime(){
-  if(!audio||muted)return
+  if(!mix || muted)return
   const osc=audio.createOscillator(),vol=audio.createGain()
-  osc.connect(vol).connect(audio.destination)
+  osc.connect(vol).connect(mix)
   osc.frequency.value=620
   vol.gain.setValueAtTime(.08,audio.currentTime)
   vol.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.18)
   osc.start();osc.stop(audio.currentTime+.19)
 }
-addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()})
+// Browsers keep sound off until the first click, tap or key press.
+for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,wakeSound,true)
 $('sound').onclick=()=>{
   muted=!muted
+  setVolume()
   $('sound').ariaLabel=muted?'Enable sound':'Mute sound'
   $('waves').setAttribute('d',muted?'M16 10l5 5m0-5-5 5':'M16 8q4 4 0 8M19 5q7 7 0 14')
   chime()
