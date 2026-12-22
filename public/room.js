@@ -1,5 +1,5 @@
 ﻿import * as T from 'three'
-import {pi,scene,group,texture,grain,material,box,cyl,ball,plane,basic,shadow,glow,light,timber} from './model.js'
+import {pi,scene,group,texture,grain,material,mesh,box,cyl,ball,plane,basic,shadow,glow,light,timber} from './model.js'
 
 const oak=timber('#79472d'), walnut=timber('#412623'), trim=0xe8d8bd, metal=0x211919
 const brass=material(0xc7934f,{metalness:.36,roughness:.38})
@@ -126,29 +126,104 @@ function farWall(p){
   lamp(p,2.095,1.01)
 }
 
-function patio(p){
-  const map=texture(1200,700,(c,w,h)=>{
+// Sliding doors fill an opening in the right wall. Behind them, a wooden deck
+// with steps down to the yard sits in front of a painted backdrop of trees.
+const doorway=[1.02,2.08]
+function yard(p){
+  const map=texture(2048,1194,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,0,h)
-    g.addColorStop(0,'#909bc3');g.addColorStop(.46,'#ffcd8c');g.addColorStop(.81,'#9b5d42');g.addColorStop(1,'#432925')
+    g.addColorStop(0,'#dbe8cb');g.addColorStop(.6,'#a9c480');g.addColorStop(.8,'#86a65a');g.addColorStop(1,'#6f8d48')
     c.fillStyle=g;c.fillRect(0,0,w,h)
-    for(let j=0;j<55;j++){
-      const x=Math.random()*w,y=Math.random()*420+135
-      c.fillStyle='#38243288';c.fillRect(x,y,4+j*.12,h)
-      for(let i=0;i<420;i++){
-        const a=Math.random()*6.28,r=Math.random()*103
-        c.fillStyle=['#101d23a0','#353425a6','#91392183','#4f33237a','#fb97462f'][i%5]
-        c.beginPath();c.arc(x+Math.cos(a)*r,y+Math.sin(a)*r*1.45,2+Math.random()*10,0,2*pi);c.fill()
+    const leaves=(x,y,wide,tall,count,size,shades)=>{
+      for(let i=0;i<count;i++){
+        const a=Math.random()*2*pi,r=Math.sqrt(Math.random())
+        c.fillStyle=shades[i%shades.length]
+        c.beginPath()
+        c.ellipse(x+Math.cos(a)*r*wide,y+Math.sin(a)*r*tall,size*(.5+Math.random()),size*(.3+Math.random()*.5),a,0,2*pi)
+        c.fill()
       }
     }
-    grain(c,w,h,15)
+    // Pale distant trees come first, then darker ones nearer the deck.
+    for(let j=0;j<110;j++){
+      const near=j/110,x=Math.random()*w,y=Math.random()*h*.5
+      c.fillStyle=near>.5?'#54452f88':'#7d7a5a44'
+      c.fillRect(x,y,3+near*11,h*(.6+near*.1)-y)
+      leaves(x,y,110+near*50,120,260,7+near*4,near>.5?
+        ['#3f5e2d99','#55793a99','#6f964688','#a9c76a77']:['#7fa05a77','#94b36b77','#b9d08c77'])
+    }
+    for(let j=0;j<70;j++)leaves(Math.random()*w,h*(.63+Math.random()*.05),80,42,150,6,
+      ['#4a6b3388','#66893f88','#88a95488','#a9c46a77'])
+    grain(c,w,h,8)
   })
-  plane(p,basic(0xffffff,{map}),0,1.2,.01,4.1,2.37)
-  box(p,walnut,0,.89,.055,4.1,.075,.08)
-  for(let i=-9;i<=9;i++) box(p,walnut,i*.21,.44,.046,.035,.9,.04)
-  for(const x of [-2,0,2]) box(p,trim,x,1.2,.12,.084,2.4,.13)
-  box(p,trim,0,2.36,.12,4.08,.08,.15)
-  for(const s of [-1,1]) for(let i=0;i<9;i++)
-    cyl(p,0xac9079,s*(1.67+i*.065),1.24,.24+Math.sin(i*3.5)*.046,.083,2.48,.073)
+  plane(p,basic(0xffffff,{map}),0,1.35,-4.6,12,7)
+  const boards=['#b9a184','#ad9577','#c4ad90'].map(color=>basic(color))
+  for(let i=0;i<14;i++)box(p,boards[i%3],0,-.07,-.2-i*.145,4.6,.05,.137)
+  // One handrail follows the steps down from the far end of the deck.
+  const rail=basic(0x9a7450),post=basic(0x86633f)
+  const steps=group(p,-.95,0,-2.05)
+  box(steps,post,0,.4,0,.09,.94,.09)
+  box(steps,post,0,-.1,-1.3,.09,.94,.09)
+  box(steps,rail,0,.62,-.65,.12,.05,1.5).rotation.x=-.367
+  for(let i=1;i<8;i++)box(steps,post,0,.22-i*.0625,-i*.1625,.03,.72,.03)
+}
+function curtain(p,cloth,x,width){
+  const height=2.25,folds=5
+  const geo=new T.PlaneGeometry(width,height,120,16)
+  const v=geo.attributes.position
+  for(let i=0;i<v.count;i++){
+    const u=v.getX(i)/width,drop=.5-v.getY(i)/height
+    const wave=(u+.5)*folds*2*pi
+    const depth=.026+.022*drop
+    v.setX(i,u*width*(1-.1*Math.sin(drop*pi))+.012*Math.sin(wave*2))
+    v.setZ(i,depth*Math.sin(wave+.5*drop*Math.sin(u*9))+.008*Math.sin(wave*1.7+drop*4))
+  }
+  geo.computeVertexNormals()
+  mesh(p,geo,cloth,x,.02+height/2,.135)
+  for(let i=0;i<=folds;i++){
+    const at=x+(i/folds-.5)*width*.96
+    mesh(p,new T.TorusGeometry(.021,.0035,6,20),metal,at,2.305,.135).rotation.y=pi/2
+  }
+}
+function slidingDoors(p){
+  const [half,top]=doorway
+  const white=material(0xeeebe2,{roughness:.5})
+  yard(p)
+  for(const s of [-1,1])box(p,white,s*(half+.025),top/2+.02,-.03,.09,top+.04,.17)
+  box(p,white,0,top+.035,-.03,half*2+.14,.1,.17)
+  box(p,white,0,.02,-.045,half*2,.04,.14)
+  box(p,metal,0,.043,-.045,half*2,.008,.012)
+  // Each door runs in its own track, and the two overlap at the middle.
+  const width=half+.02,bottom=.045,height=top-bottom-.012,stile=.085
+  const glass=basic(0xf4fbff,{transparent:true,opacity:.07,depthWrite:false})
+  for(const s of [-1,1]){
+    const door=group(p,s*(half-width/2-.02),bottom,s<0?-.022:-.07)
+    for(const e of [-1,1])box(door,white,e*(width-stile)/2,height/2,0,stile,height,.04,.006)
+    box(door,white,0,.065,0,width-stile,.13,.038)
+    box(door,white,0,height-.045,0,width-stile,.09,.038)
+    plane(door,glass,0,height/2,0,width-stile*2,height-.2)
+    if(s<0){
+      box(door,metal,-(width-stile)/2,.98,.024,.034,.2,.012,.004)
+      box(door,metal,-(width-stile)/2,.98,.052,.018,.15,.018,.006)
+    }
+  }
+  const linen=texture(256,512,(c,w,h)=>{
+    c.fillStyle='#8b9996';c.fillRect(0,0,w,h)
+    for(let i=0;i<900;i++){
+      c.fillStyle=i%2?'#ffffff12':'#1c2b3012'
+      if(i%3)c.fillRect(Math.random()*w,Math.random()*h,1,30+Math.random()*120)
+      else c.fillRect(Math.random()*w,Math.random()*h,20+Math.random()*60,1)
+    }
+    grain(c,w,h,18)
+  })
+  const cloth=material(0xffffff,{map:linen,side:T.DoubleSide,roughness:.95})
+  // The curtains start open, gathered beside the doors and clear of the glass.
+  const stack=.42,rod=half+stack+.17
+  for(const s of [-1,1]){
+    curtain(p,cloth,s*(half+stack/2+.07),stack)
+    ball(p,metal,s*rod,2.325,.135,.027)
+    box(p,metal,s*(rod-.05),2.325,.07,.016,.016,.14)
+  }
+  cyl(p,metal,0,2.325,.135,.011,rod*2).rotation.z=pi/2
 }
 // The sofa floats in front of the kitchen doorway. The passage behind it
 // connects the kitchen to the red door on the panelled side wall.
@@ -257,11 +332,12 @@ export function buildRoom(){
   const floors=[walnut,timber('#503331'),timber('#51362d')]
   for(let i=0;i<29;i++) box(scene,floors[i%3],(i-14)*.18,-.035,0,.178,.07,5.6)
   box(scene,0xc1b095,0,2.75,0,5.2,.06,5.6)
-  for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,patio],[0,2.8,pi,5.2,entry]]){
+  for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,slidingDoors],[0,2.8,pi,5.2,entry]]){
     const wall=group(scene,x,0,z)
     wall.rotation.y=angle
-    const sections=decorate===entry?[[-width/2,-.46],[.46,width/2]]:[[-width/2,width/2]]
-    if(decorate===entry)box(wall,0xafa99d,0,2.41,-.055,.92,.62,.11)
+    const opening=decorate===entry?[.46,2.1]:decorate===slidingDoors?doorway:null
+    const sections=opening?[[-width/2,-opening[0]],[opening[0],width/2]]:[[-width/2,width/2]]
+    if(opening)box(wall,0xafa99d,0,(opening[1]+2.72)/2,-.055,opening[0]*2,2.72-opening[1],.11)
     for(const [start,end] of sections){
       const mid=(start+end)/2
       box(wall,0xafa99d,mid,1.36,-.055,end-start,2.72,.11)
