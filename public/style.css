@@ -254,9 +254,6 @@ button kbd{margin:0 0 0 8px;padding:1px 6px;font-size:11px;border-color:currentC
 #lookHint{position:fixed;left:3%;top:calc(3.6% + 68px);font-size:13px;color:#e6dccb;text-shadow:0 1px 4px #000;pointer-events:none}
 #lookHint kbd{margin:0 6px 0 0;background:#100e17a0}
 #lookHint span{margin-right:14px}
-#turnHint{position:fixed;left:50%;top:72%;transform:translateX(-50%);padding:8px 16px;border-radius:22px;border:1px solid var(--gold);background:#100e17e6;font-size:14px;white-space:nowrap;pointer-events:none;z-index:3}
-#turnHint b{color:var(--gold);margin-right:4px}
-#turnHint kbd{margin:0 5px 0 12px}
 #controls.turn #status{color:var(--gold);font-size:17px;font-weight:700}
 .overview #lookHint{display:none}
 @media(max-height:510px){#lookHint{top:52px;font-size:11px}}

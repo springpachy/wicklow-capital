@@ -278,7 +278,6 @@ function changeView(wide){
   document.body.classList.toggle('overview',wide)
   $('reset').replaceChildren(wide?'Return to seat':'↺ Center view',el('kbd','Z'))
   $('reset').hidden=!wide
-  turnHint()
   draw()
 }
 function center(){changeView(false)}
@@ -339,7 +338,6 @@ document.addEventListener('pointerlockchange',()=>{
   canvas.style.cursor=''
   lookHint()
   if(!on)pointAtDoorway(false)
-  turnHint()
   if(!roaming){draw();return}
   walkHint()
   walkNote()
@@ -363,7 +361,6 @@ const away=()=>Math.cos(yaw)<.8 || Math.abs(pitch)>.5
 function offCenter(){
   if(roaming || overview)return
   $('reset').hidden=aiming()?!away():!yaw && !pitch
-  turnHint()
 }
 function look(e){
   // Some browsers report a huge jump now and then. Nobody moves that far at once.
@@ -591,21 +588,6 @@ function playKey(e){
   if(!button?.isConnected)return false
   if(!e.repeat)pressButton(button)
   return true
-}
-// While the cursor is hidden, a turn is announced by the crosshair with its keys.
-// It fades after a few seconds, unless the player is looking somewhere else.
-let turnTimer
-function turnHint(){
-  const mine=!!state && !roaming && !state.ledger.closed && state.turn===state.you
-  $('controls').classList.toggle('turn',mine)
-  const show=mine && (aiming() || overview) && (overview || away() || performance.now()-turnAt<4000)
-  $('turnHint').hidden=!show
-  clearTimeout(turnTimer)
-  if(!show)return
-  const {call,raise}=state.options
-  $('turnHint').replaceChildren(el('b','Your turn'),...overview?keyed('Z','back to your seat'):
-    keyed('F','fold','V',call?'call '+money(call):'check',...raise?['R',state.price?'raise':'bet']:[]))
-  turnTimer=setTimeout(turnHint,Math.max(100,4050-(performance.now()-turnAt)))
 }
 addEventListener('keyup',e=>pressKey(e.code,false))
 addEventListener('blur',halt)
@@ -918,7 +900,7 @@ function controls(g){
   $('actions').replaceChildren()
   shortcuts.clear()
   disarm()
-  turnHint()
+  $('controls').classList.toggle('turn',!g.ledger.closed && g.turn===g.you)
   const raise=$('raiseBox')
   raise.hidden=true
   if(g.ledger.closed){
