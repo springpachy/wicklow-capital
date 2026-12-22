@@ -59,26 +59,35 @@ export function bronzeLamp(p,c,x,y,z,{shade=0xd9cba8,base=0x4b3f36,round=false,t
   if(round)cyl(p,c(shade),x,y+.14+tall,z,.13,.2,.105)
   else mesh(p,new T.CylinderGeometry(.115,.15,.21,4,1),c(shade),x,y+.14+tall,z).rotation.y=pi/4
 }
-export function suitcase(p,c,x,z,turn){
-  const g=group(p,x,0,z),shell=c(0x1d1d20),edge=c(0x2b2b2f)
-  g.rotation.y=turn
-  box(g,shell,0,.38,0,.44,.62,.27,.05)
-  for(let i=-3;i<=3;i++)for(const s of [-1,1])box(g,edge,i*.055,.38,s*.136,.02,.52,.008)
-  box(g,edge,0,.38,0,.446,.6,.012)
-  for(const s of [-1,1]){
-    cyl(g,c(0xa9a9ac),s*.09,.8,-.08,.008,.26)
-    for(const e of [-1,1]){cyl(g,c(0x111113),s*.16,.03,e*.09,.028,.03).rotation.z=pi/2;box(g,edge,s*.16,.06,e*.09,.04,.03,.04)}
+// A row of books, standing from x to the right until the width is full.
+export function books(p,c,x,y,z,wide,colors){
+  let at=x
+  for(let i=0;;i++){
+    const w=.022+(i*37%5)*.004,h=.17+(i*53%7)*.011
+    if(at+w>x+wide)break
+    box(p,c(colors[i%colors.length]),at+w/2,y+h/2,z,w-.002,h,.15+(i%3)*.01)
+    box(p,c(0xe8dcbc),at+w/2,y+h*.8,z+.0765+(i%3)*.005,w*.7,.012,.001)
+    at+=w
   }
-  box(g,c(0xc9c9cb),0,.93,-.08,.2,.024,.026);box(g,edge,0,.7,.02,.14,.02,.03)
 }
-export function backpack(p,c,x,z,turn){
-  const g=group(p,x,0,z),m=c(0x17181b),dark=c(0x25262b)
-  g.rotation.y=turn
-  const body=cushion(g,m,0,.2,0,.34,.27,.5);body.rotation.x=pi/2-.18
-  cushion(g,dark,0,.14,.12,.27,.12,.26).rotation.x=pi/2-.1
-  tube(g,dark,[[-.05,.4,-.06],[-.04,.46,-.07],[.04,.46,-.07],[.05,.4,-.06]],.009)
-  for(const s of [-1,1])tube(g,dark,[[s*.08,.38,-.1],[s*.15,.33,-.21],[s*.18,.15,-.24],[s*.2,.02,-.2],[s*.15,.03,-.1]],.015)
-  tube(g,c(0xb9bdc2),[[-.11,.24,.155],[0,.29,.165],[.11,.24,.155]],.004)
+// A leafy plant in a pot. Its size is the height of the leaves.
+export function plant(p,c,x,y,z,size){
+  cyl(p,c(0xd9d3c6),x,y+.035,z,.036,.07,.045);cyl(p,c(0x3a2c22),x,y+.069,z,.041,.004)
+  for(let i=0;i<11;i++){
+    const a=i*2.4,lean=.25+(i%4)*.2,long=size*(.75+(i%3)*.13)
+    const leaf=ball(p,c([0x4f7146,0x6b8d55,0x3f5f3c][i%3]),x+Math.sin(a)*lean*long*.42,y+.07+long*.45*Math.cos(lean*.8),z+Math.cos(a)*lean*long*.42,.016,long*.48,.006)
+    leaf.rotation.set(Math.cos(a)*lean,a,-Math.sin(a)*lean)
+  }
+}
+// A shirt or coat on its hanger, seen edge on from the front of the closet.
+export function garment(p,c,x,y,z,long,color,turn=0){
+  const g=group(p,x,y,z),s=new T.Shape(),m=c(color)
+  g.rotation.y=pi/2+turn
+  s.moveTo(-.05,-.045);s.quadraticCurveTo(0,-.075,.05,-.045);s.lineTo(.17,-.1);s.quadraticCurveTo(.215,-.13,.225,-.22);s.lineTo(.235,-.55);s.lineTo(.175,-.56);s.lineTo(.165,-.27)
+  s.lineTo(.175,-long);s.lineTo(-.175,-long);s.lineTo(-.165,-.27);s.lineTo(-.175,-.56);s.lineTo(-.235,-.55);s.lineTo(-.225,-.22);s.quadraticCurveTo(-.215,-.13,-.17,-.1)
+  const o=mesh(g,new T.ExtrudeGeometry(s,{depth:.026,bevelThickness:.012,bevelSize:.008,bevelSegments:2,curveSegments:4}),m,0,0,-.013)
+  o.castShadow=false
+  tube(g,c(0x9b9890),[[0,-.05,0],[0,-.015,0],[.014,.004,0],[.002,.02,0],[-.012,.01,0]],.0025,10,5)
 }
 // Loose folds in bedding, drawn as soft lines over one color.
 export const bedding=(color,{wrinkles=60,strength=.1,quilt=0}={})=>texture(512,512,(c,w,h)=>{

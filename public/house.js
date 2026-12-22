@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {pi,group,texture,grain,mesh,box,cyl,ball,plane,basic,glow} from './model.js'
-import {slab,tube,cushion,outlet,lightSwitch,floorVent,wallGrille,bottle,bronzeLamp,suitcase,backpack,bedding,woods,skyline,photo} from './decor.js'
+import {slab,tube,cushion,outlet,lightSwitch,floorVent,wallGrille,bottle,bronzeLamp,books,garment,plant,bedding,woods,skyline,photo} from './decor.js'
 
 // The rest of the house, past the kitchen. Everything here uses the entry wall's
 // own coordinates: x runs from the kitchen window side to the living room side,
@@ -52,7 +52,7 @@ class Room{
   // far wall (-z), s the near one, w and e the two ends.
   constructor(parent,name,bounds,look){
     const [x0,x1,z0,z1]=bounds,high=look.high||2.6
-    Object.assign(this,{name,bounds,high,look,g:group(parent)})
+    Object.assign(this,{name,bounds,high,look,g:group(parent),skirting:[],doors:[]})
     const [a0,a1,a2,a3]=look.edges||bounds
     const p=inScene([a0,0,a2]),q=inScene([a1,high,a3])
     this.lights={
@@ -109,7 +109,9 @@ class Room{
     const color=this.c(this.look.accent?.[side]??this.look.wall),white=this.c(doorTrim)
     // Which way local x runs compared with the house.
     const flip=side==='s'||side==='w'?-1:1
-    const g=this.on(side,0),holes=(this.look.holes?.[side]||[]).toSorted((a,b)=>a.from-b.from)
+    const g=this.on(side,0)
+    g.side=side
+    const holes=(this.look.holes?.[side]||[]).toSorted((a,b)=>a.from-b.from)
     const put=(a,b,low,top)=>{
       if(b-a>.001 && top-low>.001)plane(g,color,flip*(a+b)/2,(low+top)/2,0,b-a,top-low)
     }
@@ -141,11 +143,19 @@ class Room{
     }
     put(at,to,0,high);this.board(g,white,flip,at,to);solid(open,to)
   }
-  board(g,white,flip,a,b){
-    if(b-a>.02)box(g,white,flip*(a+b)/2,.045,.007,b-a,.09,.014)
+  // Baseboards wait until the doors are in, so they stop at each door's frame.
+  board(g,white,flip,a,b){this.skirting.push({g,white,flip,a,b})}
+  skirt(){
+    for(const {g,white,flip,a,b} of this.skirting){
+      let at=a
+      const lay=to=>{if(to-at>.02)box(g,white,flip*(at+to)/2,.045,.007,to-at,.09,.014)}
+      for(const [from,to] of this.doors.filter(d=>d.side===g.side && d.from<b && d.to>a).map(d=>[d.from,d.to]).sort((p,q)=>p[0]-q[0])){lay(Math.min(b,from));at=Math.max(at,to)}
+      lay(b)
+    }
   }
   // Pieces of one color become a single shape, and pictures join their own kind.
   fuse(){
+    if(this.skirting)this.skirt()
     const {g}=this,sets=new Map(),color=new T.Color(),at=new T.Matrix4()
     g.updateWorldMatrix(true,true)
     const home=g.matrixWorld.clone().invert(),used=[]
@@ -303,7 +313,8 @@ function leaf(r,x,z,angle,{wide=.74,color=doorTrim,tall=2.01,style='panel'}={}){
 }
 // A door that stays shut, set in the wall.
 function shutDoor(r,side,at,wide,color=doorTrim,trim=doorTrim){
-  const g=r.on(side,at),m=r.c(color)
+  const g=r.on(side,at),m=r.c(color),gap=wide/2+.07
+  r.doors.push({side,from:at-gap,to:at+gap})
   box(g,m,0,1.01,.004,wide,2.02,.02)
   for(const s of [-1,1])box(g,r.c(trim),s*(wide/2+.035),1.05,.012,.07,2.1,.03)
   box(g,r.c(trim),0,2.065,.013,wide+.14,.07,.032)
@@ -585,8 +596,8 @@ function corridor(p){
     holes:{e:[{from:-4.7,to:-3.63,top:2.6,bare:true}],
       s:[{from:-5.75,to:-5.01,top:2.03,deep:.14},{from:-7.95,to:-7.2,top:2.03,deep:.14}],
       n:[{from:-7.3,to:-6.55,top:2.03,deep:.13}],w:[{from:-4.55,to:-3.8,top:2.03,deep:.13}]}})
-  // The green closet door by the front hall, and a linen closet on each side.
-  shutDoor(r,'n',-2.93,.76,0xa9bb9a,0xb9c8ab)
+  // A closet door by the front hall, and a linen closet on each side.
+  shutDoor(r,'n',-2.93,.76)
   shutDoor(r,'s',-6.66,.6);shutDoor(r,'n',-5.6,.7)
   cyl(r.g,basic(0xfff4dc),-4.6,2.54,-4.15,.15,.1,.17);cyl(r.g,r.c(0xb7b2a6),-4.6,2.585,-4.15,.18,.03)
   glow(r.g,-4.6,2.46,-4.15,1.1,0xffe9bd,.35)
@@ -602,9 +613,6 @@ function corridor(p){
   box(wall,r.c(0xf0eee6),-6.2,2.2,.025,.17,.12,.05,.01)
   cyl(r.g,r.c(0xefede6),-5.35,2.585,-4.16,.075,.03,.065);cyl(r.g,r.c(0xc9c6bd),-5.35,2.568,-4.16,.03,.006)
   wallGrille(near,r.c,6.66,2.33,.56,.3)
-  // Luggage waits by the bedrooms.
-  suitcase(r.g,r.c,-7.93,-4.47,.12);block(-7.95,-4.48,.42,.32);contact(r.g,-7.93,-4.47,.7,.55)
-  backpack(r.g,r.c,-6.72,-3.84,2.9);block(-6.72,-3.82,.34,.3);contact(r.g,-6.72,-3.86,.6,.6)
   return r
 }
 function bathroom(p){
@@ -646,7 +654,7 @@ function bathroom(p){
   // A pale reflection of the far wall stands in for a working mirror.
   const reflection=texture(512,300,(c,w,h)=>{
     const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#b7c4cb');g.addColorStop(.5,'#c9d3d7');g.addColorStop(1,'#a2afb6')
-    c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle='#e9e8e3';c.fillRect(w*.7,h*.16,w*.24,h*.84);c.fillStyle='#8f9798';for(const y of [.6,.66])c.fillRect(w*.2,h*y,w*.24,3);c.fillStyle='#ffffff30'
+    c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle='#e9e8e3';c.fillRect(w*.7,h*.16,w*.24,h*.84);c.fillStyle='#ffffff30'
     c.beginPath();c.moveTo(w*.1,h);c.lineTo(w*.35,0);c.lineTo(w*.44,0);c.lineTo(w*.19,h);c.fill()
   })
   box(v,r.c(0xb3b1a8),0,1.5,.015,1.36,.86,.03);box(v,r.c(0xe4e2da),0,1.5,.0285,1.25,.75,.004);plane(v,r.image(reflection),0,1.5,.031,1.22,.72)
@@ -701,10 +709,15 @@ function bathroom(p){
   solids.push([x0,x1,front-.04,z1])
   const mat=texture(256,170,(c,w,h)=>{c.fillStyle='#74808f';c.fillRect(0,0,w,h);for(let i=0;i<1500;i++){c.fillStyle=['#93a0ae88','#56626f88','#8391a088'][i%3];c.fillRect(Math.random()*w,Math.random()*h,2+Math.random()*4,4+Math.random()*7)}grain(c,w,h,40)})
   slab(r.g,r.c(0x6c7785),-5.12,.011,-1.4,.85,.018,.55,.05);plane(r.g,r.image(mat),-5.12,.0205,-1.4,.83,.53,true)
-  // A double towel bar faces the mirror.
+  // The towel bar has come off the wall. Its left bracket is still up, two screw
+  // holes show where the other was, and the bar lies along the baseboard.
   const bar=r.on('e',-2.0)
-  for(const y of [1.25,1.33])cyl(bar,steel,0,y,y>1.3?.05:.09,.009,.5).rotation.z=pi/2
-  for(const x of [-.25,.25])cyl(bar,steel,x,1.29,.045,.013,.09).rotation.x=pi/2
+  cyl(bar,steel,-.25,1.29,.006,.03,.012).rotation.x=pi/2;cyl(bar,steel,-.25,1.29,.045,.012,.08).rotation.x=pi/2;ball(bar,steel,-.25,1.29,.085,.018)
+  cyl(bar,r.c(0x3b3936),-.236,1.29,.085,.0085,.012).rotation.z=pi/2
+  cyl(bar,r.c(0xc3cbcd),.25,1.29,.0012,.03,.002).rotation.x=pi/2
+  for(const y of [1.274,1.306])cyl(bar,r.c(0x2d2b29),.25,y,.0028,.0045,.002,.0045,10).rotation.x=pi/2
+  const fallen=group(bar,.03,.0115,.04);fallen.rotation.y=.035
+  cyl(fallen,r.c(0xc6c2ba),0,0,0,.011,.5).rotation.z=pi/2
   box(r.g,r.c(0xf2f1ec),-5.4,2.59,-1.55,.3,.025,.3,.01);for(let i=-4;i<=4;i++)box(r.g,r.c(0xa9a8a2),-5.4+i*.027,2.576,-1.55,.007,.003,.22)
   leaf(r,-5.02,-3.46,-pi*.42,{wide:.7,style:'flat'})
   return r
@@ -755,8 +768,8 @@ function redRoom(p){
     c.fillStyle='#3d7d92';c.fillRect(0,0,w,h)
     for(let y=0;y<h;y+=20)for(let x=(y%40?0:17)-20;x<w;x+=34){c.fillStyle=(x+y)%3?'#7fb2bd':'#25596d';c.beginPath();c.ellipse(x,y,14,5,-.3,0,2*pi);c.fill()}
   })
-  pane(r,'n',-7.3,1.4,.85,1.35,[[0xf6f4ee,.3,.6,1],[r.image(waves,{side:T.DoubleSide}),-.55,.34]],{long:2,blind:true})
-  floorVent(r.g,r.c,-7.0,-7.2,0x8d7b62);lightSwitch(r.on('w',-5.12),r.c,0);outlet(r.on('w',-6.4),r.c,0);outlet(r.on('s',-6.4),r.c,0,.4)
+  pane(r,'n',-7.03,1.4,.85,1.35,[[0xf6f4ee,.3,.6,1],[r.image(waves,{side:T.DoubleSide}),-.55,.34]],{long:2,blind:true})
+  floorVent(r.g,r.c,-7.0,-7.2,0x8d7b62);lightSwitch(r.on('s',-7.47),r.c,0);outlet(r.on('w',-7.05),r.c,0);outlet(r.on('s',-6.4),r.c,0,.4)
   // A steel canopy frame stands around a bed with a red quilt.
   const b=group(r.g,-5.46,0,-4.92),steel=r.c(0xa9aaa8)
   b.rotation.y=pi
@@ -777,28 +790,72 @@ function redRoom(p){
   box(s,r.c(0xd9d4c7),0,.75,.025,1.08,1.45,.01)
   const mesh=texture(160,100,(c,w,h)=>{c.fillStyle='#8d8b86';c.fillRect(0,0,w,h);c.strokeStyle='#e6e3da';c.lineWidth=3;for(let x=-h;x<w;x+=14){c.beginPath();c.moveTo(x,0);c.lineTo(x+h,h);c.moveTo(x+h,0);c.lineTo(x,h);c.stroke()}})
   for(const x of [-.36,0,.36])box(s,r.image(mesh),x,.145,.18,.29,.19,.24)
-  // Folded cloth, a few books and a speaker.
-  for(const [y,color] of [[.42,0xc9584d],[.45,0xe8ddd2],[.48,0xc9584d]])box(s,r.c(color),0,y,.18,.24,.028,.2,.01)
-  for(const [x,h,color] of [[-.47,.2,0x6b7f88],[-.44,.23,0xb9a27c],[-.405,.19,0x9a5a4a]])box(s,r.c(color),x,.405+h/2,.17,.028,h,.17)
-  box(s,r.c(0x2e2c2e),-.05,1.535,.17,.2,.11,.13,.02);cyl(s,r.c(0x3b393b),.14,1.505,.17,.03,.05)
+  // Everyday things fill it: books, folded clothes, games, plants and a speaker.
+  const pile=(x,y,w,colors,h=.028)=>colors.forEach((color,i)=>box(s,r.c(color),x+(i%2)*.006,y+h*(i+.5),.18,w-(i%3)*.012,h-.003,.2,h>.03?.003:.01))
+  const at=[.043,.403,.763,1.123,1.483]
+  pile(0,at[1],.25,[0xc9584d,0xe8ddd2,0xc9584d,0x8d99a6,0xe3d7bf])
+  books(s,r.c,-.52,at[1],.15,.24,[0x6b7f88,0xb9a27c,0x9a5a4a,0x3f5468,0xd8c9a4,0x54704f])
+  plant(s,r.c,.3,at[1],.17,.15);cyl(s,r.c(0xe9e2d2),.45,at[1]+.05,.2,.032,.1);cyl(s,r.c(0x2b2622),.45,at[1]+.105,.2,.002,.014)
+  books(s,r.c,-.52,at[2],.15,.36,[0x2f4a63,0xc7a25a,0x8d3b34,0xe5dcc8,0x47624a,0x1f2226,0xb5633c,0x7a879a,0xd9cdb2])
+  cyl(s,r.c(0x8a6a3c),-.03,at[2]+.012,.18,.05,.024);ball(s,r.c(0x5b8fa8),-.03,at[2]+.115,.18,.082);ball(s,r.c(0x8fa56e),-.012,at[2]+.128,.194,.07,.06,.066);tube(s,r.c(0x8a6a3c),Array.from({length:9},(_,i)=>[-.03+Math.cos(i*pi/8-pi/2)*.095,at[2]+.115+Math.sin(i*pi/8-pi/2)*.095,.18]),.004)
+  pile(.36,at[2],.27,[0x59708a,0xcdc6b8,0x384a5c,0x9fb0a6,0xdcd5c6,0x59708a])
+  pile(-.35,at[3],.3,[0x9c3a35,0x2f5a7d,0xd3a13e,0x3f6b52],.05)
+  box(s,r.c(0x2a2725),-.05,at[3]+.105,.1,.17,.21,.014).rotation.x=-.1;plane(s,r.image(landscape('#d9e2e4',['#8fa3ac','#7a8f99'],['#5b7280','#87989a'])),-.05,at[3]+.105,.1085,.14,.18).rotation.x=-.1
+  books(s,r.c,.1,at[3],.15,.2,[0x74493a,0xe2d8c2,0x35506b,0xa9874b,0x5e6b57])
+  // Headphones rest on a small box.
+  box(s,r.c(0xb79a72),.42,at[3]+.045,.17,.18,.09,.18,.006)
+  tube(s,r.c(0x1f1f22),Array.from({length:11},(_,i)=>[.42+Math.cos(i*pi/10)*.07,at[3]+.115+Math.sin(i*pi/10)*.085,.17]),.007);for(const e of [-1,1])cyl(s,r.c(0x2b2b2f),.42+e*.068,at[3]+.12,.17,.033,.026).rotation.z=pi/2
+  box(s,r.c(0x2e2c2e),-.05,1.538,.17,.2,.11,.13,.02);cyl(s,r.c(0x3b393b),.14,1.508,.17,.03,.05);plant(s,r.c,-.4,at[4],.17,.24)
+  cushion(s,r.c(0x3b4a63),.38,1.52,.18,.24,.1,.25);slab(s,r.c(0x33415a),.38,1.492,.3,.15,.012,.13,.05)
   block(-5.5,-7.23,1.12,.34)
   const wicker=texture(200,260,(c,w,h)=>{c.fillStyle='#c79f5e';c.fillRect(0,0,w,h);for(let y=0;y<h;y+=9)for(let x=(y%2)*8;x<w;x+=16){c.fillStyle='#e2bd7c';c.fillRect(x,y,10,5)}grain(c,w,h,20)})
-  box(r.g,r.image(wicker),-6.35,.29,-7.2,.38,.58,.32);block(-6.35,-7.2,.38,.32);contact(r.g,-6.35,-7.18,.7,.6)
+  // The hamper stands open, heaped with laundry.
+  const straw=r.image(wicker),rim=r.c(0xb98f4e)
+  for(const e of [-1,1]){
+    box(r.g,straw,-6.35,.28,-7.2+e*.15,.38,.56,.016);box(r.g,straw,-6.35+e*.182,.28,-7.2,.016,.56,.3)
+    box(r.g,rim,-6.35,.565,-7.2+e*.15,.4,.026,.028,.008);box(r.g,rim,-6.35+e*.182,.565,-7.2,.028,.026,.32,.008)
+  }
+  for(const [x,y,z,w,h,d,turn,color] of [[0,.5,0,.35,.2,.28,0,0x4a5a72],[-.07,.6,.04,.24,.13,.2,.5,0xe9e5dc],[.09,.59,-.04,.2,.14,.2,-.4,0x9c3f3a],[.03,.66,.03,.2,.1,.15,.9,0x6f8a7a],[-.1,.63,-.06,.16,.1,.14,-.8,0x2c2e35],[.1,.64,.07,.15,.08,.12,.2,0xc8b48a]])
+    cushion(r.g,r.c(color),-6.35+x,y,-7.2+z,w,h,d).rotation.set(.15*turn,turn,.2*turn)
+  // A shirt sleeve and a towel hang over the edge.
+  for(const [x,w,h,color,lean] of [[-6.42,.15,.23,0xe9e5dc,.06],[-6.25,.11,.16,0x9c3f3a,-.09]]){
+    const cloth=box(r.g,r.c(color),x,.6-h/2,-7.026,w,h,.018,.007);cloth.rotation.z=lean
+    cushion(r.g,r.c(color),x,.592,-7.06,w*1.1,.05,.12)
+  }
+  block(-6.35,-7.2,.42,.36);contact(r.g,-6.35,-7.18,.7,.6)
   // A black nightstand holds a charging cable and a candle in a white cup.
   box(r.g,r.c(0x1f1c20),-6.4,.33,-5.05,.4,.66,.42);box(r.g,r.c(0x2a262b),-6.4,.67,-5.05,.42,.02,.44)
   for(const y of [.2,.48])box(r.g,r.c(0x29252a),-6.4,y,-5.265,.36,.25,.01)
   tube(r.g,r.c(0xf4f3f0),[[-6.33,.685,-4.95],[-6.44,.685,-5],[-6.5,.69,-5.1],[-6.42,.685,-5.17],[-6.35,.692,-5.1],[-6.42,.688,-5.02],[-6.49,.685,-5.16],[-6.4,.685,-5.22]],.004,50)
   cyl(r.g,r.c(0xf3f1ec),-6.3,.725,-5.16,.036,.09);cyl(r.g,r.c(0x9a3a2c),-6.3,.772,-5.16,.032,.012)
   block(-6.4,-5.05,.42,.44);contact(r.g,-6.4,-5.08,.7,.7)
-  // A light desk on hairpin legs, with a small print above it.
-  const d=r.on('w',-5.75)
-  box(d,r.c(0xb9a48c),0,.7,.28,.95,.11,.5,.01)
-  for(const x of [-.42,.42])for(const z of [.08,.48])cyl(d,r.c(0x2a2829),x,.32,z,.009,.65)
-  cyl(d,r.c(0x2a2622),.28,.757,.16,.03,.004);box(d,r.c(0xf4f2ea),-.2,.757,.2,.1,.003,.07).rotation.y=.3;box(d,r.c(0xa8937b),0,.7,.532,.6,.075,.006)
-  block(-7.92,-5.75,.52,.95);contact(d,0,.28,1.3,.9)
-  framed(r,'w',-5.75,1.5,.26,.34,landscape('#ece8dc',['#c9c5b9','#b3b7b5','#dcd6c6'],['#8f938f','#6f7472','#b9b1a0']),0xe9e6dd,.04)
+  // A closet is built out along the wall. Its doors are slid to the right,
+  // toward the window, so the left half stands open.
+  const d=r.on('w',-6.2),wallTone=r.c(0xcac4ba),deep=.58,left=-1.37,right=.78,open=.68,tall=2.04,inner=r.c(0xb5afa5)
+  const long=right-left,mid=(left+right)/2
+  for(const [a,b] of [[left,-open],[open,right]]){box(d,wallTone,(a+b)/2,1.3,deep-.04,b-a,2.6,.08);box(d,r.c(doorTrim),(a+b)/2,.045,deep+.007,b-a,.09,.014)}
+  box(d,wallTone,0,(tall+2.6)/2,deep-.04,open*2,2.6-tall,.08);box(d,wallTone,right-.03,1.3,deep/2,.06,2.6,deep)
+  for(const e of [-1,1])box(d,r.c(doorTrim),e*(open+.03),tall/2+.03,deep+.008,.065,tall+.06,.022)
+  box(d,r.c(doorTrim),0,tall+.033,deep+.008,open*2+.125,.065,.022);box(d,r.c(doorTrim),right+.006,.045,deep/2,.014,.09,deep)
+  plane(d,inner,mid,1.3,.004,long,2.6);plane(d,r.c(0x8e8981),mid,tall+.02,deep/2,long,deep).rotation.x=pi/2
+  box(d,r.c(0xaba9a4),0,tall-.012,deep-.045,open*2,.03,.075);box(d,r.c(0xaba9a4),0,.006,deep-.045,open*2,.012,.075)
+  for(const [x,z] of [[.34,deep-.026],[.3,deep-.064]]){
+    box(d,r.c(0xf0eee8),x,tall/2,z,.68,tall-.04,.028);cyl(d,r.c(0xa39e94),x-.28,1,z+.0145,.027,.004).rotation.x=pi/2
+  }
+  // The high shelf, and the rail of clothes below it.
+  box(d,r.c(0xe4e1d9),mid,1.74,.22,long-.06,.022,.42);cyl(d,r.c(0xb4b1aa),mid,1.63,.27,.013,long-.06).rotation.z=pi/2
+  const wardrobe=[[0x2b3442,.8],[0xe7e3da,.72],[0x7d2f34,.7],[0x5b7391,.74],[0x23252a,.92],[0x8c9a7a,.7],[0xcfc3a8,.76],[0x34506e,.72],[0xb9bcc0,.7],[0x4a3b34,.95],[0xd6d9dd,.72],[0x7b8794,.74],[0xa9583c,.7],[0x2f4a3d,.78]]
+  wardrobe.forEach(([color,drop],i)=>garment(d,r.c,-.9+i*.082,1.63,.27,drop,color,(i*7%5-2)*.05))
+  box(d,r.c(0xb79a72),-.68,1.83,.22,.3,.16,.28,.005);box(d,r.c(0xa88a62),-.68,1.915,.22,.31,.02,.29);
+  ;[0x6a7d92,0xe2dccf,0x8a4a43,0x3e4a58].forEach((color,i)=>box(d,r.c(color),-.29,1.775+i*.04,.22,.3-i*.012,.038,.26,.014))
+  cushion(d,r.c(0xd8d2c6),.12,1.84,.22,.42,.18,.32);box(d,r.c(0x3c4654),.55,1.84,.22,.32,.18,.28,.01)
+  // Shoes and a box are on its floor.
+  for(const [x,color] of [[-.66,0xe8e6e0],[-.42,0x2a2a2d]])for(const e of [-1,1]){cushion(d,r.c(color),x+e*.055,.045,.3,.085,.085,.26);box(d,r.c(color===0x2a2a2d?0xdedbd2:0xbdb8ac),x+e*.055,.012,.3,.08,.022,.255,.008)}
+  box(d,r.c(0x9b7b56),-.12,.09,.26,.3,.17,.24,.004)
+  solids.push([-8.2,-8.2+deep+.02,-6.2-right,-4.83])
+  framed(r,'e',-6.75,1.5,.26,.34,landscape('#ece8dc',['#c9c5b9','#b3b7b5','#dcd6c6'],['#8f938f','#6f7472','#b9b1a0']),0xe9e6dd,.04)
   fan(r,-6.75,-6.2,0x8d8a86,0xc0aa90,{lit:true})
-  leaf(r,-7.28,-4.87,pi*.49,{wide:.72,style:'flat'})
+  leaf(r,-7.28,-4.87,pi*.6,{wide:.72,style:'flat'})
   return r
 }
 function coralRoom(p){
