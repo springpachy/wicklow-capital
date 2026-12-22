@@ -232,28 +232,27 @@ function slidingDoors(p){
 const espresso=timber('#35211c')
 function comicPrint(){
   // An original ink drawing in the style of a comic cover, with sideways
-  // lettering, below the blank strip at the top of the sheet.
+  // lettering. It has the proportions of the mat's opening and fills it.
   return texture(490,700,(c,w,h)=>{
     const ink='#17171a',paper='#eeece6'
     c.fillStyle=paper;c.fillRect(0,0,w,h)
-    const top=170
-    c.save();c.beginPath();c.rect(14,top,w-28,h-top-14);c.clip()
     // Speed lines burst from behind the leaping figure.
     c.fillStyle=ink
     for(let i=0;i<46;i++){
       const a=i/46*2*pi+Math.sin(i*7)*.04,wide=.018+.018*Math.abs(Math.sin(i*3))
-      c.beginPath();c.moveTo(170+70*Math.cos(a),330+70*Math.sin(a))
-      c.lineTo(170+620*Math.cos(a-wide),330+620*Math.sin(a-wide))
-      c.lineTo(170+620*Math.cos(a+wide),330+620*Math.sin(a+wide));c.fill()
+      c.beginPath();c.moveTo(165+80*Math.cos(a),270+80*Math.sin(a))
+      c.lineTo(165+720*Math.cos(a-wide),270+720*Math.sin(a-wide))
+      c.lineTo(165+720*Math.cos(a+wide),270+720*Math.sin(a+wide));c.fill()
     }
     // Halftone dots shade the lower left.
-    for(let y=430;y<h;y+=11)for(let x=14+(y%2)*5;x<250;x+=11){
+    for(let y=430;y<h;y+=11)for(let x=(y%2)*5;x<250;x+=11){
       c.beginPath();c.arc(x,y,1+4*(y-430)/270,0,2*pi);c.fill()
     }
     const stroke=(points,width,color=ink)=>{
       c.strokeStyle=color;c.lineWidth=width;c.lineCap=c.lineJoin='round'
       c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()
     }
+    c.save();c.translate(-30,-110);c.scale(1.15,1.15)
     // Each limb gets a paper outline first so that it reads against the lines.
     const limbs=[[[120,300],[185,345],[205,420]],[[125,300],[70,255],[96,196]],[[135,305],[205,270],[262,222]],
       [[205,415],[150,470],[60,474]],[[205,415],[262,470],[236,560]]]
@@ -263,6 +262,7 @@ function comicPrint(){
     c.fillStyle=ink;c.beginPath();c.arc(142,262,26,0,2*pi);c.fill()
     for(const [x,y] of [[132,258],[150,262]]){c.fillStyle=paper;c.fillRect(x,y,10,4)}
     stroke([[150,322],[188,362],[194,408]],4,paper)
+    c.restore()
     // Sideways title panels fill the upper right.
     const panel=(x,y,pw,ph,text,size,dark)=>{
       c.fillStyle=dark?ink:paper;c.fillRect(x,y,pw,ph)
@@ -271,10 +271,11 @@ function comicPrint(){
       c.fillStyle=dark?paper:ink;c.textAlign='center';c.textBaseline='middle'
       c.font='900 '+size+'px Arial Black, Arial, sans-serif';c.fillText(text,0,0,ph-14);c.restore()
     }
-    panel(396,top+8,76,226,'WICKLOW',46)
-    panel(300,top+8,88,118,'ACE',50,true)
-    panel(300,top+134,88,100,'28',56)
+    panel(402,3,85,330,'WICKLOW',60)
+    panel(306,3,96,176,'ACE',66,true)
+    panel(306,179,96,154,'28',76)
     // A face with a heavy fringe looks out of the lower right.
+    c.save();c.translate(w,h);c.scale(1.2,1.2);c.translate(-w,-h)
     c.fillStyle=ink;c.beginPath();c.moveTo(240,h)
     c.bezierCurveTo(232,480,262,404,362,404);c.bezierCurveTo(466,404,486,500,480,h);c.fill()
     c.fillStyle=paper;c.beginPath();c.moveTo(288,500)
@@ -295,7 +296,6 @@ function comicPrint(){
     c.beginPath();c.moveTo(340,622);c.quadraticCurveTo(358,612,369,618)
     c.quadraticCurveTo(382,612,400,622);c.quadraticCurveTo(370,646,340,622);c.fill()
     c.restore()
-    c.strokeStyle=ink;c.lineWidth=5;c.strokeRect(14,top,w-28,h-top-14)
     grain(c,w,h,10)
   })
 }
