@@ -343,7 +343,8 @@ function farWall(p){
     c.fillStyle=g;c.fillRect(0,0,w,h)
   })
   plane(tv,basic(0xffffff,{map:screen}),0,0,.031,1.207,.681)
-  const shelf=group(p,1.52,0,.28)
+  // Centered between the mantel and the side wall, clear of both.
+  const shelf=group(p,1.73,0,.28)
   for(const s of [-1,1]) box(shelf,walnut,s*.32,1.1,0,.062,2.29,.32).rotation.z=s*.245
   for(let j=0;j<4;j++){
     const y=.27+.43*j
