@@ -236,6 +236,28 @@ function chooseFov(degrees){
   showFov()
   draw()
 }
+// The menu reopens on the tab last used.
+const prefTabs=[$('viewTab'),$('audioTab')]
+function openTab(tab){
+  for(const t of prefTabs){
+    const on=t===tab
+    t.ariaSelected=on
+    t.tabIndex=on?0:-1
+    $(t.getAttribute('aria-controls')).hidden=!on
+  }
+}
+for(const tab of prefTabs){
+  tab.onclick=()=>openTab(tab)
+  tab.onkeydown=e=>{
+    const last=prefTabs.length-1,at=prefTabs.indexOf(tab)
+    const to={ArrowRight:at<last?at+1:0,ArrowLeft:at?at-1:last,Home:0,End:last}[e.key]
+    if(to===undefined)return
+    e.preventDefault()
+    openTab(prefTabs[to])
+    prefTabs[to].focus()
+  }
+}
+openTab(prefTabs[0])
 // Clear the menu out of the way while the slider moves, so the room shows.
 let fovHeld=false, fovTimer
 function previewFov(){
@@ -416,10 +438,11 @@ for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,wa
 function mute(on){
   muted=on
   setVolume()
+  $('muteAll').textContent=muted?'Turn sound on':'Mute all sounds'
   $('sound').ariaLabel=muted?'Enable sound':'Mute sound'
   $('waves').setAttribute('d',muted?'M16 10l5 5m0-5-5 5':'M16 8q4 4 0 8M19 5q7 7 0 14')
 }
-$('sound').onclick=()=>{
+$('sound').onclick=$('muteAll').onclick=()=>{
   mute(!muted)
   chime()
 }

@@ -194,5 +194,8 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #dialog.previewing::backdrop{background:none;backdrop-filter:none}
 #dialog.previewing #form{visibility:hidden}
 #dialog.previewing #fovRow{visibility:visible;background:#18161fee;box-shadow:0 0 0 10px #18161fee}
-#volumes{margin-top:12px;border-top:1px solid #fff3d525}
-#volumes .pref{margin-top:12px}
+#prefTabs{display:flex;gap:4px;margin-bottom:16px;padding:4px;border:1px solid #fff3d525;border-radius:14px}
+#prefTabs button{flex:1;min-height:40px;margin:0;border:0;border-radius:10px;background:none}
+#prefTabs [aria-selected=true]{background:#fff3d51f;color:var(--gold)}
+#audioPrefs .pref{margin-bottom:12px}
+#muteAll{min-height:40px;margin-top:0;font-size:13px}

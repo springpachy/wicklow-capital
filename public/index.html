@@ -60,13 +60,19 @@
     </details>
     <section id="prefs" aria-labelledby="prefsTitle" hidden>
       <h2 id="prefsTitle">Settings</h2>
-      <div id="fovRow" class="pref">
-        <label for="fov">Default field of view</label><output id="fovValue" for="fov"></output>
-        <input id="fov" type="range" min="50" max="100" step="1">
-        <button type="button" id="zoomReset">Reset zoom to this default</button>
-        <button type="button" id="fovReset">Use the game's default</button>
+      <div id="prefTabs" role="tablist" aria-labelledby="prefsTitle">
+        <button type="button" role="tab" id="viewTab" aria-controls="viewPrefs">View</button>
+        <button type="button" role="tab" id="audioTab" aria-controls="audioPrefs">Audio</button>
       </div>
-      <div id="volumes" role="group" aria-label="Sound volume">
+      <div id="viewPrefs" role="tabpanel" aria-labelledby="viewTab">
+        <div id="fovRow" class="pref">
+          <label for="fov">Default field of view</label><output id="fovValue" for="fov"></output>
+          <input id="fov" type="range" min="50" max="100" step="1">
+          <button type="button" id="zoomReset">Reset zoom to this default</button>
+          <button type="button" id="fovReset">Use the game's default</button>
+        </div>
+      </div>
+      <div id="audioPrefs" role="tabpanel" aria-labelledby="audioTab" hidden>
         <div class="pref">
           <label for="fireVolume">Fire crackle</label><output id="fireLevel" for="fireVolume"></output>
           <input id="fireVolume" type="range" min="0" max="100" step="1">
@@ -79,6 +85,7 @@
           <label for="chimeVolume">Your-turn chime</label><output id="chimeLevel" for="chimeVolume"></output>
           <input id="chimeVolume" type="range" min="0" max="100" step="1">
         </div>
+        <button type="button" id="muteAll">Mute all sounds</button>
       </div>
     </section>
     <label id="buyRow">Buy-in in play dollars<input id="buy" type="number" min="0.01" step="0.01" inputmode="decimal" value="20" required></label>
