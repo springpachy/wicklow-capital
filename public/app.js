@@ -250,8 +250,8 @@ function crackle(data,rate){
       data[(at+i)%n]+=last*size*Math.exp(-i/length)*Math.min(1,i/6)
     }
   }
-  for(let t=0;t<n/rate;t+=-Math.log(1-Math.random())/9)pop(Math.floor(t*rate),.08+Math.random()**3*.45,rate*(.0008+Math.random()*.0025))
-  for(let t=1;t<n/rate;t+=1.2+Math.random()*2.6)pop(Math.floor(t*rate),.7+Math.random()*.4,rate*(.004+Math.random()*.005))
+  for(let t=0;t<n/rate;t+=-Math.log(1-Math.random())/9)pop(Math.floor(t*rate),.06+Math.random()**3*.3,rate*(.0008+Math.random()*.0025))
+  for(let t=1;t<n/rate;t+=1.2+Math.random()*2.6)pop(Math.floor(t*rate),.28+Math.random()*.17,rate*(.004+Math.random()*.005))
 }
 function wakeSound(){
   if(!audio){
@@ -264,7 +264,7 @@ function wakeSound(){
     const fire=audio.createBufferSource(),level=audio.createGain()
     fire.buffer=noise(14,crackle);fire.loop=true
     level.gain.setValueAtTime(0,audio.currentTime)
-    level.gain.linearRampToValueAtTime(.6,audio.currentTime+1.5)
+    level.gain.linearRampToValueAtTime(.12,audio.currentTime+1.5)
     fire.connect(level).connect(mix);fire.start()
     setVolume()
   }
