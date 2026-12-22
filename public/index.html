@@ -52,6 +52,11 @@
     <p id="desc"></p>
     <label id="nameRow">Your name<input id="name" maxlength="16" required placeholder="Enter a name" autocomplete="nickname"></label>
     <div id="legend"></div>
+    <details id="shuffleInfo" hidden>
+      <summary id="shuffleTitle"></summary>
+      <div id="shuffleDetail"></div>
+      <code id="frameHash"></code>
+    </details>
     <label id="buyRow">Buy-in in play dollars<input id="buy" type="number" min="0.01" step="0.01" inputmode="decimal" value="20" required></label>
     <input id="link" readonly aria-label="Invite link" hidden>
     <button class="gold" id="primary"></button>

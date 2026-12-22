@@ -19,6 +19,25 @@ Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open 
 - Blinds stay at 10¢ / 20¢. The cream chips are worth 10¢, pink 25¢, blue $1 and purple $5. Stack totals include leftover cents and the display caps each physical pile at 20 chips. Raise amounts are totals for the current round.
 - Refresh the original tab to reconnect. After closing the tab, reopen the invite in the same browser profile and choose **Resume last seat**. A disconnected player checks or folds after 15 seconds on their turn when other players remain connected.
 
+## How the shuffle works
+
+Open **Table menu** and expand the hand number to see which inputs the server used. Two hands can share a frame fingerprint and still have independent shuffles. The fingerprint describes the images only. It cannot prove what deck the server chose or whether the server ran this code.
+
+While players are connected, the Node server polls six cameras across four time zones. Different daylight hours help keep the images varied. A dark frame is safe to use because the shuffle gets its private randomness from the server.
+
+- Three [USGS cameras at Kīlauea, Hawaii](https://www.usgs.gov/volcanoes/kilauea/summit-webcams) include a thermal view.
+- The [Hong Kong Observatory](https://www.hko.gov.hk/en/wxinfo/ts/webcam/HKO_photo.htm) supplies a weather image.
+- [Fintraffic / Digitraffic](https://www.digitraffic.fi/en/road-traffic/) supplies the Pakila road camera in Helsinki, Finland (C0151301).
+- [GeoNet](https://www.geonet.org.nz/data/types/camera) supplies the north view of Mount Ruapehu, New Zealand.
+
+One cache serves all rooms. Requests have a six-second timeout and a 2 MiB limit per image. Only SHA-256 digests and expiry information stay in the cache. Unchanged responses cannot extend a frame's 20-minute lifetime. On startup, or when all frames expire, play continues immediately with server randomness alone. Set `WICKLOW_CAMERAS=off` before starting the server to disable all camera requests.
+
+Fisher–Yates fills the deck from the end. It chooses one of 52 cards for the last position, then one of the remaining 51 for the next position. After 51 swaps, the last remaining card is already in place.
+
+For each hand, [shuffle.js](shuffle.js) combines the camera IDs and SHA-256 image hashes into one SHA-512 digest. With no cameras, it hashes an empty list. The server uses 32 fresh secret bytes from [Node crypto.randomBytes](https://nodejs.org/api/crypto.html#cryptorandombytessize-callback) as the HMAC-SHA-256 key and computes the HMAC over a version label and the full camera digest. The result is the AES-256 key for this hand. A fresh 16-byte initial counter starts the AES-256-CTR stream. Only the camera names and a short fingerprint of the public camera digest appear in the shuffle details.
+
+The shuffle reads 32 bytes at a time from the same stream. With 52 cards left, it accepts byte values 0 through 207 and rejects 208 through 255. Each index has exactly four accepted values after taking the remainder modulo 52. For each subsequent step the cutoff changes to the largest multiple of the remaining card count less than or equal to 256. Rejected bytes consume more stream output as needed. If the server cannot generate private randomness, the deal fails.
+
 ## Settle a session
 
 Open **Ledger** in the top bar at any time. Each player's net combines completed Hold’em and PLO hands. During a hand, the stack and committed amounts together account for that player's balance.

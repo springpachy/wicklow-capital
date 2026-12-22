@@ -1,3 +1,4 @@
+import {watchCameras} from './cameras.js'
 import {save,restore} from './storage.js'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -27,6 +28,7 @@ const server = http.createServer(async (req,res)=>{
 
 const rooms = new Map()
 const wss = new WebSocketServer({server,maxPayload:1024})
+watchCameras(wss)
 function send(ws,data) {
   if (ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify(data))
 }

@@ -1,5 +1,5 @@
 import {Ledger} from './ledger.js'
-import { randomInt } from 'node:crypto'
+import {shuffle} from './shuffle.js'
 import solver from 'pokersolver'
 
 import { BUY_IN, SMALL, BIG, ANTE, money, validAmount } from './public/stakes.js'
@@ -20,15 +20,6 @@ export const seats = 8
 export const player = (name, bot = false, stack = BUY_IN) => ({
   name, bot, online: true, stack, cards: [], bet: 0, paid: 0, folded: false
 })
-
-function shuffle() {
-  const deck = [...'23456789TJQKA'].flatMap(r => [...'shcd'].map(s => r+s))
-  for (let i = deck.length-1; i; i--) {
-    const j = randomInt(i+1)
-    ;[deck[i],deck[j]] = [deck[j],deck[i]]
-  }
-  return deck
-}
 
 export class Game {
   ledger = new Ledger()
@@ -71,13 +62,15 @@ export class Game {
   deal() {
     const ready=p=>p?.online && (p.stack>0 || p.bot)
     if(this.ledger.closed || this.playing || this.players.filter(ready).length<2)return false
+    const {deck,source}=shuffle()
     this.dealer=this.next(this.dealer,ready)
     if(this.zyn<0)this.zyn=this.next(this.dealer,ready,-1)
     else if(!ready(this.players[this.zyn]))this.zyn=this.next(this.zyn,ready,-1)
     const hit=this.dealer===this.zyn
     this.trigger=hit ? (this.queued?'ZYN + suited flop':'ZYN') : this.queued?'Suited flop':''
     this.queued=false
-    this.deck=shuffle()
+    this.deck=deck
+    this.shuffleSource=source
     this.board=[]
     this.second=[]
     this.street='Pre-flop'
@@ -221,7 +214,7 @@ export class Game {
 
   view(you){
     const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger}=this
-    return {you,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
+    return {you,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
       players:this.players.map((p,i)=>p && ({
         name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,
         cards:i===you || (street==='Showdown' && !p.folded) ? p.cards : p.cards.map(()=>null)

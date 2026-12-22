@@ -12,6 +12,8 @@ Updated December 22, 2026
 
 ## Gameplay
 
+- The local Fisher–Yates shuffle mixes snapshots from up to six cameras in Hawaii, Hong Kong, Finland and New Zealand with fresh server randomness in Hold’em and PLO. Each hand uses a fresh AES-256-CTR stream and rejection sampling for the 51 swaps. The table menu identifies each hand’s image sources. The shuffle also works offline. See [how the shuffle works](README.md#how-the-shuffle-works).
+
 - Private invite links, practice bots, seat recovery and server-side dealing. Only the owner receives their hidden cards before showdown.
 - No-limit Hold’em with 10¢ / 20¢ blinds. Players can choose individual play-money buy-ins and buy back in after busting. The default is $20. Cream, pink, blue and purple chips are worth 10¢, 25¢, $1 and $5.
 - Two triggers for double-board pot-limit Omaha. A same-suit Hold’em flop queues the next hand. When the dealer reaches the green ZYN marker, that deal is a bomb pot and ZYN moves one occupied seat counterclockwise afterward.

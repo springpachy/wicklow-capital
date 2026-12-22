@@ -154,3 +154,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
   #player{bottom:117px}
   #raiseBox{bottom:99px;z-index:1}
 }
+#shuffleInfo{margin:14px 0;border-block:1px solid #fff3d525;text-align:left;font-size:14px;line-height:1.5}
+#shuffleTitle{cursor:pointer;color:var(--gold);padding:11px 0}
+#shuffleDetail{color:#d6cfd1;margin-bottom:10px}
+#frameHash:not(:empty){display:block;font-size:12px;margin-bottom:12px;user-select:text;overflow-wrap:anywhere}

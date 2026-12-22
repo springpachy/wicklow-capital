@@ -201,7 +201,23 @@ function controls(g){
   }
   $('status').textContent=status
 }
+function showShuffle(g){
+  const source=g.shuffleSource
+  const cams=source?.cameras || []
+  const hawaii=cams.filter(id=>id.endsWith('cam'))
+  const locations=cams.filter(id=>!id.endsWith('cam'))
+  if(hawaii.length)locations.unshift('Kīlauea, Hawaii ('+hawaii.join(', ')+')')
+  const count=cams.length+(cams.length===1?' camera':' cameras')
+  $('shuffleTitle').textContent=!g.number?'How cards are shuffled':
+    'Hand '+g.number+' · '+(!source?'Shuffle details unavailable':cams.length?count+' + server':'Server randomness')
+  $('shuffleDetail').textContent=cams.length
+    ? locations.join(' · ')+'. Each hand gets fresh random picks, even when the images repeat.'
+    : 'The server uses fresh random picks to shuffle all 52 cards. Recent webcam snapshots from around the world are mixed in when available.'
+  $('frameHash').textContent=cams.length?'Frame fingerprint · '+source.fingerprint:''
+}
+
 function show(g){
+  showShuffle(g)
   if(state?.room!==g.room)center()
   if(g.turn===g.you && state?.turn!==g.you)chime()
   state=g
@@ -260,6 +276,8 @@ function show(g){
 const dialog=$('dialog')
 function modal(title,desc,primary,submit,opts={}){
   const menu=title==='Table menu'
+  $('shuffleInfo').hidden=!menu
+  $('shuffleInfo').open=false
   $('corner').hidden=!menu
   $('bombPractice').hidden=!menu || !!room
   $('buyRow').hidden=!opts.buy
