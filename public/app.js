@@ -2,12 +2,13 @@ import {sessionBook} from './book.js'
 import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
-import {buildRoom,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
+import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
+import {buildRoom,kitchenDoorway,outdoors,farRooms,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
 import {buildTable,syncTable,seats,angle} from './table.js'
 
 const $=id=>document.getElementById(id)
 const canvas=$('view')
-const camera=new T.PerspectiveCamera(54,1,.02,18)
+const camera=new T.PerspectiveCamera(54,1,.02,26)
 const renderer=new T.WebGLRenderer({canvas,antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -17,6 +18,9 @@ buildTable()
 
 let overview=false, glide
 let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
+// Roaming is walking around the house, with the seat at the table kept. Touring
+// is the same before joining, so there is no seat yet.
+let roaming=false, touring=false, seatZoom=1, stepped=0, place3d, awayUntil=0
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
 const ledger=sessionBook(send)
 const seatKey=code=>'wicklow-seat-'+code
@@ -75,6 +79,12 @@ function onDoor(e){
   const own=o=>o===laundryOpening || o.parent===laundryHinge
   return !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
 }
+// The kitchen doorway leads out of the poker room, and back to the table.
+function onDoorway(e){
+  pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+  const hit=pointer.intersectObject(kitchenDoorway)[0]
+  return !!hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && object!==laundryOpening && !object.material.transparent)
+}
 function slapDoor(e){
   doorShut=!doorShut
   lastSlap={x:e.clientX,y:e.clientY}
@@ -111,7 +121,7 @@ let flicker
 burn(2)
 function keepBurning(){
   sight.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  if(flicker || still.matches || !sight.intersectsBox(hearth))return
+  if(flicker || still.matches || (roaming && !['Kitchen','Dining and living room'].includes(place3d)) || !sight.intersectsBox(hearth))return
   flicker=setTimeout(()=>{flicker=null;draw()},45)
 }
 function render(){
@@ -120,7 +130,13 @@ function render(){
   if(!still.matches)burn(performance.now()/1000%3600)
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
-  if(overview){
+  outdoors.visible=!roaming || place3d==='Kitchen' || place3d===undefined
+  for(const far of farRooms)far.visible=!outdoors.visible
+  if(roaming){
+    walkOn()
+    camera.position.set(-walker.x,walker.eye,2.8-walker.z)
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+  }else if(overview){
     // From the fireplace/window corner looking diagonally toward the side wall.
     camera.position.set(narrow?1.94:1.44,2.38,narrow?-1.88:-1.18)
     camera.rotation.set(-.534+pitch,(narrow?2.31:2.46)+yaw,0,'YXZ')
@@ -131,6 +147,12 @@ function render(){
   }
   camera.updateMatrixWorld()
   renderer.render(scene,camera)
+  if(roaming){
+    showDoorway()
+    if(swing)draw()
+    keepBurning()
+    return
+  }
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
     const index=(i-state.you+8)%8
@@ -176,7 +198,7 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>{
   if(!drag){
-    canvas.style.cursor=onDoor(e)?'pointer':''
+    canvas.style.cursor=onDoor(e) || onDoorway(e)?'pointer':''
     return
   }
   // Once the pointer has moved this far, it's a look around and not a click.
@@ -187,12 +209,15 @@ canvas.onpointermove=e=>{
   // Turn less per pixel when zoomed in, so the view stays easy to aim.
   const turn=Math.min(1,zoom)
   yaw=drag[2]+(e.clientX-drag[0])*.005*turn
-  pitch=Math.min(1.36,Math.max(-.91,drag[3]+(e.clientY-drag[1])*.004*turn))
-  $('reset').hidden=false
+  pitch=Math.min(roaming?1.3:1.36,Math.max(roaming?-1.3:-.91,drag[3]+(e.clientY-drag[1])*.004*turn))
+  if(!roaming)$('reset').hidden=false
   draw()
 }
 canvas.onpointerup=e=>{
-  if(press && e.button===0 && onDoor(e))slapDoor(e)
+  if(press && e.button===0){
+    if(onDoor(e))slapDoor(e)
+    else if(onDoorway(e))roaming?sitDown():getUp()
+  }
   press=null
 }
 canvas.onlostpointercapture=()=>drag=press=null
@@ -220,6 +245,136 @@ function changeView(wide){
   draw()
 }
 function center(){changeView(false)}
+
+// Walking around the house. The poker room itself is only for sitting: its
+// doorway, or the Return to seat button, puts the player back in their chair.
+const touch=matchMedia('(pointer: coarse)')
+function blink(){
+  if(!still.matches)$('fade').animate([{opacity:1},{opacity:1,offset:.25},{opacity:0}],{duration:420,easing:'ease-out'})
+}
+function setRoaming(on){
+  if(roaming===on)return
+  roaming=on
+  startWalk()
+  stepped=0
+  if(on){seatZoom=zoom;zoom=1}
+  else zoom=seatZoom
+  setFov()
+  changeView(false)
+  // Facing away from the poker room, into the kitchen.
+  if(on)yaw=Math.PI-.35
+  place3d=on?'Kitchen':undefined
+  document.body.classList.toggle('roaming',on)
+  $('walk').hidden=$('stick').hidden=!on
+  $('stick').hidden=!on || !touch.matches
+  $('doorway').hidden=true
+  $('roam').hidden=on
+  canvas.style.cursor=''
+  canvas.ariaLabel=on?'The house. Drag to look around. Use the W, A, S and D keys or the arrow keys to walk.':'Poker room. Drag to look around, scroll to zoom.'
+  setLevel('fire')
+  if(on){
+    $('walkHint').hidden=false
+    $('walkHint').textContent=touch.matches?'Use the stick to walk and drag to look.':'Walk with W A S D or the arrow keys. Drag to look.'
+    $('roomName').textContent=place3d
+    walkNote()
+  }
+  blink()
+}
+function getUp(){
+  if(roaming || state?.ledger.closed)return
+  send('away',{away:true})
+  setRoaming(true)
+  canvas.focus({preventScroll:true})
+}
+function sitDown(){
+  if(!state){joinTable();return}
+  send('away',{away:false})
+  setRoaming(false)
+}
+function walkOn(){
+  const now=performance.now(),seconds=stepped?Math.min(.1,(now-stepped)/1000):1/60
+  const {turn,moving}=step(seconds,yaw)
+  stepped=moving?now:0
+  yaw+=turn
+  // Turning by key during a drag carries on from the new angle.
+  if(drag)drag[2]+=turn
+  const name=roomAt()
+  if(name && name!==place3d){
+    place3d=name
+    $('roomName').textContent=name
+    setLevel('fire')
+  }
+  if(moving){
+    if(Math.hypot(walker.x,walker.z+1.15)>2)$('walkHint').hidden=true
+    draw()
+  }
+}
+// The buttons float in the doorway while it's in view and nothing covers it.
+const fridge=[-1.65,-.69,-1,0]
+function showDoorway(){
+  const v=new T.Vector3(0,1.42,2.86).project(camera)
+  let seen=place3d==='Kitchen' && v.z<1 && Math.abs(v.x)<.95 && Math.abs(v.y)<.8
+  for(let i=0;seen && i<=20;i++){
+    const x=walker.x*i/20,z=-.1+(walker.z+.1)*i/20
+    seen=!(x>fridge[0] && x<fridge[1] && z>fridge[2] && z<fridge[3])
+  }
+  $('doorway').hidden=!seen
+  if(!seen)return
+  $('enter').textContent=state?'Sit down':'Take a seat'
+  $('pick').hidden=!state || !!state.ledger.closed
+  $('doorway').style.left=Math.max(105,Math.min(innerWidth-105,(v.x+1)*innerWidth/2))+'px'
+  $('doorway').style.top=(1-v.y)*50+'%'
+}
+function walkNote(){
+  if(!roaming)return
+  const me=state?.players[state.you],turn=!!me && state.turn===state.you
+  const left=Math.max(0,Math.ceil((awayUntil-performance.now())/1000))
+  $('walk').classList.toggle('playing',turn)
+  $('sit').textContent=me?'Return to seat':'Take a seat'
+  $('walkNote').textContent=!me?'You haven’t joined the table yet.':
+    state.ledger.closed?'The session is closed.':
+    turn?state.room?`It’s your turn. You’ll ${state.options.call?'fold':'check'} in ${left}s.`:'It’s your turn. The table is waiting for you.':
+    state.turn>=0 && me.cards.length && !me.folded?'You’re still in this hand.':
+    'Your seat and chips are kept. You sit out new hands until you’re back.'
+}
+setInterval(()=>{if(roaming && awayUntil)walkNote()},500)
+$('roam').onclick=getUp
+$('getUp').onclick=()=>{dialog.close();getUp()}
+$('sit').onclick=$('enter').onclick=sitDown
+$('pick').onclick=()=>{
+  halt()
+  seatPlan()
+  $('seatMap').showModal()
+}
+const busy=()=>!roaming || !!document.querySelector('dialog[open]')
+addEventListener('keydown',e=>{
+  if(busy() || e.ctrlKey || e.metaKey || e.altKey)return
+  if(e.code==='KeyE' && !$('doorway').hidden){sitDown();return}
+  if(!pressKey(e.code,true))return
+  e.preventDefault()
+  draw()
+})
+addEventListener('keyup',e=>pressKey(e.code,false))
+addEventListener('blur',halt)
+$('stick').onpointerdown=e=>{
+  $('stick').setPointerCapture(e.pointerId)
+  moveStick(e)
+}
+function moveStick(e){
+  if(!$('stick').hasPointerCapture(e.pointerId))return
+  const box=$('stick').getBoundingClientRect(),reach=box.width/2-18
+  let x=(e.clientX-box.left-box.width/2)/reach,y=(e.clientY-box.top-box.height/2)/reach
+  const long=Math.max(1,Math.hypot(x,y))
+  x/=long;y/=long
+  stick.x=Math.abs(x)<.12?0:x;stick.y=Math.abs(y)<.12?0:-y
+  $('stick').firstChild.style.transform=`translate(${x*reach}px,${y*reach}px)`
+  draw()
+}
+$('stick').onpointermove=moveStick
+$('stick').onlostpointercapture=()=>{
+  stick.x=stick.y=0
+  $('stick').firstChild.style.transform=''
+}
 function showFov(){
   $('fov').value=Math.round(baseFov())
   $('fovValue').textContent=$('fov').value+'°'
@@ -308,7 +463,9 @@ for(const kind in levels){
 // The fire only plays while the game is the window in use. The others still play
 // in the background, so a player hears that it's their turn.
 let focused=document.hasFocus()
-const loudness=kind=>kind==='fire' && (!focused || document.hidden)?0:levels[kind]/50
+// Away from the poker room the fire fades with distance.
+const heard=()=>!roaming?1:place3d==='Kitchen'?.4:place3d==='Dining and living room'?.12:0
+const loudness=kind=>kind==='fire' && (!focused || document.hidden)?0:levels[kind]/50*(kind==='fire'?heard():1)
 function noise(seconds,shape){
   const buffer=audio.createBuffer(1,Math.round(seconds*audio.sampleRate),audio.sampleRate)
   shape(buffer.getChannelData(0),audio.sampleRate)
@@ -494,14 +651,14 @@ function controls(g){
   }
   const online=g.players.filter(p=>p?.online).length
   const me=g.players[g.you]
-  const funded=g.players.filter(p=>p?.online && (p.stack || (!g.room && p!==me))).length
+  const funded=g.players.filter(p=>p?.online && !p.away && (p.stack || (!g.room && p!==me))).length
   const busted=!me.stack && (g.turn<0 || !me.cards.length)
   let status=g.street+'  ·  '
   if(g.turn<0){
     status=g.result || online+' of 8 seated'
     if(busted)action('Buy back in',rebuy,true)
     else if(online<2) action('Invite friends',invite,true)
-    else if(funded<2)status+=' · Waiting for buy-in'
+    else if(funded<2)status+=g.players.some(p=>p?.online && p.away)?' · Waiting for players to sit down':' · Waiting for buy-in'
     else action(g.number?'Next hand':'Deal cards',()=>send('deal'),true)
   }else if(g.you!==g.turn){
     status+=g.players[g.turn].name+' to act'
@@ -562,12 +719,18 @@ function showShuffle(g){
 
 function show(g){
   showShuffle(g)
-  if(state?.room!==g.room)center()
+  if(state?.room!==g.room || touring){
+    touring=false
+    setRoaming(false)
+    center()
+  }
   if(g.turn===g.you && state?.turn!==g.you)chime()
-  if(state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(!roaming && state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     glide={from:seatAngle(),start:performance.now()}
   }
   state=g
+  awayUntil=g.awayMs===undefined?0:performance.now()+g.awayMs
+  walkNote()
   if(g.room){
     sessionStorage.setItem(seatKey(g.room),token)
     localStorage.setItem(seatKey(g.room),token)
@@ -603,7 +766,7 @@ function show(g){
     const tag=el('div',undefined,'tag'+(i===g.turn?' playing':''))
     const avatar=el('div',[...p.name][0].toUpperCase(),'avatar')
     avatar.style.setProperty('--tint',['#84483e','#50556f','#536a68','#786043'][(i+Math.floor(i/2))%4])
-    let desc=p.online?pretty(p.stack):'Away'
+    let desc=!p.online?'Away':p.away?'In the house':pretty(p.stack)
     if(p.folded) desc='Folded'
     else if(p.bet) desc+=' · '+money(p.bet)+' in'
     const detail=el('div',p.name)
@@ -627,7 +790,9 @@ function modal(title,desc,primary,submit,opts={}){
   const menu=title==='Table menu'
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
-  $('corner').hidden=!menu
+  $('corner').hidden=!menu || roaming
+  $('getUp').hidden=!menu || roaming || !state || !!state.ledger.closed
+  $('tour').hidden=!opts.tour
   $('prefs').hidden=!menu
   openTab($('viewTab'))
   showFov()
@@ -678,7 +843,7 @@ function practice(bomb=false){
   send('practice',{token,name:'You',buyIn,bomb:bomb===true})
 }
 $('close').onclick=()=>dialog.close()
-dialog.onclose=()=>{if(!state && socket.readyState===1)practice()}
+dialog.onclose=()=>{if(!state && !touring && socket.readyState===1)practice()}
 function invite(){
   if(room){
     const local=['127.0.0.1','localhost'].includes(location.hostname)
@@ -692,11 +857,13 @@ function invite(){
 }
 $('invite').onclick=invite
 function freshPractice(bomb){
-  modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against three computer players at 10¢ / 20¢.', 'Start practice',()=>practice(bomb),{buy:true})
+  modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against three computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb)},{buy:true})
 }
 $('bombPractice').onclick=()=>freshPractice(true)
-$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.','Center view',()=>{
-  center();dialog.close()
+$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'Center view',()=>{
+  dialog.close()
+  if(roaming)sitDown()
+  else center()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
 function seatPlan(){
   const {players,you,turn}=state
@@ -717,14 +884,17 @@ function seatPlan(){
     if(note)b.append(el('small',note))
     b.style.left=`calc(50% - var(--r)*${Math.sin(turnTo).toFixed(4)})`
     b.style.top=`calc(50% + var(--r)*${Math.cos(turnTo).toFixed(4)})`
-    b.disabled=!free && !(i===mine && turn<0)
+    b.disabled=!free && !(i===mine && turn<0) && !(roaming && i===you)
     b.onclick=()=>{
-      send('seat',{to:i})
+      if(i!==you)send('seat',{to:i})
       $('seatMap').close()
+      if(roaming)sitDown()
     }
     $('seatPlan').append(b)
   })
-  $('seatHint').textContent=!open?'Every other seat is taken right now.':
+  $('seatTitle').textContent=roaming?'Choose a seat':'Switch seat'
+  $('seatHint').textContent=!open?'Every other seat is taken right now.':roaming?
+    turn<0?'Sit in your own seat, or tap an open one to take it.':'Sit in your own seat. If you tap an open one, you move there when the next hand is dealt.':
     turn<0?'Tap an open seat to move there now.':'Tap an open seat. You will move when the next hand is dealt.'
 }
 $('switchSeat').onclick=()=>{
@@ -734,19 +904,29 @@ $('switchSeat').onclick=()=>{
 }
 $('seatClose').onclick=()=>$('seatMap').close()
 $('stay').onclick=()=>send('seat',{to:state.you})
+function joinTable(){
+  halt()
+  const savedSeat=localStorage.getItem(seatKey(room))
+  modal('Take a seat','Choose your play stack. Blinds are 10¢ / 20¢ and bomb pots cost 50¢ each.','Join table',()=>send('join',{room,name,token,buyIn}),{
+    name:true,buy:true,tour:!touring,other:savedSeat?'Resume last seat':'',
+    run:()=>{token=savedSeat;send('join',{room,name,token,buyIn,resume:true})}
+  })
+}
+// Anyone with a table's link can see the house before choosing a name and a stack.
+$('tour').onclick=()=>{
+  touring=true
+  dialog.close()
+  setRoaming(true)
+}
 function connect(){
   socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)
   socket.onopen=()=>{
     $('toast').textContent=''
     if(!room) practice()
     else if(sessionStorage.getItem(seatKey(room)))send('join',{room,name,token,buyIn,resume:true})
-    else {
-      const savedSeat=localStorage.getItem(seatKey(room))
-      modal('Take a seat','Choose your play stack. Blinds are 10¢ / 20¢ and bomb pots cost 50¢ each.','Join table',()=>send('join',{room,name,token,buyIn}),{
-        name:true,buy:true,other:savedSeat?'Resume last seat':'',
-        run:()=>{token=savedSeat;send('join',{room,name,token,buyIn,resume:true})}
-      })
-    }
+    else if(!touring)joinTable()
+    // Someone who lost the connection while walking around is still walking.
+    if(roaming && state)send('away',{away:true})
   }
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)

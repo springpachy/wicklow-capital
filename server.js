@@ -8,7 +8,7 @@ import {Game, player, practice} from './game.js'
 
 import {BUY_IN, validAmount} from './public/stakes.js'
 
-const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','table.js','model.js'].map(f=>['/'+f,'public/'+f]))
+const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','house.js','walk.js','table.js','model.js'].map(f=>['/'+f,'public/'+f]))
 for (const f of ['three.module.js','three.core.js']) files.set('/'+f,'node_modules/three/build/'+f)
 files.set('/rounded.js','node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js')
 for (const f of ['dm-sans','cormorant-garamond']) {
@@ -33,13 +33,27 @@ function send(ws,data) {
   if (ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify(data))
 }
 
+// A player who is walking around the house gets this long to come back when it's
+// their turn. Practice waits, since nobody else is held up.
+const awayLimit=30000
+const awayTurns=new WeakMap()
+function awayTime(g){
+  const p=g.players[g.turn]
+  if(!g.code || !p?.online || !p.away){awayTurns.delete(g);return undefined}
+  // Other updates during the same turn don't restart the clock.
+  const turn=[g.number,g.turn,g.board.length,g.price,p.paid].join()
+  if(awayTurns.get(g)?.turn!==turn)awayTurns.set(g,{turn,until:Date.now()+awayLimit})
+  return Math.max(0,awayTurns.get(g).until-Date.now())
+}
+
 function update(g) {
   clearTimeout(g.timer)
+  const awayMs=awayTime(g)
   const saved=g.code?save(g):true
   g.players.forEach((p,i)=>{
     if (!p?.socket) return
     p.socket.seat=i
-    send(p.socket,{...g.view(i),room:g.code || '',saved})
+    send(p.socket,{...g.view(i),room:g.code || '',saved,...(i===g.turn && awayMs!==undefined?{awayMs}:{})})
   })
   const p = g.players[g.turn]
   if (p?.bot) {
@@ -50,11 +64,11 @@ function update(g) {
       g.act(g.turn,action,min)
       update(g)
     },650)
-  } else if (p && !p.online) {
+  } else if (p && (!p.online || awayMs!==undefined)) {
     g.timer = setTimeout(()=>{
       g.act(g.turn,g.options(g.turn).call?'fold':'call')
       update(g)
-    },15000)
+    },p.online?awayMs:15000)
   }
 }
 
@@ -119,7 +133,7 @@ function join(ws,msg) {
     p.socket.game=null
     p.socket.close(4001,'Seat resumed')
   }
-  Object.assign(p,{online:true,socket:ws,token})
+  Object.assign(p,{online:true,away:false,socket:ws,token})
   g.ledger.enroll(p)
   update(g)
 }
@@ -150,6 +164,11 @@ wss.on('connection',ws=>{
       return
     }
     if(g.ledger.closed)return
+    if(msg.type==='away'){
+      g.players[ws.seat].away=msg.away===true
+      update(g)
+      return
+    }
     if(msg.type==='rebuy'){
       if(g.rebuy(ws.seat,msg.buyIn))update(g)
       return

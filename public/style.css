@@ -200,3 +200,28 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #dialog.audioOpen :is(#primary,#bombPractice,#switchSeat,#corner,#other){display:none}
 #audioPrefs .pref{margin-bottom:12px}
 #muteAll{min-height:40px;margin-top:0;font-size:13px}
+/* Walking around the house */
+.roaming :is(#labels,#pot,footer,#boardReadout){display:none}
+#fade{position:fixed;inset:0;background:#0b0810;opacity:0;pointer-events:none;z-index:3}
+#walk{position:fixed;left:50%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;gap:22px;max-width:94vw;padding:12px 14px 12px 22px;border:1px solid #fbe1b833;border-radius:20px;background:#100e17e0;box-shadow:0 4px 15px #08031145}
+#walk b,#walk span,#walk small{display:block}
+#walk b{font:24px/1.1 Wicklow,Georgia;color:var(--gold)}
+#walk span{font-size:14px;line-height:1.4;margin-top:3px}
+#walk small{font-size:13px;color:#d6cfd1;margin-top:3px}
+#walk.playing{border-color:var(--gold);box-shadow:0 0 18px #ffcd8566}
+#doorway{position:fixed;transform:translate(-50%,-50%);display:grid;gap:8px;justify-items:center}
+#doorway button{min-height:40px;font-size:15px}
+#doorway #pick{min-height:34px;font-size:13px}
+#stick{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:150px;width:116px;height:116px;border-radius:50%;background:#100e1799;border:1px solid #fbe1b855;touch-action:none}
+#stick i{position:absolute;left:calc(50% - 25px);top:calc(50% - 25px);width:50px;height:50px;border-radius:50%;background:#f0c77ccc;box-shadow:0 3px 10px #0006}
+@media(max-width:700px) and (orientation:portrait){
+  #walk{width:94vw;justify-content:space-between;gap:12px;padding:10px 10px 10px 16px;bottom:18px}
+  #walk b{font-size:20px}
+  #walk span{font-size:13px}
+  #walk button{padding:0 14px;font-size:14px}
+}
+@media(max-height:510px){
+  #walk{bottom:8px;padding:6px 8px 6px 16px}
+  #walk b{font-size:18px}#walk span,#walk small{font-size:12px;margin:0}
+  #stick{bottom:72px}
+}
