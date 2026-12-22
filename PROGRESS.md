@@ -1,8 +1,8 @@
-﻿# Wicklow Capital progress
+# Wicklow Capital progress
 
 Updated December 22, 2026
 
-The game runs locally for practice or private sessions with two to eight friends. See the [README](README.md) for setup, house rules and banker instructions.
+[Wicklow Capital is live on Render](https://wicklow-capital.onrender.com/) for practice and private sessions with two to eight friends. It also runs locally. See the [README](README.md) for setup, house rules and banker instructions.
 
 ## Room and table
 
@@ -20,11 +20,17 @@ The game runs locally for practice or private sessions with two to eight friends
 ## Session ledger
 
 - One account per player records deposits, rebuys, Hold’em and PLO results, stack, amount committed and net across the session. A vacated seat can be reused without losing the previous player's results.
-- The host chooses the banker and whether to return full prepaid stacks or settle only net changes. Closing requires a completed hand and matching totals. The checklist tracks who pays whom, how much and which transfers are done.
+- The host chooses the banker and whether to return full prepaid stacks or settle only net changes. Closing requires matching totals and no hand in progress. The checklist tracks who pays whom, how much and which transfers are done.
 - Copy the list or export the summary, buy-in history and hand results to CSV. The game does not move money.
 - Private sessions save locally outside the web root. Practice is temporary. Session files, photos, videos, browser previews and installed dependencies are excluded from Git.
 
-## Verification
+## Render deployment
+
+- Deployed the Node web service with [render.yaml](render.yaml). The website and multiplayer WebSocket connections share the same HTTPS address.
+- Verified the deployed client, table and ledger files against the local build. Two browser sessions joined a private table using an invite, posted different buy-ins and played Hold’em and a ZYN bomb pot. The shared ledger balanced at $16.05.
+- Verified paid status, CSV export and seat recovery after closing and reopening a browser tab. These checks used simulated players.
+
+## Local verification
 
 - All 10 Node tests passed, covering betting, private cards, blinds, both bomb-pot triggers, Omaha selection, pot limits, side pots, rebuys, seat reuse, ledger reconciliation and closing permissions.
 - Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
@@ -32,6 +38,6 @@ The game runs locally for practice or private sessions with two to eight friends
 
 ## Remaining work
 
-- Hosting is configured in [render.yaml](render.yaml). The online service has not been deployed or tested with remote players. The free host uses temporary storage. Add durable storage before relying on server saves across restarts there.
+- Add durable storage for private rooms and ledgers. The current Render service loses its local files when it sleeps, restarts or redeploys. Export the ledger before leaving.
 - Returning to a seat depends on the original browser profile retaining its seat credential. Cross-device account recovery and host transfer are not implemented.
 - Verify the room dimensions and house rules with the group during a full game. With two occupied seats, the current opposite-direction rule means the buttons meet on every deal after the first collision.

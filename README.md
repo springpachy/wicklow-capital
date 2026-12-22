@@ -1,6 +1,10 @@
-﻿# Wicklow Capital
+# Wicklow Capital
 
 First-person Texas Hold’em and double-board pot-limit Omaha for two to eight friends, using play chips. The table and room are built in Three.js. The Node server deals cards, validates bets, resolves side pots and only sends hidden cards to their owner.
+
+[Play Wicklow Capital on Render](https://wicklow-capital.onrender.com/)
+
+Choose **Invite friends** to start a private table. Share the generated room link with your group. The homepage opens practice mode.
 
 See [project progress](PROGRESS.md) for the current features, verification and limitations.
 
@@ -26,6 +30,12 @@ Open **Ledger** in the top bar at any time. Each player's net combines completed
 
 Private tables save to the server's ignored `.sessions/` directory. Keep these snapshots private because they include seat credentials and the current deal. The browser remembers the last private seat for each room. Practice games reset when reloaded.
 
+## Leaving and closing a room
+
+- **Taking a break.** Keep the invite link. When the last player disconnects, the server saves the room and removes it from memory after 60 seconds. The link can reopen the room while the saved file exists.
+- **Finishing for the night.** The host selects **Ledger → End session** between hands and confirms. This locks play and new joins. Returning players can still see the final ledger while the file exists.
+- **Saving the results.** Choose **Export CSV** before leaving. Render sleeps automatically after 15 minutes without incoming traffic. You don't need to suspend it manually. The [free service](https://render.com/docs/free) loses session files when it sleeps, restarts or redeploys, so avoid deploying during a game.
+
 ## House rules
 
 - A Hold’em flop with all three cards of one suit queues a fresh double-board PLO bomb pot for the next deal. Finish the current hand first.
@@ -34,7 +44,7 @@ Private tables save to the server's ignored `.sessions/` directory. Keep these s
 - Use exactly two hole cards and three community cards per board. Each pot is split between A and B, with any odd cent going to A. Tied winners split their share clockwise from the dealer.
 - To try this immediately, open the table menu in practice and select **Practice a PLO bomb pot**.
 
-## Host a game online
+## Deploy another instance on Render
 
 One [Render free web service](https://render.com/docs/free) runs the website and WebSocket server together. After pushing the project to GitHub, choose **New → Blueprint** in the [Render dashboard](https://dashboard.render.com), connect this repo and review the free service defined in [render.yaml](render.yaml). Alternatively, choose **New → Web Service** with the following settings.
 
@@ -46,7 +56,7 @@ One [Render free web service](https://render.com/docs/free) runs the website and
 | Start | `npm start` |
 | Environment variable | `HOST=0.0.0.0` |
 
-Open the deployed HTTPS URL before creating the room, then share the invite link. Render supplies the port. The free service sleeps after 15 minutes without incoming traffic and can take about a minute to wake up. The free tier has monthly usage limits. Render's free filesystem is temporary. Export the ledger before leaving a game. Restarting, redeploying or sleeping can erase the server's session files.
+Open the deployed HTTPS URL before creating the room, then share the invite link. Render supplies the port. The free service can take about a minute to wake up after an idle period.
 
 ## Room references
 
