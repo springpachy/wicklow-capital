@@ -615,17 +615,23 @@ const grooves=Array.from({length:23},(_,i)=>(i-11)*.226)
 const rightGrooves=[...grooves.filter(x=>x<1.6),1.71,1.78,1.9,1.985,2.1,2.27,2.43,2.54,2.67]
 export function buildRoom(){
   scene.background=new T.Color(0x33222a)
-  scene.add(new T.HemisphereLight(0xffeedf,0xb599a7,.87))
+  scene.add(new T.HemisphereLight(0xffeedf,0xb599a7,.98))
+  // The key light sits above the ceiling. Its shadow area has to cover the whole
+  // room, or light leaks in past the ceiling's far corners.
   const key=new T.DirectionalLight(0xffe2bd,1.62)
   key.position.set(2.2,4,1.4)
   key.castShadow=true
-  Object.assign(key.shadow.camera,{left:-3.5,right:3.5,top:3.5,bottom:-3.5,near:.1,far:11})
+  Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:11})
   key.shadow.mapSize.set(2048,2048)
   key.shadow.normalBias=.003
   key.shadow.bias=-.00024
   key.shadow.radius=5
   scene.add(key)
-  light(scene,0xffcb8b,2.45,-1.62,1.63,-.81,3.6)
+  // Soft, even light keeps the left side readable. It arrives level from the
+  // window side, so it leaves no hot spot on the wall or the ceiling.
+  const fill=new T.DirectionalLight(0xffdcb0,.65)
+  fill.position.set(3,.35,.9)
+  scene.add(fill)
   light(scene,0xffb66a,1.65,1.79,1.89,.84,3)
   couch()
   bench()
