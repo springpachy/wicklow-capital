@@ -3,30 +3,69 @@ import {pi,scene,group,texture,grain,material,mesh,box,cyl,ball,plane,basic,shad
 
 const oak=timber('#79472d'), walnut=timber('#412623'), trim=0xe8d8bd, metal=0x211919
 const brass=material(0xc7934f,{metalness:.36,roughness:.38})
-function landscape(wide){
-  const map=texture(600,400,(c,w,h)=>{
-    const g=c.createLinearGradient(0,0,0,h)
-    g.addColorStop(0,wide?'#42607e':'#8b5444');g.addColorStop(.55,'#ffc183');g.addColorStop(1,'#983a24')
-    c.fillStyle=g;c.fillRect(0,0,w,h)
-    c.fillStyle='#ffe9b2';c.beginPath();c.arc(370,138,46,0,pi*2);c.fill()
-    for(let n=0;n<6;n++){
-      c.fillStyle=['#b76b49','#9d5032','#76383a','#47313a','#232834','#121820'][n]
-      c.beginPath();c.moveTo(0,h)
-      for(let x=0;x<=w;x++) {
-        const y=175+n*34+38*Math.sin(x/87+n*4)+15*Math.sin(x/34+3*n)+Math.random()*8
-        c.lineTo(x,y-(n>2?Math.random()**9*32:0))
+const mat=0xefe7d6
+// A red field with a low golden hill over a dark horizon, for the side wall.
+function abstractPrint(){
+  return texture(560,660,(c,w,h)=>{
+    c.fillStyle='#a83a30';c.fillRect(0,0,w,h)
+    const wash=(count,y0,y1,colors)=>{
+      for(let i=0;i<count;i++){
+        c.fillStyle=colors[i%colors.length]
+        c.fillRect(Math.random()*w-130,y0+Math.random()*(y1-y0),90+Math.random()*280,2+Math.random()*11)
       }
-      c.lineTo(w,h);c.fill()
     }
-    grain(c,w,h,38)
+    wash(260,0,h,['#c04a3622','#8c2b2a22','#b2453a22','#7a262822'])
+    c.fillStyle='#cf7a2b';c.beginPath();c.moveTo(28,436)
+    c.bezierCurveTo(100,390,132,322,215,314);c.bezierCurveTo(300,272,380,266,430,302)
+    c.bezierCurveTo(484,330,500,400,538,440);c.closePath();c.fill()
+    c.save();c.clip();wash(200,266,444,['#e79a3a44','#f0b04e33','#b85c2433']);c.restore()
+    c.strokeStyle='#4b2028';c.lineWidth=15;c.lineCap='round'
+    c.beginPath();c.moveTo(64,446);c.quadraticCurveTo(280,470,508,444);c.stroke()
+    c.fillStyle='#8e2f2f88';c.fillRect(0,462,w,h-462)
+    wash(90,500,h,['#5e202833','#a8443a33'])
+    grain(c,w,h,20)
   })
-  return material(0xffffff,{map})
 }
-function art(p,x,y,w,h,wide=false){
-  box(p,walnut,x,y,.032,w,h,.055)
-  box(p,brass,x,y,.06,w-.035,h-.035,.015)
-  box(p,trim,x,y,.07,w-.06,h-.06,.01)
-  plane(p,landscape(wide),x,y,.077,w-.17,h-.17)
+// A small still life: a green pitcher of pale flowers beside a pear and a cup.
+function stillLife(){
+  return texture(600,520,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,w,h)
+    g.addColorStop(0,'#57524c');g.addColorStop(.55,'#746659');g.addColorStop(1,'#443b36')
+    c.fillStyle=g;c.fillRect(0,0,w,h)
+    c.fillStyle='#8a7867';c.fillRect(0,372,w,h-372)
+    c.fillStyle='#00000033';c.beginPath();c.ellipse(330,440,215,26,0,0,2*pi);c.fill()
+    const body=c.createLinearGradient(270,0,440,0)
+    body.addColorStop(0,'#75836a');body.addColorStop(.35,'#56664f');body.addColorStop(1,'#29332a')
+    c.strokeStyle='#3b4838';c.lineWidth=17;c.beginPath();c.ellipse(446,330,40,58,.2,-1.7,1.9);c.stroke()
+    c.fillStyle=body;c.beginPath();c.moveTo(302,238);c.lineTo(414,238)
+    c.bezierCurveTo(404,292,462,318,452,378);c.bezierCurveTo(446,444,274,444,268,378)
+    c.bezierCurveTo(258,318,312,292,302,238);c.fill()
+    for(let i=0;i<130;i++){
+      const a=Math.random()*2*pi,d=Math.sqrt(Math.random())
+      c.fillStyle=['#e9dfbd','#d8c48c','#f4eed9','#6d7650','#4d5a3d'][i%5]
+      c.beginPath();c.ellipse(352+Math.cos(a)*d*168,154+Math.sin(a)*d*92,15,9,a,0,2*pi);c.fill()
+    }
+    c.fillStyle='#a08a4b';c.beginPath();c.ellipse(182,404,42,38,0,0,2*pi);c.ellipse(190,366,22,30,.2,0,2*pi);c.fill()
+    c.fillStyle='#cdbfa9';c.fillRect(86,376,54,50)
+    c.fillStyle='#8d7f6d';c.beginPath();c.ellipse(113,376,27,8,0,0,2*pi);c.fill()
+    grain(c,w,h,24)
+  })
+}
+// A mitred picture frame, sloping in from its outer edge.
+function moulding(p,m,w,h,width,depth){
+  for(const [length,turn,off] of [[w,0,h],[w,pi,h],[h,pi/2,w],[h,-pi/2,w]]){
+    const l=length/2,i=l-width,o=off/2,geo=new T.BufferGeometry()
+    const v=[[-l,o,0],[l,o,0],[l,o,depth],[-l,o,depth],[i,o-width,depth*.45],[-i,o-width,depth*.45]]
+    geo.setAttribute('position',new T.Float32BufferAttribute([0,3,2,0,2,1,3,5,4,3,4,2].flatMap(n=>v[n]),3))
+    geo.computeVertexNormals()
+    mesh(p,geo,m).rotation.z=turn
+  }
+}
+function picture(p,x,y,w,h,border,image,frame,width,depth){
+  const hung=group(p,x,y,.004)
+  moulding(hung,frame,w,h,width,depth)
+  box(hung,mat,0,0,.005,w-width*2+.004,h-width*2+.004,.008)
+  plane(hung,material(0xffffff,{map:image}),0,0,.0105,w-2*(width+border),h-2*(width+border))
 }
 function plant(p,x,y,z,size){
   const holder=group(p,x,y,z)
@@ -114,8 +153,9 @@ function fireplace(p){
   const shelf=1.47
   box(p,timber('#a57a4e'),0,shelf,.385,1.8,.09,.23,.008)
   for(const s of [-1,1])corbel(p,white,s*.5,shelf-.045,front)
-  const painting=group(p,0,0,front)
-  art(painting,0,1.86,.69,.56,true)
+  // The still life hangs right of center, as it does in the real room.
+  const gold=material(0xe0ac45,{metalness:.2,roughness:.36,side:T.DoubleSide})
+  picture(group(p,0,0,front),.21,2.05,.56,.52,.028,stillLife(),gold,.06,.04)
   const ledge=shelf+.047
   plant(p,-.68,ledge,.385,.65)
   for(let i=0;i<3;i++){
@@ -127,35 +167,39 @@ function fireplace(p){
 }
 function farWall(p){
   fireplace(p)
-  const tv=group(p,-1.67,0,.32)
-  tv.rotation.y=.21
-  box(tv,walnut,0,.5,0,1.06,1,.41,.025)
+  // The bookcase stands flat against the wall.
+  const books=group(p,-1.67,0,.212)
+  box(books,walnut,0,.5,0,1.06,1,.41,.025)
   for(const s of [-1,1]){
-    box(tv,0x1a171c,s*.244,.5,.21,.445,.87,.01)
-    for(let i=1;i<=3;i++) box(tv,oak,s*.244,.232*i,.225,.445,.028,.025)
-    box(tv,oak,s*.244,.5,.225,.026,.87,.025)
-    ball(tv,brass,s*.052,.52,.241,.019)
+    box(books,0x1a171c,s*.244,.5,.21,.445,.87,.01)
+    for(let i=1;i<=3;i++) box(books,oak,s*.244,.232*i,.225,.445,.028,.025)
+    box(books,oak,s*.244,.5,.225,.026,.87,.025)
+    ball(books,brass,s*.052,.52,.241,.019)
   }
-  box(tv,metal,0,1.51,0,1.25,.726,.06,.025)
+  // The TV hangs above it on an arm that turns the screen toward the table.
+  box(p,metal,-1.67,1.6,.012,.24,.3,.024,.004)
+  box(p,metal,-1.67,1.6,.12,.05,.09,.22)
+  const tv=group(p,-1.67,1.6,.25)
+  tv.rotation.y=.3
+  box(tv,metal,0,0,0,1.25,.726,.06,.025)
   const screen=texture(512,300,(c,w,h)=>{
     const g=c.createLinearGradient(0,h,w,0)
     g.addColorStop(0,'#070911');g.addColorStop(.64,'#1f1b21');g.addColorStop(.65,'#14151c');g.addColorStop(1,'#43322a')
     c.fillStyle=g;c.fillRect(0,0,w,h)
   })
-  plane(tv,basic(0xffffff,{map:screen}),0,1.51,.031,1.207,.681)
-  box(tv,metal,0,1.063,0,.14,.14,.09)
+  plane(tv,basic(0xffffff,{map:screen}),0,0,.031,1.207,.681)
   const shelf=group(p,1.52,0,.28)
   for(const s of [-1,1]) box(shelf,walnut,s*.32,1.1,0,.062,2.29,.32).rotation.z=s*.245
-  for(let j=0;j<5;j++){
-    const y=.15+.394*j
+  for(let j=0;j<4;j++){
+    const y=.27+.43*j
     box(shelf,oak,0,y,0,1.39,.046,.36)
-    if(j%2) for(let i=0;i<6;i++){
+    if(j%2===0) for(let i=0;i<6;i++){
       const h=.19+Math.sin(i)*.046
       box(shelf,[0x8e4c36,0xc89b61,0x364949,0x4b2531][i%4],-.24+i*.048,y+h/2+.025,.053,.046,h,.181)
     }
   }
-  plant(shelf,0,1.75,0,1.05)
-  plant(shelf,.22,.965,0,.54)
+  plant(shelf,0,1.583,0,1.05)
+  plant(shelf,.22,.723,0,.54)
   lamp(p,2.095,1.01)
 }
 
@@ -472,7 +516,7 @@ function couch(){
   const sofa=group(tableArea,-.19,0,1.155)
   sofa.rotation.y=pi
   const weave=texture(512,256,(c,w,h)=>{
-    c.fillStyle='#77716d';c.fillRect(0,0,w,h)
+    c.fillStyle='#5b554d';c.fillRect(0,0,w,h)
     for(let i=0;i<w;i+=2){
       c.fillStyle='#00000010';c.fillRect(i,0,1,h)
       c.fillStyle='#ffffff11';c.fillRect(0,i,w,1)
@@ -492,7 +536,7 @@ function couch(){
     const back=group(sofa,x,.723,-.226)
     back.rotation.x=-.17
     box(back,cloth,0,0,0,seat+.004,.575,.229,.073)
-    box(back,0x574f49,0,.268,.035,seat-.066,.009,.015,.004)
+    box(back,0x3d3832,0,.268,.035,seat-.066,.009,.015,.004)
   }
   cushion(wall-seat/2,front+seat/2)
   const outer=wall+.182,depth=front-.02+.46
@@ -570,7 +614,8 @@ function bench(){
   shadow(frame,0,.014,0,.85,1.65)
 }
 function sideWall(p){
-  art(p,0,1.81,1.15,.79)
+  const ash=material(0xc9a983,{side:T.DoubleSide})
+  picture(p,0,1.8,.74,.85,.1,abstractPrint(),ash,.02,.028)
   const outside=group(p,-2.25,0,.06)
   box(outside,trim,0,1.09,0,1.08,2.18,.08)
   box(outside,0x68211d,0,1.055,.047,.958,2.11,.036)
@@ -613,6 +658,57 @@ function entry(p){
 const grooves=Array.from({length:23},(_,i)=>(i-11)*.226)
 // Past the curtain, the boards are narrower and of uneven width.
 const rightGrooves=[...grooves.filter(x=>x<1.6),1.71,1.78,1.9,1.985,2.1,2.27,2.43,2.54,2.67]
+// Boards run from the entry to the fireplace. Each row starts at a different
+// point, so the end joints never line up with the row beside them.
+function floor(){
+  const w=5.2,d=5.6,px=440,board=.13,boards=[]
+  let last=0
+  for(let row=0;row<w/board;row++){
+    const first=(last+.35+Math.random()*.5)%1.2
+    last=first
+    for(let z=first-1.2;z<d;){
+      const length=.75+Math.random()*.75
+      boards.push([row*board,z,length,Math.random(),Math.random()])
+      z+=length
+    }
+  }
+  const paint=relief=>(c,cw,ch)=>{
+    c.fillStyle=relief?'#000':'#1d1511';c.fillRect(0,0,cw,ch)
+    for(const [x,z,length,tone,warm] of boards){
+      const bx=x*px+1,by=z*px+1,bw=board*px-2,bh=length*px-2
+      c.save();c.beginPath();c.rect(bx,by,bw,bh);c.clip()
+      const v=.76+tone*.4
+      c.fillStyle=relief?'#bbb':`rgb(${112*v},${(79+warm*7)*v},${(55+warm*9)*v})`
+      c.fillRect(bx,by,bw,bh)
+      for(let i=0;i<34;i++){
+        c.fillStyle=relief?'#0000000d':i%3?'#1a0d0620':'#e8c08c14'
+        c.fillRect(bx+Math.random()*bw,by+Math.random()*bh-80,.6+Math.random()*2.2,90+Math.random()*330)
+      }
+      c.restore()
+    }
+    if(!relief)grain(c,cw,ch,9)
+  }
+  const map=texture(w*px,d*px,paint(false)),bumpMap=texture(w*px,d*px,paint(true))
+  bumpMap.colorSpace=T.NoColorSpace
+  box(scene,walnut,0,-.04,0,w,.07,d)
+  plane(scene,material(0xffffff,{map,bumpMap,bumpScale:.8,roughness:.5}),0,0,0,w,d,true)
+}
+// A white five-blade fan, mounted close to the ceiling and switched off.
+function ceilingFan(x,z){
+  const white=material(0xf1ede4,{roughness:.5}),fan=group(scene,x,2.72,z)
+  cyl(fan,white,0,-.09,0,.105,.18,.125)
+  cyl(fan,white,0,-.2,0,.085,.05,.105)
+  cyl(fan,white,0,-.238,0,.05,.028,.085)
+  const shape=new T.Shape()
+  shape.moveTo(.07,-.045);shape.lineTo(.6,-.07);shape.quadraticCurveTo(.665,-.07,.665,-.02)
+  shape.lineTo(.665,.02);shape.quadraticCurveTo(.665,.07,.6,.07);shape.lineTo(.07,.045)
+  const geo=new T.ExtrudeGeometry(shape,{depth:.009,bevelEnabled:false})
+  for(let i=0;i<5;i++){
+    const arm=group(fan,0,-.195,0)
+    arm.rotation.y=.35+i*2*pi/5
+    mesh(arm,geo,white).rotation.x=-pi/2+.16
+  }
+}
 export function buildRoom(){
   scene.background=new T.Color(0x33222a)
   scene.add(new T.HemisphereLight(0xffeedf,0xb599a7,.98))
@@ -635,8 +731,8 @@ export function buildRoom(){
   light(scene,0xffb66a,1.65,1.79,1.89,.84,3)
   couch()
   bench()
-  const floors=[walnut,timber('#503331'),timber('#51362d')]
-  for(let i=0;i<29;i++) box(scene,floors[i%3],(i-14)*.18,-.035,0,.178,.07,5.6)
+  floor()
+  ceilingFan(0,-.15)
   box(scene,0xc1b095,0,2.75,0,5.2,.06,5.6)
   for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,slidingDoors],[0,2.8,pi,5.2,entry]]){
     const wall=group(scene,x,0,z)
