@@ -8,7 +8,7 @@ import {readFile} from 'node:fs/promises'
 import {randomBytes} from 'node:crypto'
 import {WebSocketServer, WebSocket} from 'ws'
 import {Game, player, practice, botAction} from './game.js'
-import {checkVisit,setCutscene,pauseLeft,turnClock,clearTurnClock} from './effects.js'
+import {checkVisit,setCutscene,pauseLeft,turnClock,clearTurnClock,extend} from './effects.js'
 
 import {BUY_IN, validAmount} from './public/stakes.js'
 
@@ -55,11 +55,12 @@ function update(g) {
   const remaining=pauseLeft(g,now)
   const delay=turnClock(g,now)
   const saved=g.code?storage.save(g):true
+  // Everyone at a private table sees how long a player has left, or when the next hand starts.
+  const clock=g.code && delay!==undefined && !g.pending && !g.players[g.turn]?.bot?delay+remaining:undefined
   g.players.forEach((p,i)=>{
     if(!p?.socket)return
     p.socket.seat=i
-    const awayMs=i===g.turn && p.away && delay!==undefined?delay+remaining:undefined
-    send(p.socket,{...g.view(i),room:g.code || '',saved,cat:g.cat,catOff:!!g.catOff,now,awayMs})
+    send(p.socket,{...g.view(i),room:g.code || '',saved,cat:g.cat,catOff:!!g.catOff,now,clock})
   })
   // The visit owns the timer until the original deadline, even after a join.
   if(remaining){
@@ -72,8 +73,18 @@ function update(g) {
   }
   if(delay!==undefined){
     g.timer=setTimeout(()=>{
-      if(g.players[g.turn].bot)botAction(g)
-      else g.act(g.turn,g.options(g.turn).call?'fold':'call')
+      const p=g.players[g.turn]
+      if(g.pending)g.step()
+      else if(!p)g.deal()
+      else if(p.bot)botAction(g)
+      else{
+        // Someone who runs out of time in their seat may have left the computer.
+        if(p.online && !p.away){
+          p.sitOut=p.timedOut=true
+          send(p.socket,{notice:'You ran out of time. You will sit out the next hand unless you play again first.'})
+        }
+        g.act(g.turn,g.options(g.turn).call?'fold':'call')
+      }
       update(g)
     },delay)
   }
@@ -146,6 +157,7 @@ async function join(ws,msg) {
     }
     rooms.set(g.code,g)
   }
+  g.paced=true
   if(msg.type==='practice' && msg.catOff===true)setCutscene(g,false)
   detach(ws)
   clearTimeout(g.expire)
@@ -248,7 +260,34 @@ wss.on('connection',(ws,req)=>{
       if(g.rebuy(ws.seat,msg.buyIn))update(g)
       return
     }
-    if (msg.type==='deal' ? g.deal() : g.act(ws.seat,msg.type,msg.to)) update(g)
+    const p=g.players[ws.seat]
+    if(msg.type==='sitOut'){
+      if(!g.code || typeof msg.on!=='boolean' || msg.on===!!p.sitOut)return
+      p.sitOut=msg.on
+      p.timedOut=false
+      update(g)
+      return
+    }
+    if(msg.type==='extend'){
+      if(extend(g,ws.seat))update(g)
+      return
+    }
+    if(msg.type==='pause'){
+      if(g.playing || !g.auto)return
+      g.auto=false
+      update(g)
+      return
+    }
+    if(msg.type==='deal'){
+      if(!g.deal())return
+      g.auto=true
+      update(g)
+      return
+    }
+    if(!g.act(ws.seat,msg.type,msg.to))return
+    // Acting again after running out of time shows they never left.
+    if(p.timedOut)p.sitOut=p.timedOut=false
+    update(g)
   })
 })
 setInterval(()=>{

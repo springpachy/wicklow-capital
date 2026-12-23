@@ -1,7 +1,7 @@
 import {beginHand,noteAction,completeHand} from './career.js'
 import {Ledger} from './ledger.js'
 import {shuffle} from './shuffle.js'
-import {pay,options,distribute,evaluate,callsAnything} from './rules.js'
+import {pay,options,distribute,evaluate,bestFive,callsAnything} from './rules.js'
 export {evaluate as omaha}
 import {randomInt} from 'node:crypto'
 import {weakHand,findWin} from './aarush.js'
@@ -38,6 +38,9 @@ export function luckyDraw(game,bot,draw=randomInt){
 }
 
 export const seats = 8
+// Time extensions: how many a player holds at most, and how many hands earn one back.
+export const EXTENSIONS=3
+export const EARN_HANDS=10
 export const player = (name, bot = false, stack = BUY_IN) => ({
   name, bot, online: true, stack, cards: [], bet: 0, paid: 0, folded: false
 })
@@ -68,6 +71,13 @@ export class Game {
   zyn = -1
   queued = false
   trigger = ''
+  // At a live table each betting round, board card and showdown gets a moment of
+  // its own. The server sets paced and calls step() when that moment is over.
+  paced = false
+  pending = ''
+  winning = []
+  // Deal the next hand without being asked. Anyone can pause it between hands.
+  auto = true
   get bomb(){return !!this.trigger}
 
   toggleNPC(actor,npc){
@@ -96,7 +106,17 @@ export class Game {
     return true
   }
 
-  get playing() { return this.turn >= 0 }
+  get playing() { return this.turn >= 0 || !!this.pending }
+
+  // Someone walking around the house or sitting out keeps the seat but isn't dealt in.
+  ready(p){return !!p?.online && !p.away && !p.sitOut && (p.stack>0 || p.bot)}
+
+  // Bots alone never keep a table going.
+  get dealsNext(){
+    const ready=this.players.filter(p=>this.ready(p))
+    return !!this.code && this.auto && this.number>0 && !this.playing && !this.ledger.closed &&
+      ready.length>1 && ready.some(p=>!p.bot)
+  }
 
   // Move to an open seat. During a hand the seat is only reserved, because turn
   // order depends on where everyone sits. deal() makes the move. Choosing your
@@ -145,8 +165,7 @@ export class Game {
   }
 
   deal() {
-    // Someone walking around the house keeps the seat but isn't dealt in.
-    const ready=p=>p?.online && !p.away && (p.stack>0 || p.bot)
+    const ready=p=>this.ready(p)
     if(this.ledger.closed || this.playing || this.players.filter(ready).length<2)return false
     const {deck,source}=shuffle()
     for(const p of this.players.filter(p=>p?.moving!==undefined))this.settle(p)
@@ -162,6 +181,7 @@ export class Game {
     this.second=[]
     this.street='Pre-flop'
     this.result=''
+    this.winning=[]
     this.number++
     this.price=this.increment=BIG
     for(const p of this.players){
@@ -169,8 +189,12 @@ export class Game {
       this.ledger.enroll(p)
       if(p.bot && !p.stack && !callsAnything(p))this.rebuy(this.players.indexOf(p),BUY_IN)
       if(callsAnything(p))p.pledges=[]
-      Object.assign(p,{bet:0,paid:0,folded:false,actedAt:null,action:'',
+      Object.assign(p,{bet:0,paid:0,won:0,folded:false,actedAt:null,action:'',
         cards:ready(p)?this.deck.splice(-1*(this.bomb?4:2)):[]})
+      if(p.bot || !p.cards.length)continue
+      p.extensions??=EXTENSIONS
+      p.dealt=(p.dealt||0)+1
+      if(p.dealt%EARN_HANDS===0)p.extensions=Math.min(EXTENSIONS,p.extensions+1)
     }
     this.tracking=beginHand(this)
     const lucky=this.active.find(p=>p.npc==='sathvik')
@@ -188,6 +212,8 @@ export class Game {
     const big = this.next(small, seated)
     this.pay(this.players[small],SMALL)
     this.pay(this.players[big],BIG)
+    this.players[small].action='Small blind'
+    this.players[big].action='Big blind'
     this.advance(big)
     return true
   }
@@ -243,11 +269,28 @@ export class Game {
         this.turn = next
         return
       }
+      if(this.paced){
+        // Nobody is left to bet, so the hands turn up before the rest of the board.
+        this.pending=this.board.length===5?'showdown':withChips.length>1?'street':'runout'
+        this.turn=-1
+        return
+      }
       if (this.board.length===5) break
       this.reveal()
       from = this.dealer
     }
     this.finish()
+  }
+
+  step(){
+    if(!this.pending)return false
+    this.pending=''
+    if(this.board.length===5)this.finish()
+    else{
+      this.reveal()
+      this.advance(this.dealer)
+    }
+    return true
   }
 
   reveal(){
@@ -273,19 +316,25 @@ export class Game {
     this.result=awards.map((row,b)=>(awards.length>1?(b?'B · ':'A · '):'')+
       row.map(({player,amount,hand})=>player+' won '+money(amount)+(hand?' · '+hand:'')).join(', ')
     ).join('\n')
+    for(const row of awards)for(const {p,amount} of row)p.won=(p.won||0)+amount
+    // Point out the hands that took the main pot on each board.
+    if(showdown)this.winning=awards.map((row,b)=>[...new Set(row.filter(({rank})=>rank===row[0].rank)
+      .flatMap(({p})=>bestFive(p.cards,b?this.second:this.board)))])
     this.ledger.record(this)
     completeHand(this,awards,showdown)
     if(this.zyn===this.dealer)this.zyn=this.next(this.zyn,p=>p.online && p.cards.length,-1)
   }
 
   view(you){
-    const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger}=this
-    return {you,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
+    const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,pending,winning,auto}=this
+    const open=street==='Showdown' || pending==='runout' || pending==='showdown'
+    return {you,pending,winning,auto,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
       players:this.players.map((p,i)=>p && ({
         name:p.name,look:p.look,pose:p.away?p.socket?.pose:undefined,
         stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,
         moving:p.moving,away:!!p.away,npc:p.npc,pledges:p.pledges,
-        cards:i===you || (street==='Showdown' && !p.folded) ? p.cards : p.cards.map(()=>null)
+        sitOut:!!p.sitOut,won:p.won||0,extensions:i===you?p.extensions??EXTENSIONS:undefined,
+        cards:i===you || (open && !p.folded) ? p.cards : p.cards.map(()=>null)
       }))}
   }
 }

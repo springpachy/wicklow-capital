@@ -22,6 +22,8 @@ export function snapshot(game){
 export function hydrate(data){
   const game=Object.assign(new Game(),data)
   game.ledger=Object.assign(new Ledger(),data.ledger)
+  // A reopened table waits for someone to deal.
+  if(!game.playing)game.auto=false
   return game
 }
 

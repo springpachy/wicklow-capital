@@ -7,7 +7,7 @@ import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
 import {closetDoor,closetOpening,closetOpen} from './house.js'
 import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn,slider} from './room.js'
-import {buildTable,syncTable,angle,gameParts,pocketAt} from './table.js'
+import {buildTable,syncTable,slideChips,angle,gameParts,pocketAt} from './table.js'
 import {DEN,roomsInView,inPart,join} from './sight.js'
 import {seats,opponents} from './layout.js'
 import {roomEffects} from './effects.js'
@@ -97,6 +97,7 @@ function tableFocus(on){
   $('focusTable').title=on?'Return to player view (B)':'Closer table view (B)'
   $('focusTable').ariaLabel=on?'Return to player view':'Closer table view'
   document.body.classList.toggle('closeView',on)
+  measureBar()
   setFov()
   draw()
 }
@@ -104,7 +105,7 @@ const poker=pokerUI({send,draw,freeMouse,takeMouse,getState:()=>state,focus:()=>
 let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
 // Roaming is walking around the house, with the seat at the table kept. Touring
 // is the same before joining, so there is no seat yet.
-let roaming=false, touring=false, seatZoom=1, stepped=0, place3d, awayUntil=0
+let roaming=false, touring=false, seatZoom=1, stepped=0, place3d, awayUntil=0, clockUntil=0
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
 // Pasting a room link into an existing game tab changes only the fragment.
 addEventListener('hashchange',()=>{
@@ -142,6 +143,26 @@ function place(e,x,y,z){
   e.style.left=Math.max(pad,Math.min(innerWidth-pad,(v.x+1)*innerWidth/2))+'px'
   // Stay above the player's own name and stack along the bottom.
   e.style.top=`min(${(1-v.y)*50}%,100% - 108px)`
+}
+// In table view the players sit outside the picture, so their labels keep to its edge.
+function placeClose(e,x,z){
+  const v=new T.Vector3(x,.8,z).add(tableArea.position).project(camera)
+  const across=e.offsetWidth/2+8,down=e.offsetHeight/2+8
+  let x2=Math.max(across,Math.min(innerWidth-across,(v.x+1)*innerWidth/2))
+  // Stay below the top bar and above the player's own controls.
+  const wide=innerWidth>700
+  const free=!wide || x2-across>bar[0] && x2+across<bar[1]
+  const top=!wide?64:free?0:74,y=(1-v.y)*innerHeight/2
+  // Beside the far players' cards when there's no room above them.
+  if(!free && y<top+down)x2+=x2<innerWidth*.52?-(across+40):across+40
+  e.hidden=false
+  e.style.left=x2+'px'
+  e.style.top=Math.max(top+down,Math.min(innerHeight-$('controls').parentElement.offsetHeight-40-down,y))+'px'
+}
+// The gap in the top bar between the title and the buttons.
+let bar=[0,0]
+function measureBar(){
+  bar=[document.querySelector('.brand').getBoundingClientRect().right,document.querySelector('nav').getBoundingClientRect().left]
 }
 // Where the camera sits around the table, as an angle. Eases between seats after a move.
 function seatAngle(){
@@ -272,6 +293,7 @@ function render(){
     if(opened===0 || opened===1)doorMoves(moved<opened,true)
     if(moved===0 || moved===1)doorLands(moved===0,5)
   }
+  if(slideChips(now))draw()
   if(poker.animate(camera,overview || viewing,still.matches,effects.doorDuty,pledge))draw()
   camera.updateMatrixWorld()
   drawOnlySeen()
@@ -288,14 +310,15 @@ function render(){
   }
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
-    place(tag,sx,.978,sz)
+    if(closeView)placeClose(tag,sx,sz)
+    else place(tag,sx,.978,sz)
   }
   showDoorway()
   if(state?.pot){
     if(closeView){
-      $('pot').hidden=false
-      $('pot').style.left='50%'
-      $('pot').style.top=narrow?'20%':'14%'
+      // On the felt between the board and the player, clear of everyone's cards.
+      const side=Math.abs(Math.sin(a)),out=side*.4+(1-side)*(state.trigger?.2:.145)
+      place($('pot'),Math.sin(a)*out,.77,Math.cos(a)*out)
     }else place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
   }
   if(glide || doorsMoving())draw()
@@ -330,6 +353,7 @@ function resize(){
   setFov()
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.setSize(innerWidth,innerHeight,false)
+  measureBar()
   draw()
 }
 addEventListener('resize',resize)
@@ -632,7 +656,7 @@ function walkNote(){
   $('walkNote').textContent=!me?'You haven’t joined the table yet.':
     state.ledger.closed?'The session is closed.':
     turn?state.room?`It’s your turn. You’ll ${state.options.call?'fold':'check'} in ${left}s.`:'It’s your turn. The table is waiting for you.':
-    state.turn>=0 && me.cards.length && !me.folded?'You’re still in this hand.':
+    inHand(state) && me.cards.length && !me.folded?'You’re still in this hand.':
     'Your seat and chips are kept. You sit out new hands until you’re back.'
 }
 setInterval(()=>{if(roaming && awayUntil)walkNote()},500)
@@ -723,11 +747,14 @@ function pressButton(button){
   disarm()
   button.click()
 }
+let tabbing=false
+addEventListener('keydown',e=>{if(e.code==='Tab')tabbing=true},true)
+addEventListener('pointerdown',()=>tabbing=false,true)
 function playKey(e){
   const {code}=e
   if(code==='KeyZ' && !$('reset').hidden){if(!e.repeat)center();return true}
   if(overview || !state)return false
-  const tool={KeyB:'focusTable',KeyT:'react',KeyP:'profile',KeyO:'odds'}[code]
+  const tool={KeyB:'focusTable',KeyT:'react',KeyP:'profile',KeyO:'odds',KeyH:'extend'}[code]
   if(tool && !$(tool).hidden){if(!e.repeat)$(tool).click();return true}
   if(code==='KeyE' && !$('doorway').hidden){if(!e.repeat)getUp();return true}
   if(code==='KeyC'){if(!e.repeat && !state.ledger.closed)openSeats();return true}
@@ -749,8 +776,9 @@ function playKey(e){
     }
   }
   const enter=code==='Enter' || code==='NumpadEnter'
-  // A focused button already answers to Enter by itself.
-  if(enter && e.target.closest?.('button,summary,a'))return false
+  // A button reached with Tab answers to Enter by itself. One that was only clicked
+  // keeps the focus too, but there Enter still means the bet or the next hand.
+  if(enter && tabbing && e.target.closest?.('button,summary,a'))return false
   const button=shortcuts.get(enter?'Enter':code==='Escape' && !$('raiseBox').hidden?'X':code.replace('Key',''))
   if(!button?.isConnected)return false
   if(!e.repeat)pressButton(button)
@@ -1075,13 +1103,95 @@ function action(text,click,primary=false,key='',sure){
   $('actions').append(b)
   return b
 }
+// A choice made before the player's turn. It only counts for the betting round and
+// the price it was made for, so nobody pays more than they saw.
+let early
+function toCall(g){
+  const me=g.players[g.you]
+  return Math.min(g.price-me.bet,me.stack)
+}
+function choose(kind){
+  const {number,street,price}=state
+  early=early?.kind===kind?undefined:{kind,number,street,price}
+  controls(state)
+}
+// Returns whether it acted.
+function playEarly(g){
+  if(!early)return false
+  const {kind,number,street,price}=early
+  if(g.number!==number || g.street!==street || g.turn<0 && !g.pending || g.players[g.you].folded){early=undefined;return false}
+  if(kind==='call' && g.price!==price){
+    early=undefined
+    notice(price?'The bet went up, so your call was canceled.':'Someone bet, so your check was canceled.')
+    return false
+  }
+  if(g.turn!==g.you || effects.paused)return false
+  early=undefined
+  send(kind==='fold' && g.options.call?'fold':'call')
+  return true
+}
+function notice(text){
+  $('toast').textContent=text
+  setTimeout(()=>{if($('toast').textContent===text)$('toast').textContent=''},5000)
+}
+// What a player last did in this betting round, in words.
+function lastAction(p,g){
+  if(p.won)return 'Won '+money(p.won)
+  if(!p.cards.length)return ''
+  if(p.folded)return 'Folded'
+  if(!inHand(g))return ''
+  const amount=p.bet?' '+money(p.bet):''
+  if(!p.stack && !p.npc)return 'All in'+amount
+  return {Raise:'Raised to'+amount,Bet:'Bet'+amount,Call:'Called'+amount,Check:'Checked'}[p.action] ?? (p.action?p.action+amount:'')
+}
+const inHand=g=>g.turn>=0 || !!g.pending
+
+// Seconds left on a turn, or until the next hand. The numbers change once a second.
+let shownLeft, dealButton
+function tick(){
+  const left=clockUntil?Math.max(0,Math.ceil((clockUntil-performance.now())/1000)):undefined
+  if(left===shownLeft)return
+  shownLeft=left
+  const text=left===undefined?'':left+'s'
+  for(const e of document.querySelectorAll('.left')){
+    e.textContent=text
+    e.classList.toggle('low',left<=10)
+  }
+  $('left').textContent=text && state?.turn===state?.you?text+' left':''
+  $('left').classList.toggle('low',left<=10)
+  if(dealButton?.isConnected && text)label(dealButton,'Next hand · '+text)
+  if(left===10 && state?.turn===state?.you && !effects.paused)chime()
+}
+setInterval(tick,250)
+$('extend').onclick=()=>{$('extend').blur();send('extend')}
+$('sitOut').onclick=()=>{$('sitOut').blur();send('sitOut',{on:!state.players[state.you].sitOut})}
+function timing(g){
+  const me=g.players[g.you],mine=g.turn===g.you
+  const show=!!g.room && !g.ledger.closed && !effects.paused
+  const left=me.extensions
+  $('extend').hidden=!show || !mine
+  $('extend').disabled=!left
+  $('extend').replaceChildren(left?'+30s · '+left+' left':'No extensions left',...left?[el('kbd','H')]:[])
+  $('sitOut').hidden=!show || mine || me.sitOut && !(inHand(g) && me.cards.length)
+  $('sitOut').setAttribute('aria-pressed',!!me.sitOut)
+  $('left').hidden=!show || !mine
+  $('timing').hidden=$('extend').hidden && $('sitOut').hidden
+}
+// The turn whose controls are showing. An update from someone else, such as a new
+// arrival, must not close a bet the player is still sizing.
+let sizing
 function controls(g){
+  const turnKey=[g.room,g.number,g.street,g.turn,g.price].join()
+  const kept=sizing===turnKey && !$('raiseBox').hidden?+$('amount').value:undefined
+  sizing=turnKey
+  dealButton=undefined
   $('actions').replaceChildren()
   shortcuts.clear()
   disarm()
   $('controls').classList.toggle('turn',!g.ledger.closed && g.turn===g.you)
   const raise=$('raiseBox')
   raise.hidden=true
+  timing(g)
   if(effects.paused)return
   if(g.ledger.closed){
     $('status').textContent='Session closed'
@@ -1090,19 +1200,44 @@ function controls(g){
   }
   const online=g.players.filter(p=>p?.online).length
   const me=g.players[g.you]
-  const funded=g.players.filter(p=>p?.online && !p.away && (p.stack || p.npc || (!g.room && p!==me))).length
-  const busted=!me.stack && (g.turn<0 || !me.cards.length)
+  const funded=g.players.filter(p=>p?.online && !p.away && !p.sitOut && (p.stack || p.npc || (!g.room && p!==me))).length
+  const busted=!me.stack && (!inHand(g) || !me.cards.length)
   let status=g.street+'  ·  '
-  if(g.turn<0){
+  if(g.pending){
+    status=g.pending==='street'?g.street:g.pending==='runout'?g.street+'  ·  All in':'Showdown'
+    if(busted)action('Buy back in',rebuy,true,'Enter')
+  }else if(g.turn<0){
     status=g.result || online+' of 8 seated'
     if(busted)action('Buy back in',rebuy,true,'Enter')
+    else if(me.sitOut)action('I’m back',()=>send('sitOut',{on:false}),true,'Enter')
     else if(online<2) action('Invite friends',invite,true,'Enter')
-    else if(funded<2)status+=g.players.some(p=>p?.online && p.away)?' · Waiting for players to sit down':' · Waiting for buy-in'
-    else action(g.number?'Next hand':'Deal cards',()=>send('deal'),true,'Enter')
+    else if(funded<2)status+=g.players.some(p=>p?.online && p.away)?' · Waiting for players to sit down':
+      g.players.some(p=>p?.online && p.sitOut)?' · Waiting for players to come back':' · Waiting for buy-in'
+    else{
+      const button=action(g.number?'Next hand':'Deal cards',()=>send('deal'),true,'Enter')
+      if(clockUntil){
+        dealButton=button
+        button.widest='Next hand · 8s'
+        action('Pause',()=>send('pause'))
+      }else if(g.room && g.number)status+='\nDealing is paused'
+    }
   }else if(g.you!==g.turn){
     status+=g.players[g.turn].name+' to act'
-    if(!me.cards.length)status=busted?'Sitting out':'Joining next hand'
+    if(!me.cards.length)status=busted || me.sitOut?'Sitting out':'Joining next hand'
     if(busted)action('Buy back in',rebuy,true,'Enter')
+    else if(me.sitOut && !me.cards.length)action('I’m back',()=>send('sitOut',{on:false}),true,'Enter')
+    else if(me.cards.length && !me.folded && me.stack){
+      // Nothing to plan for once the player has matched the bet in this round.
+      const due=toCall(g),acted=['Check','Call','Bet','Raise'].includes(me.action)
+      if(due || !acted){
+        const fold=action(due?'Fold':'Check/fold',()=>choose('fold'),false,'F')
+        const call=action(due?'Call '+money(due):'Check',()=>choose('call'),false,'V',
+          ()=>due>=me.stack && early?.kind!=='call' && 'All in? Press again')
+        fold.setAttribute('aria-pressed',early?.kind==='fold')
+        call.setAttribute('aria-pressed',early?.kind==='call')
+        fold.title=call.title='Plays by itself when your turn comes. Press again to cancel.'
+      }
+    }
   }else{
     status+='Your turn'
     const {call,min,max,raise:canRaise}=g.options
@@ -1143,16 +1278,23 @@ function controls(g){
         b.hidden=used.has(n) || n===min && min===max
         used.add(n)
         b.title=money(n)
-        b.onclick=()=>set(n)
+        // A size left in focus would take the Enter that confirms the bet.
+        b.onclick=()=>{set(n);b.blur()}
       })
       slider.value=min
       size.value=(min/100).toFixed(2)
       slider.oninput=()=>set(+slider.value)
       size.onchange=()=>set(+size.value*100)
-      $('all').onclick=()=>set(max)
+      $('all').onclick=()=>{set(max);$('all').blur()}
+      if(kept!==undefined){
+        button.click()
+        set(kept)
+      }
     }
   }
   $('status').textContent=status
+  shownLeft=undefined
+  tick()
 }
 function showShuffle(g){
   const source=g.shuffleSource
@@ -1190,7 +1332,9 @@ function show(g){
     pointAtDoorway(false)
   }
   if(wasPaused!==effects.paused)setFov()
-  if(!effects.paused && (newTurn || wasPaused && g.turn===g.you)){
+  clockUntil=g.clock===undefined?0:performance.now()+g.clock
+  const acted=playEarly(g)
+  if(!acted && !effects.paused && (newTurn || wasPaused && g.turn===g.you)){
     turnAt=performance.now()
     chime()
   }
@@ -1201,7 +1345,7 @@ function show(g){
   showEffects(g)
   if(closeView)setFov()
   poker.sync(g)
-  awayUntil=g.awayMs===undefined?0:performance.now()+g.awayMs
+  awayUntil=g.turn===g.you?clockUntil:0
   walkNote()
   lookHint()
   if(g.room){
@@ -1212,7 +1356,8 @@ function show(g){
   if(g.ledger.closed && dialog.open)dialog.close()
   ledger.update(g)
   const me=g.players[g.you]
-  $('who').textContent=me.name+(me.folded?' · Folded':'')
+  const mine=lastAction(me,g)
+  $('who').textContent=me.name+(mine?' · '+mine:'')
   markers(g,g.you,$('who'))
   $('stack').textContent=pretty(me.stack)
 
@@ -1229,19 +1374,24 @@ function show(g){
   tags.length=0
   g.players.forEach((p,i)=>{
     if(!p||i===g.you)return
-    const tag=el('div',undefined,'tag'+(i===g.turn?' playing':''))
+    const tag=el('div',undefined,'tag'+(i===g.turn?' playing':'')+(p.won?' won':'')+(p.folded?' folded':''))
 
-    let desc=!p.online?'Away':p.away?'In the house':pretty(p.stack)
-    if(p.folded) desc='Folded'
-    else if(p.bet) desc+=' · '+money(p.bet)+' in'
+    const desc=!p.online?'Away':p.away?'In the house':p.sitOut && !p.cards.length?'Sitting out':pretty(p.stack)
+    const did=lastAction(p,g)
     const detail=el('div',p.name+(p.npc?' ✦':''))
     markers(g,i,detail)
     detail.append(el('small',desc))
+    if(did)detail.append(el('small',did,'did'))
+    if(i===g.turn && clockUntil)detail.append(el('small','','left'))
     tag.append(detail)
     tags.push([i,tag])
     $('labels').append(tag)
   })
   controls(g)
+  if(acted){
+    shortcuts.clear()
+    $('actions').replaceChildren()
+  }
   pledge=syncTable(g)
   renderer.shadowMap.needsUpdate=true
   draw()
@@ -1340,7 +1490,7 @@ $('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit
   else center()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
 function seatPlan(){
-  const {players,you,turn}=state
+  const {players,you}=state,turn=inHand(state)?0:-1
   const mine=players[you].moving
   const closed=!!state.ledger.closed
   let open=0
@@ -1411,8 +1561,7 @@ function connect(){
     if(['look','pose','emote'].includes(g.type)){poker.message(g);return}
     if(g.history){ledger.csv(g.history);return}
     if(g.notice){
-      $('toast').textContent=g.notice
-      setTimeout(()=>{if($('toast').textContent===g.notice)$('toast').textContent=''},5000)
+      notice(g.notice)
       if(panel.open){showEffects(state);$('npcHint').textContent=g.notice}
       return
     }
@@ -1486,9 +1635,9 @@ function showEffects(g){
   $('cutscene').textContent=g.catOff?'Turn on':'Turn off'
   $('cutscene').setAttribute('aria-label',$('cutscene').textContent+' the cat cutscene')
   $('cutsceneHint').textContent=(g.catOff?'Off':'On')+(g.room?' for everyone. Any player can change it.':'. New practice hands keep this setting.')
-  const restart=!g.room && g.turn>=0
+  const restart=!g.room && inHand(g)
   const available=g.players.some((p,i)=>!p && !g.players.some(q=>q?.moving===i))
-  const locked=g.ledger.closed || g.ledger.viewer!==0 || (g.room && g.turn>=0)
+  const locked=g.ledger.closed || g.ledger.viewer!==0 || (g.room && inHand(g))
   $('npcHint').textContent=g.ledger.closed?'Session closed.':restart?
     'Adding or removing an NPC restarts this practice session.':
     'Only the host can change these seats between hands. NPCs use play credit and can change the deal.'

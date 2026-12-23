@@ -2,7 +2,7 @@
 body:not(.roaming) footer{bottom:max(18px,3vh);gap:12px}
 #tools,#player,#controls,.tag{background:#11121bef;border:1px solid #f5e0c22e;box-shadow:0 4px 20px #0c091722;backdrop-filter:blur(12px)}
 #player{display:flex;align-items:center;gap:14px;border-radius:18px;padding:12px 18px;position:relative}
-#who{font-size:14px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#who{font-size:14px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .balance{font:600 17px DM;font-variant-numeric:tabular-nums;gap:9px;color:var(--gold)}
 .chip{width:15px;height:15px;border-width:2px}
 #controls{border-radius:19px;padding:9px}
@@ -23,7 +23,22 @@ body:not(.roaming) footer{bottom:max(18px,3vh);gap:12px}
 #profile span:after{width:3px;height:3px;left:11px;top:14px;background:#201b23;box-shadow:6px 0 #201b23}
 .tag{font-size:13px;border-radius:12px;text-align:center;gap:0;padding:5px 11px;line-height:1.16}
 .tag small{color:#efcf94}
-.closeView :is(#labels,#boardReadout,#crosshair,#lookHint){display:none}
+.tag .did{color:#fff9eb;font-weight:700}
+.tag.folded{opacity:.72}
+@media(min-width:701px){
+  .tag>div:last-child{max-width:max(10vw,132px)}
+  .tag .did{white-space:nowrap}
+}
+.tag.folded .did{color:#c9bfc6;font-weight:400}
+.tag.won{border-color:var(--gold);background:#3b2f1cf2}
+.tag .left{font-variant-numeric:tabular-nums;color:#a0efcd}
+.tag .left.low,#left.low{color:#ff9c84}
+#timing{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;pointer-events:auto}
+#left{margin-right:auto;padding-left:8px;font-size:14px;color:#a0efcd;font-variant-numeric:tabular-nums}
+#timing button{min-height:32px;padding:0 12px;font-size:13px;background:#ffffff0b}
+#timing button:disabled{opacity:.55;cursor:default}
+#controls button[aria-pressed=true]{background:#58432a!important;border-color:var(--gold);color:var(--gold)!important}
+.closeView :is(#boardReadout,#crosshair,#lookHint){display:none}
 #reactionNote:not(:empty){position:fixed;top:20%;left:50%;transform:translateX(-50%);pointer-events:none;color:#271b17;background:#fff3d9;border-radius:30px;padding:10px 22px;box-shadow:0 8px 22px #0003;max-width:94vw;width:max-content;text-align:center;overflow-wrap:anywhere}
 #raiseBox{bottom:calc(100% + 6px);width:100%;min-width:300px;flex-wrap:wrap;gap:6px;background:#15141df7}
 #sizes{display:flex;width:100%;gap:6px}

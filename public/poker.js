@@ -132,7 +132,8 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   function odds(g){
     const me=g.players[g.you]
     const players=g.players.filter(p=>p?.cards.length && !p.folded).length
-    const live=g.turn>=0 && g.board.length>=3 && !me.folded && me.cards.length && players>=2
+    // Private tables play without help. Practice shows the odds.
+    const live=!g.room && g.turn>=0 && g.board.length>=3 && !me.folded && me.cards.length && players>=2
     $('odds').hidden=!live
     if(!live){
       if(stats.open)stats.close()
