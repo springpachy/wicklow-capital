@@ -1,3 +1,4 @@
+import {pokerUI,look as outfit} from './poker.js'
 import {sessionBook} from './book.js'
 import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
@@ -5,7 +6,7 @@ import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
 import {closetDoor,closetOpening,closetOpen} from './house.js'
 import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
-import {buildTable,syncTable,seats,angle,gameParts} from './table.js'
+import {buildTable,syncTable,seats,angle,gameParts,pocketAt} from './table.js'
 import {DEN,roomsInView,inPart,join} from './sight.js'
 
 const $=id=>document.getElementById(id)
@@ -82,7 +83,17 @@ function rehearse(group,groups){
   renderer.render(scene,camera)
 }
 
-let overview=false, glide
+let overview=false, glide, closeView=false
+function tableFocus(on){
+  closeView=on
+  $('focusTable').setAttribute('aria-pressed',on)
+  $('focusTable').title=on?'Return to player view (B)':'Closer table view (B)'
+  $('focusTable').ariaLabel=on?'Return to player view':'Closer table view'
+  document.body.classList.toggle('closeView',on)
+  setFov()
+  draw()
+}
+const poker=pokerUI({send,draw,freeMouse,getState:()=>state,focus:()=>tableFocus(!closeView)})
 let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
 // Roaming is walking around the house, with the seat at the table kept. Touring
 // is the same before joining, so there is no seat yet.
@@ -220,15 +231,22 @@ function render(){
   if(roaming){
     camera.position.set(-walker.x,walker.eye,2.8-walker.z)
     camera.rotation.set(pitch,yaw,0,'YXZ')
+  }else if(closeView && state){
+    const center=pocketAt(state.you).multiplyScalar(.39).add(tableArea.position)
+    center.y=.78
+    camera.position.copy(center).add(new T.Vector3(Math.sin(a)*.36,1.62,Math.cos(a)*.36))
+    camera.rotation.set(-1.352,a,0,'YXZ')
   }else if(overview){
     // From the fireplace/window corner looking diagonally toward the side wall.
     camera.position.set(narrow?1.94:1.44,2.38,narrow?-1.88:-1.18)
     camera.rotation.set(-.534+pitch,(narrow?2.31:2.46)+yaw,0,'YXZ')
   }else{
-    const distance=narrow?1.49:1.05+Math.abs(Math.sin(a))*.19
-    camera.position.set(Math.sin(a)*distance,narrow?1.75:1.45,Math.cos(a)*distance).add(tableArea.position)
-    camera.rotation.set(-(narrow?.604:.468)+pitch,a+yaw,0,'YXZ')
+    const end=Math.sin(a)**4
+    const distance=(narrow?1.49:1.52)+end*.22
+    camera.position.set(Math.sin(a)*distance,narrow?1.75:1.725,Math.cos(a)*distance).add(tableArea.position)
+    camera.rotation.set(-(narrow?.604:.468)-end*.108+pitch,a+yaw,0,'YXZ')
   }
+  if(poker.animate(camera,overview,still.matches))draw()
   camera.updateMatrixWorld()
   drawOnlySeen()
   renderer.render(scene,camera)
@@ -242,21 +260,16 @@ function render(){
   }
   for(const [i,tag] of tags){
     const [sx,sz]=seats[i]
-    const index=(i-state.you+8)%8
-    // Facing the table, every name stays on screen, however far in the view is zoomed.
-    if(yaw || pitch || glide || aiming()) place(tag,sx,1.055,sz)
-    else {
-      const portrait=innerWidth/innerHeight<.98
-      const [left,top]=portrait?
-        [[0,0],[13,61],[12,38],[21,25],[50,20],[79,25],[88,38],[87,61]][index]:
-        [[0,0],[9,68],[12,42],[27,31],[50,23],[73,31],[88,42],[91,68]][index]
-      tag.hidden=false
-      tag.style.left=left+'%'
-      tag.style.top=top+'%'
-    }
+    place(tag,sx,.978,sz)
   }
   showDoorway()
-  if(state?.pot) place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
+  if(state?.pot){
+    if(closeView){
+      $('pot').hidden=false
+      $('pot').style.left='50%'
+      $('pot').style.top=narrow?'20%':'14%'
+    }else place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
+  }
   if(glide || doorsMoving())draw()
   keepBurning()
 }
@@ -267,7 +280,11 @@ const validFov=n=>n>=50 && n<=100
 let savedFov=Number(localStorage.getItem('fov'))
 const baseFov=()=>validFov(savedFov)?savedFov:camera.aspect<1?82:Math.max(72,Math.min(82,110/camera.aspect))
 function setFov(){
-  camera.fov=baseFov()*zoom
+  // End seats have more rail to frame. Keep the camera below the ceiling.
+  if(closeView){
+    const reach=pocketAt(state.you).length()-.521
+    camera.fov=Math.max(48+reach*44,2*Math.atan(.684/(1.65*camera.aspect))*180/Math.PI)
+  }else camera.fov=baseFov()*zoom
   camera.updateProjectionMatrix()
 }
 function resize(){
@@ -280,6 +297,7 @@ function resize(){
 addEventListener('resize',resize)
 resize()
 canvas.onpointerdown=e=>{
+  if(closeView){tableFocus(false);return}
   if(aiming()){press=[e.clientX,e.clientY];return}
   canvas.setPointerCapture(e.pointerId)
   drag=[e.clientX,e.clientY,yaw,pitch]
@@ -326,6 +344,7 @@ $('doorway').onpointerleave=e=>{if(e.relatedTarget!==canvas)pointAtDoorway(false
 // arrives as ctrl+wheel with small deltas.
 canvas.addEventListener('wheel',e=>{
   e.preventDefault()
+  if(closeView)tableFocus(false)
   if(!e.deltaY)return
   const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
   const step=Math.max(-120,Math.min(120,pixels))*(e.ctrlKey?.01:.001)
@@ -337,6 +356,7 @@ canvas.addEventListener('wheel',e=>{
   draw()
 },{passive:false})
 function changeView(wide){
+  if(closeView)tableFocus(false)
   overview=wide
   lastSlap=null
   yaw=pitch=0
@@ -360,7 +380,7 @@ const middle=()=>({clientX:innerWidth/2,clientY:innerHeight/2})
 let runTip=0, hadMouse=false, following=false, edge=0
 // Whether the player wants the mouse to turn the view. Menus free the cursor
 // without changing this, so the view comes back when they close.
-let mouseLook=true, letGo=false
+let mouseLook=false, letGo=false
 let mouseSpeed=Number(localStorage.getItem('mouseSpeed'))
 if(!(mouseSpeed>=25 && mouseSpeed<=300))mouseSpeed=100
 function takeMouse(asked){
@@ -379,7 +399,7 @@ const keyed=(...pairs)=>pairs.map((text,i)=>el(i%2?'span':'kbd',text))
 function lookHint(){
   const on=aiming()
   $('lookHint').hidden=roaming || touch.matches || !state
-  $('lookHint').replaceChildren(...on?keyed('Q','cursor','M','menu','C','seats'):[(hadMouse?'Click the room':'Click the room to look around with the mouse')+', or press ',el('kbd','Q')])
+  $('lookHint').replaceChildren(...on?keyed('Q','cursor','M','menu','T','emotes','B','table'):keyed('Q','look','C','seats','T','emotes','B','table'))
 }
 function walkHint(){
   $('walkHint').hidden=false
@@ -428,6 +448,7 @@ function offCenter(){
   $('reset').hidden=aiming()?!away():!yaw && !pitch
 }
 function look(e){
+  if(closeView)return
   // Some browsers report a huge jump now and then. Nobody moves that far at once.
   if(Math.abs(e.movementX)>400 || Math.abs(e.movementY)>400)return
   const turn=.0022*mouseSpeed/100*Math.min(1,zoom)
@@ -455,6 +476,7 @@ function blink(){
 function setRoaming(on){
   if(roaming===on)return
   roaming=on
+  poker.resetWalk()
   startWalk()
   edge=0
   stepped=0
@@ -504,6 +526,7 @@ function walkOn(){
   const moving=walked.moving || !!turning,turn=walked.turn-(turning?edge*1.8*seconds*mouseSpeed/100:0)
   stepped=moving?now:0
   yaw+=turn
+  poker.walk(walker,yaw)
   // Turning by key during a drag carries on from the new angle.
   if(drag)drag[2]+=turn
   const name=roomAt()
@@ -632,6 +655,8 @@ function playKey(e){
   const {code}=e
   if(code==='KeyZ' && !$('reset').hidden){if(!e.repeat)center();return true}
   if(overview || !state)return false
+  const tool={KeyB:'focusTable',KeyT:'react',KeyP:'profile',KeyO:'odds'}[code]
+  if(tool && !$(tool).hidden){if(!e.repeat)$(tool).click();return true}
   if(code==='KeyE' && !$('doorway').hidden){if(!e.repeat)getUp();return true}
   if(code==='KeyC'){if(!e.repeat && !state.ledger.closed)openSeats();return true}
   if(!$('raiseBox').hidden){
@@ -954,6 +979,7 @@ for(const kind in levels){
 }
 
 function send(type,extra={}){
+  if(['join','create','practice'].includes(type))extra.look=outfit
   if(socket.readyState===1) socket.send(JSON.stringify({type,...extra}))
 }
 function action(text,click,primary=false,key='',sure){
@@ -1025,6 +1051,14 @@ function controls(g){
         disarm()
         label(button,verb+' '+money(value))
       }
+      const used=new Set([max])
+      Array.from($('sizes').children).forEach((b,i)=>{
+        const n=g.options.sizes[i]
+        b.hidden=used.has(n) || n===min && min===max
+        used.add(n)
+        b.title=money(n)
+        b.onclick=()=>set(n)
+      })
       slider.value=min
       size.value=(min/100).toFixed(2)
       slider.oninput=()=>set(+slider.value)
@@ -1062,6 +1096,8 @@ function show(g){
     glide={from:seatAngle(),start:performance.now()}
   }
   state=g
+  if(closeView)setFov()
+  poker.sync(g)
   awayUntil=g.awayMs===undefined?0:performance.now()+g.awayMs
   walkNote()
   lookHint()
@@ -1076,7 +1112,7 @@ function show(g){
   $('who').textContent=me.name+(me.folded?' · Folded':'')
   markers(g,g.you,$('who'))
   $('stack').textContent=pretty(me.stack)
-  $('hand').classList.toggle('oma',me.cards.length===4)
+
   $('stakes').textContent=g.trigger?'PLO · 50¢ ante':'10¢ / 20¢ blinds'
   $('boardReadout').textContent=g.trigger?'Double-board PLO · '+g.trigger:
     g.queued?'Suited flop · PLO bomb pot next':''
@@ -1085,31 +1121,21 @@ function show(g){
   if($('seatMap').open)seatPlan()
   $('pot').hidden=!g.pot
   $('pot').replaceChildren('Pot',el('b',pretty(g.pot)))
-  $('hand').replaceChildren()
-  for(const [rank,suit] of me.cards){
-    const c=el('div',undefined,'card'+('hd'.includes(suit)?' red':''))
-    const symbol='♠♥♣♦'['shcd'.indexOf(suit)]
-    c.append(el('span',rank==='T'?'10':rank),el('span',symbol),el('em',symbol))
-    $('hand').append(c)
-  }
-  $('hand').style.opacity=me.folded?.48:1
+
   $('labels').replaceChildren()
   tags.length=0
   g.players.forEach((p,i)=>{
     if(!p||i===g.you)return
     const tag=el('div',undefined,'tag'+(i===g.turn?' playing':''))
-    const avatar=el('div',[...p.name][0].toUpperCase(),'avatar')
-    avatar.style.setProperty('--tint',['#84483e','#50556f','#536a68','#786043'][(i+Math.floor(i/2))%4])
+
     let desc=!p.online?'Away':p.away?'In the house':pretty(p.stack)
     if(p.folded) desc='Folded'
     else if(p.bet) desc+=' · '+money(p.bet)+' in'
     const detail=el('div',p.name)
-    if(g.street==='Showdown' && !p.folded && p.cards.length){
-      desc=p.cards.map(c=>(c[0]==='T'?'10':c[0])+'♠♥♣♦'['shcd'.indexOf(c[1])]).join(' ')
-    }
+
     markers(g,i,detail)
     detail.append(el('small',desc))
-    tag.append(avatar,detail)
+    tag.append(detail)
     tags.push([i,tag])
     $('labels').append(tag)
   })
@@ -1266,6 +1292,7 @@ $('tour').onclick=()=>{
 function connect(){
   socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host)
   socket.onopen=()=>{
+    poker.resetWalk()
     $('toast').textContent=''
     if(!room) practice()
     else if(sessionStorage.getItem(seatKey(room)))send('join',{room,name,token,buyIn,resume:true})
@@ -1275,6 +1302,7 @@ function connect(){
   }
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)
+    if(['look','pose','emote'].includes(g.type)){poker.message(g);return}
     if(g.history){ledger.csv(g.history);return}
     if(g.notice){
       $('toast').textContent=g.notice

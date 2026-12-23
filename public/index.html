@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <link rel="stylesheet" href="/book.css">
+<link rel="stylesheet" href="/poker.css">
 </head>
 <body>
 <canvas id="view" aria-label="Poker room. Move the mouse or drag to look around, scroll to zoom."></canvas>
@@ -45,17 +46,48 @@
     <div id="who">You</div>
     <div class="balance"><span class="chip"></span><span id="stack"></span></div>
   </div>
-  <div id="hand"></div>
+  <div id="tools">
+    <button id="profile" title="Edit avatar (P)" aria-label="Edit avatar"><span></span></button>
+    <button id="react" title="Emotes (T)" aria-label="Emotes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9v1m6-1v1"/></svg></button>
+    <button id="focusTable" title="Closer table view (B)" aria-label="Closer table view" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M8 12h8"/></svg></button>
+    <button id="odds" title="Show estimated odds (O)" hidden></button>
+  </div>
   <div id="controls">
     <div id="status" aria-live="polite">Connecting…</div>
     <div id="actions"></div>
     <div id="raiseBox" hidden>
+      <div id="sizes"><button>½ pot</button><button>¾ pot</button><button>Pot</button></div>
       <input id="amount" type="range" aria-label="Raise amount">
       $<input id="size" type="number" step="0.01" aria-label="Bet total in dollars">
       <button id="all">All in</button>
     </div>
   </div>
 </footer>
+<div id="reactionNote" role="status"></div>
+<dialog class="pokerPanel" id="wardrobe" aria-labelledby="lookTitle">
+  <section>
+    <button class="dismiss" aria-label="Close">×</button>
+    <h1 id="lookTitle">Your avatar</h1>
+    <canvas id="mirror" aria-label="Character preview"></canvas>
+    <div id="choices"></div>
+    <button class="gold" id="saveLook">Save look</button>
+  </section>
+</dialog>
+<dialog class="pokerPanel" id="reactions" aria-labelledby="reactTitle">
+  <section>
+    <button class="dismiss" aria-label="Close">×</button>
+    <h1 id="reactTitle">Table emotes</h1>
+    <div id="reactionList"></div>
+  </section>
+</dialog>
+<dialog class="pokerPanel" id="estimate" aria-labelledby="oddsTitle">
+  <section>
+    <button class="dismiss" aria-label="Close">×</button>
+    <h1 id="oddsTitle">Showdown odds</h1>
+    <div id="oddsRows"></div>
+    <p id="oddsText"></p>
+  </section>
+</dialog>
 <dialog id="dialog">
   <form id="form">
     <button type="button" id="close" aria-label="Close">×</button>
