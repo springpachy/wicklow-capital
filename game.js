@@ -191,7 +191,7 @@ export class Game {
     this.street=showdown?'Showdown':'Hand over'
     const awards=distribute(this,showdown)
     this.result=awards.map((row,b)=>(awards.length>1?(b?'B · ':'A · '):'')+
-      row.map(({player,amount,hand})=>player+' wins '+money(amount)+(hand?' · '+hand:'')).join(', ')
+      row.map(({player,amount,hand})=>player+' won '+money(amount)+(hand?' · '+hand:'')).join(', ')
     ).join('\n')
     this.ledger.record(this)
     if(this.zyn===this.dealer)this.zyn=this.next(this.zyn,p=>p.online && p.cards.length,-1)

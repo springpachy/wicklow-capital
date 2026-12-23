@@ -20,6 +20,14 @@ test('practice opens on the flop and hides every other hand',()=>{
   assert.equal(g.active.reduce((n,p)=>n+p.stack,0),8000)
 })
 
+test('practice reports You won in both Hold’em and double-board PLO',()=>{
+  for(const bomb of [false,true]){
+    const g=practice('You',2000,bomb)
+    while(g.playing)assert.ok(g.act(g.turn,g.turn===0?'call':'fold'))
+    assert.equal(g.view(0).result,bomb?'You won $2.00':'You won $0.80')
+  }
+})
+
 test('heads up button posts small blind and acts last after flop',()=>{
   const g=new Game()
   g.players[0]=player('A')
