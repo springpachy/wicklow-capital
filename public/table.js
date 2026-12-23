@@ -15,6 +15,8 @@ export const seats=[[0,.58],[-.68,.56],[-1.14,.2],[-.84,-.52],[0,-.58],[.78,-.52
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
 const spots=[]
+// Groups whose contents come and go with the game.
+export const gameParts=[center]
 const faces=new Map()
 const back=texture(256,360,(c,w,h)=>{
   c.fillStyle='#fff4dc';c.fillRect(0,0,w,h)
@@ -321,6 +323,7 @@ export function buildTable(){
     pos.rotation.y=angle([dx,z])
     if(i>=3 && i<=6) chair(pos,i)
     const place=group(pos,0,top,.374-Math.hypot(dx,z))
+    gameParts.push(place)
     const cards=[card(place,-.043,0,.079,.13),card(place,.033,0,.079,-.12,.009)]
     const four=Array.from({length:4},(_,j)=>card(place,(j-1.5)*.038,0,.07,.13-j*.086,.004+j*.003))
     const stack=chipRack(place,.123,i===2 || i===6?-.051:-.027)

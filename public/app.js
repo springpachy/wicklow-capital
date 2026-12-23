@@ -4,18 +4,83 @@ import * as T from 'three'
 import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
 import {closetDoor,closetOpening,closetOpen} from './house.js'
-import {buildRoom,kitchenDoorway,doorwayLight,outdoors,farRooms,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
-import {buildTable,syncTable,seats,angle} from './table.js'
+import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
+import {buildTable,syncTable,seats,angle,gameParts} from './table.js'
+import {DEN,roomsInView,inPart,join} from './sight.js'
 
 const $=id=>document.getElementById(id)
 const canvas=$('view')
 const camera=new T.PerspectiveCamera(54,1,.02,26)
+// Most lamps don't reach most of what's drawn. Skip the shading for those that
+// don't, which would only add nothing. Three writes this loop out once per lamp.
+const lamp='getPointLightInfo( pointLight, geometryPosition, directLight );', shade='RE_Direct( directLight,'
+const loop=T.ShaderChunk.lights_fragment_begin, from=loop.indexOf(shade,loop.indexOf(lamp))
+if(loop.includes(lamp) && from>0)T.ShaderChunk.lights_fragment_begin=loop.slice(0,from)+'if( directLight.visible ) '+loop.slice(from)
 const renderer=new T.WebGLRenderer({canvas,antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 buildRoom()
 buildTable()
+// Lamps stay on when their room isn't drawn, since their light reaches the next one.
+scene.updateMatrixWorld(true)
+for(const room of [den,...Object.values(places)]){
+  const lamps=[]
+  room.traverse(o=>{if(o.isLight)lamps.push(o)})
+  for(const o of lamps)lights.attach(o)
+}
+// Join everything that stays still, wall by wall, so views to one side stay cheap.
+{
+  const door=kitchenDoorway.parent,keep=[outdoors,laundryHinge,flames,...gameParts]
+  join(laundryHinge);join(door);join(outdoors);join(divider,[door]);join(places.Kitchen)
+  const groups=den.children.filter(o=>o.isGroup)
+  for(const o of groups)join(o,keep)
+  join(den,groups)
+}
+// What the camera can see now, by room. See sight.js.
+let seen=new Map()
+const farRooms=['Bathroom',"Maxwell's Man Cave"]
+function drawOnlySeen(){
+  seen=roomsInView(camera,roaming?place3d:DEN)
+  // The painted trees stand where the far rooms are, so only one of them shows.
+  const far=farRooms.some(name=>seen.has(name)),atHome=!roaming || place3d==='Kitchen' || place3d===undefined
+  outdoors.visible=seen.has(DEN) && (atHome || !far)
+  if(outdoors.visible)for(const name of farRooms)seen.delete(name)
+  for(const name in places)places[name].visible=seen.has(name)
+  // Shadows fall from everything in these two, seen or not, whenever they change.
+  den.visible=seen.has(DEN) || renderer.shadowMap.needsUpdate
+  if(renderer.shadowMap.needsUpdate)places.Kitchen.visible=true
+}
+const inSight=()=>[den,divider,...Object.values(places)].filter(o=>o.visible)
+// Everything out of view gets ready on the graphics card in idle moments after the
+// first picture, one piece at a time, so turning around or opening up a new room
+// doesn't stall.
+let warmed=false
+function warm(){
+  if(warmed)return
+  warmed=true
+  const groups=[...Object.values(places),divider,den],maps=new Set(),later=window.requestIdleCallback || (run=>setTimeout(run,60))
+  for(const g of groups)g.traverse(o=>{for(const m of [o.material].flat())for(const map of [m?.map,m?.bumpMap])if(map)maps.add(map)})
+  const jobs=[...[...maps].map(map=>()=>renderer.initTexture(map)),...groups.map(g=>()=>rehearse(g,groups))]
+  const next=()=>{
+    // A shadow waiting to be redrawn needs the usual picture first.
+    if(!renderer.shadowMap.needsUpdate)jobs.shift()()
+    if(jobs.length)later(next)
+  }
+  later(next)
+}
+// The first time something is drawn is slow, whatever was loaded. So draw this
+// group, seen or not, then the real picture over it before anyone sees.
+function rehearse(group,groups){
+  for(const g of groups)g.visible=g===group
+  const culled=[]
+  group.traverse(o=>{if(o.frustumCulled){o.frustumCulled=false;culled.push(o)}})
+  renderer.render(scene,camera)
+  for(const o of culled)o.frustumCulled=true
+  for(const g of groups)g.visible=true
+  drawOnlySeen()
+  renderer.render(scene,camera)
+}
 
 let overview=false, glide
 let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
@@ -68,8 +133,8 @@ function seatAngle(){
 // mid-swing, and it bounces when it hits the frame or its stop. The laundry room
 // door swings on its hinge, and the closet door slides.
 const doors=[
-  {leaf:laundryHinge,opening:laundryOpening,open:doorOpen,give:.09,push:7,of:laundryHinge.rotation,axis:'y',shadows:true,shut:false},
-  {leaf:closetDoor,opening:closetOpening,open:closetOpen,give:.01,push:4,of:closetDoor.position,axis:'x',slides:true,shut:true},
+  {room:DEN,leaf:laundryHinge,opening:laundryOpening,open:doorOpen,give:.09,push:7,of:laundryHinge.rotation,axis:'y',shadows:true,shut:false},
+  {room:"Matthew's Gooning Room",leaf:closetDoor,opening:closetOpening,open:closetOpen,give:.01,push:4,of:closetDoor.position,axis:'x',slides:true,shut:true},
 ]
 let lastSlap, overDoorway=false
 const pointer=new T.Raycaster()
@@ -80,11 +145,12 @@ function onDoor(e){
   if(lastSlap && Math.hypot(e.clientX-lastSlap.x,e.clientY-lastSlap.y)<30 && Math.hypot(yaw-lastSlap.yaw,pitch-lastSlap.pitch)<.06)return lastSlap.door
   lastSlap=null
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
-  return doors.find(({leaf,opening})=>{
+  return doors.find(({leaf,opening,room})=>{
+    if(!seen.has(room))return false
     // Check the door and its doorway first, then that nothing stands in front.
     const hit=pointer.intersectObjects([leaf,opening])[0]
     const own=o=>o===opening || o.parent===leaf
-    return hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
+    return hit && !pointer.intersectObjects(inSight()).some(({distance,object})=>distance<hit.distance-.001 && !own(object) && !object.material.transparent)
   })
 }
 // The kitchen doorway leads out of the poker room, and back to the table.
@@ -92,7 +158,7 @@ function onDoorway(e){
   if(roaming && place3d!=='Kitchen')return false
   pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
   const hit=pointer.intersectObject(kitchenDoorway)[0]
-  return !!hit && !pointer.intersectObject(scene).some(({distance,object})=>distance<hit.distance-.001 && object!==laundryOpening && object.parent!==kitchenDoorway.parent && !object.material.transparent)
+  return !!hit && !pointer.intersectObjects(inSight()).some(({distance,object})=>distance<hit.distance-.001 && object!==laundryOpening && object.parent!==kitchenDoorway.parent && !object.material.transparent)
 }
 function pointAtDoorway(on){
   if(on===overDoorway || (on && state?.ledger.closed && !roaming))return
@@ -137,12 +203,11 @@ const doorsMoving=()=>doors.some(door=>door.swing)
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 // Place the room first, or the fire is measured as if it were at the middle of it.
 scene.updateMatrixWorld(true)
-const hearth=new T.Box3().setFromObject(flames), sight=new T.Frustum(), lens=new T.Matrix4()
+const hearth=new T.Box3().setFromObject(flames)
 let flicker
 burn(2)
 function keepBurning(){
-  sight.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-  if(flicker || still.matches || (roaming && !['Kitchen','Dining and living room'].includes(place3d)) || !sight.intersectsBox(hearth))return
+  if(flicker || still.matches || !seen.has(DEN) || !inPart(hearth,camera,seen.get(DEN)))return
   flicker=setTimeout(()=>{flicker=null;draw()},45)
 }
 function render(){
@@ -152,8 +217,6 @@ function render(){
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
   if(roaming)walkOn()
-  outdoors.visible=!roaming || place3d==='Kitchen' || place3d===undefined
-  for(const far of farRooms)far.visible=!outdoors.visible
   if(roaming){
     camera.position.set(-walker.x,walker.eye,2.8-walker.z)
     camera.rotation.set(pitch,yaw,0,'YXZ')
@@ -167,7 +230,9 @@ function render(){
     camera.rotation.set(-(narrow?.604:.468)+pitch,a+yaw,0,'YXZ')
   }
   camera.updateMatrixWorld()
+  drawOnlySeen()
   renderer.render(scene,camera)
+  warm()
   aim()
   if(roaming){
     showDoorway()
@@ -371,9 +436,15 @@ function look(e){
   offCenter()
   draw()
 }
-// Walking changes what the crosshair is on too, so check with every picture.
+// Walking changes what the crosshair is on too, so it's checked as pictures are
+// drawn. That takes a while, so at most about twelve times a second. A click
+// always checks for itself.
+let aimed=0, aimLater
 function aim(){
-  if(!aiming())return
+  if(!aiming() || aimLater)return
+  const wait=80-(performance.now()-aimed)
+  if(wait>0){aimLater=setTimeout(()=>{aimLater=null;aim()},wait);return}
+  aimed=performance.now()
   const at=middle(),leaving=onDoorway(at)
   pointAtDoorway(leaving)
   $('crosshair').classList.toggle('on',leaving || !!onDoor(at))
