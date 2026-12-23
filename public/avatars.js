@@ -286,7 +286,7 @@ export function cast(draw){
     }
     draw()
   }
-  function animate(camera,overview,reduced,doorDuty,pledge){
+  function animate(camera,overview,reduced,doorDuty,pledge,cardsOnly){
     const now=performance.now(),dt=Math.min(.08,(now-previous)/1000)
     previous=now
     let moving=false
@@ -329,6 +329,8 @@ export function cast(draw){
         if(t<1)moving=true
       }
     }
+    // Out of the picture, but still in step for when they come back.
+    if(cardsOnly)for(const {model} of actors.values())model.root.visible=false
     return moving
   }
   return {sync,message,animate}
