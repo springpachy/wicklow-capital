@@ -46,6 +46,10 @@ dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-be
 #reactionList button{grid-column:span 2;margin:0;padding:12px 4px;font-size:13px;white-space:normal;text-wrap:balance}
 #reactionList button:nth-child(n+7){grid-column:span 3}
 #reactionList span{display:block;font-size:30px;margin-bottom:6px;color:#ee836b}
+@media(max-height:680px){
+  #reactionList button{padding-block:7px}
+  #reactionList span{font-size:25px;margin-bottom:3px}
+}
 #oddsRows{display:grid;gap:6px}
 #oddsRows div{display:flex;justify-content:space-between;padding:9px 12px;border-radius:9px;background:#ffffff09}
 #oddsRows b{color:#a0efcd;font-variant-numeric:tabular-nums}

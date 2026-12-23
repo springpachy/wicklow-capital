@@ -31,7 +31,7 @@ test('avatars allow only known customization options, and emotes stay at the sen
 })
 
 test('each table phrase reaches both players with its own emote ID',()=>{
-  const phrases=['folding material','n** material','fade dat','shit whats 5 dollars']
+  const phrases=['folding material','n** material','fade dat','shit whats 5 dollars','liquidated','Thasshowedoit']
   for(const phrase of phrases){
     const {messages,emit}=session()
     const id=reactions.findIndex(([,name])=>name===phrase)

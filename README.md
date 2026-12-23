@@ -30,7 +30,7 @@ Your cards sit face up on your own rail. Other players see their backs until a s
 | Key | Action |
 | --- | --- |
 | P | Preview your avatar and save skin tone, outfit, hair, color and accessories on this device. |
-| T | Send one of ten animated table reactions. |
+| T | Send one of twelve animated table reactions. |
 | B | Switch between your seat and a closer view of the actual felt. |
 | O | View the odds breakdown from the flop onward while your hand is live. |
 

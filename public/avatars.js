@@ -119,6 +119,11 @@ function figure(parent,look){
     if(emote===7)head.rotation.y=.26*lift*sweep
     if(emote===8)head.rotation.z=-.18*lift
     if(emote===9)head.rotation.z=.21*lift*sweep
+    if(emote===10){
+      body.rotation.x-=lift*(.15+.06*sweep)
+      head.rotation.x-=lift*(.13+.09*sweep)
+    }
+    if(emote===11)head.rotation.x-=lift*(.17+.12*sweep)
     for(const {side,leg,knee} of legs){
       leg.rotation.x=standing?side*step:-1.54
       knee.rotation.x=standing?.12+Math.max(0,-side*step)*.6:1.55
@@ -154,6 +159,15 @@ function figure(parent,look){
         arm.rotation.z+=side*lift*(.8+.13*sweep)
         elbow.rotation.x-=1.23*lift
         elbow.rotation.z+=side*.6*lift
+      }else if(emote===10){ // Throw both arms up and cheer.
+        arm.rotation.x+=.78*lift
+        arm.rotation.z+=side*lift*(2.09+.32*sweep)
+        elbow.rotation.x+=.38*lift
+        elbow.rotation.z+=side*lift*(1.08-.18*sweep)
+      }else if(emote===11 && side===-1){ // Pump one fist above the shoulder.
+        arm.rotation.x-=lift*(1.15+.43*sweep)
+        arm.rotation.z+=side*.52*lift
+        elbow.rotation.x-=lift*(.62-.29*sweep)
       }
     }
   }
