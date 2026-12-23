@@ -15,7 +15,7 @@ Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open 
 - Practice starts on the flop against three computer players. Click the room and the mouse turns the view, with no button held. Q brings the cursor back, and Q or a click on the room hands the mouse over again. M opens the menu and C the seat map, and the view follows the mouse again once they close. On a phone, drag to look. Scroll to change the field of view, and choose **Center view** (Z) to face the table again without changing the zoom. To undo the zoom, open the table menu and choose **Reset zoom to this default** in the View tab of Settings. Move **Default field of view** there to change the default, which is remembered on that device. In the table menu, choose **View from back corner** for a view of the layout. Choose **Return to seat** to resume.
 - Every betting button names its key: F folds, V checks or calls, R opens the bet or raise, Enter confirms it and X cancels it. While a bet is open, the arrow keys change the amount by a big blind, or five with Shift, A picks the most allowed, and typing a number sets it. By key, folding and going all in take a second press, and keys rest for half a second as your turn begins. Enter also deals the next hand.
 - To walk around the house, choose the house button or click the kitchen doorway behind the couch. The doorway lights up when you point at it, or whenever it is in view on a touch screen. Walk with W, A, S, D or the arrow keys, hold Shift to go faster and move the mouse to look, with no button held. A crosshair marks what a click will hit. Q or Esc frees the mouse, and Q or clicking the view takes it back. If the browser won't hand over the mouse, the view follows the visible cursor and keeps turning while it is near a side. The View tab of Settings has a mouse speed slider. On a phone, use the on-screen stick and drag to look. The poker room itself is only for sitting: click its doorway, press E near it, or choose **Return to seat** (R) from anywhere to sit back down. **Choose a seat** (C) at the doorway opens the seat map.
-- Your seat and chips are kept while you walk, and you sit out new hands. If you leave in the middle of a hand, you stay in it. At a private table you have 30 seconds to come back on your turn before you check or fold. Practice waits for you. Players don't see each other in the house.
+- Your seat and chips are kept while you walk, and you sit out new hands. If you leave in the middle of a hand, you stay in it. At a private table you have 30 seconds to come back on your turn before you check or fold. Practice waits for you. Once you join, you can see other players from the same table walking around. Exploring before joining stays private.
 - Choose **Invite friends**, enter a name and create a private table. Copy the link and open it in a second tab to test locally. A loopback address only works on your computer.
 - Anyone with the link can join an open seat, or choose **Look around the house first** and join from the doorway later. Until they join they see none of the game. Choose **Deal cards** when everyone is present. Late arrivals play the next hand.
 - To change places, open the table menu, choose **Switch seat** and tap an open seat. Between hands you move at once. During a hand the seat is reserved and you move at the next deal, unless you cancel. The dealer button and ZYN stay behind, so a move can bring a blind sooner or skip one.
@@ -30,7 +30,7 @@ Press **G** or click the sparkle button in the top bar to open **Effects**. Pres
 ### Harmless
 
 - **NMatthew** flips steaks beside four unseasoned eggs at the kitchen pass-through. Walk over or choose **Watch** for a close-up. The sizzling and clatter get louder as you enter the kitchen. Adjust **NMatthew’s kitchen** under **Settings → Audio**.
-- **The Wicklow cat** arrives once per session, 45–120 seconds after the first deal or when play next resumes. The nearest connected human at the table gets up to slide the balcony door open. Everyone pauses for 15 seconds, then the same turn resumes. In practice, choose **Preview** while seated to start the visit immediately. Once play resumes, choose **Follow** to see the cat stop for a look at NMatthew’s steaks and explore the house.
+- **The Wicklow cat** arrives once per session, 45–120 seconds after the first deal or when play next resumes. The nearest connected human at the table gets up to slide the balcony door open. Everyone sees that player’s avatar during the 15-second pause, then the same turn resumes. In practice, choose **Preview** while seated to start the visit immediately. Once play resumes, choose **Follow** to see the cat stop for a look at NMatthew’s steaks and explore the house.
 
 ### Harmful
 
@@ -41,6 +41,32 @@ The table identifies active NPCs. They use play credit and deliberately change t
 - **Sathvik** chooses the strongest of ten Hold’em hands or the best combined result from six Omaha hands against the upcoming boards. He uses his own cards and the undealt remainder. Other hands and board cards stay in place.
 - **Steven** checks or calls every bet. When short, he puts down a watch, car or other valuable for exactly the missing amount. The ledger and CSV list the item as play credit.
 - **Aarush Tippa** starts with low cards, usually 4–5 offsuit in Hold’em. On his turn he looks for a way to beat every live opponent with the remaining deck. He checks or calls and arranges those future cards, or folds if he can only tie or lose. In Omaha he tries to win both boards, then settles for one if necessary. He can change the future board that Sathvik picked his hand against. Exposed cards and other players’ hands stay fixed.
+
+## Playing at the table
+
+Your cards sit face up on your own rail. Other players see their backs until a showdown. Folded cards stay private. Use the controls along the bottom of the screen or these shortcuts.
+
+| Key | Action |
+| --- | --- |
+| G | Open room effects. |
+| P | Preview your avatar and save skin tone, outfit, hair, color and accessories on this device. |
+| T | Send one of six animated table reactions. |
+| B | Switch between your seat and a closer view of the actual felt. |
+| O | View the odds breakdown from the flop onward while your hand is live. |
+
+When betting, choose half, three quarters or the full pot, or enter a total. Presets include a call before calculating the raise and respect the allowed minimum and maximum. Duplicate sizes collapse when chips or pot limits cap the bet.
+
+### Estimated odds
+
+The browser runs 5,000 simulated deals each time the visible boards or number of active opponents changes. Hold’em shows the chance of an outright win. Double-board Omaha shows expected pot share, with a breakdown for winning each board, tying and scooping both. Every simulation deals unseen cards without replacement, using the same opponent hands on both boards. Each Omaha hand must use exactly two of its own cards and three community cards.
+
+These are estimates against random opponents who all reach showdown. The calculation skips harmful NPC effects, betting ranges, fold probability, side pots and odd cents. It uses only your hand, the public boards and the number of live hands. It has no access to the actual deck or other private cards.
+
+### Rust engine
+
+[Poker rules](poker.rs) compile to [WebAssembly](public/poker.wasm). The server uses Rust for hand rankings, bet sizing, raise validation, capped payments, side pots, ties and refunds. Node manages turn order, dealing, sockets and the session ledger. The odds worker uses its own instance of the same module. The test suite compares Rust rankings with the previous JavaScript evaluator.
+
+The compiled module is included so a normal install and Render deployment only need Node. After changing the Rust source, install the target with `rustup target add wasm32-unknown-unknown`, run `npm run build:poker`, then `npm test`. Commit the updated module with its source.
 
 ## How the shuffle works
 

@@ -1,3 +1,4 @@
+import {presence,dress} from './presence.js'
 import {watchCameras} from './cameras.js'
 import {save,restore} from './storage.js'
 import http from 'node:http'
@@ -9,7 +10,8 @@ import {checkVisit,pauseLeft,turnClock,clearTurnClock} from './effects.js'
 
 import {BUY_IN, validAmount} from './public/stakes.js'
 
-const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','table.js','model.js',
+const files = new Map(['avatars.js','social.js','pack.js','poker.wasm','poker.css','poker.js','odds-worker.js',
+  'stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','table.js','model.js',
   'house.js','walk.js','sight.js','decor.js','layout.js','effects.js','cat.js','patrol.js','kitchen.js','actors.js'].map(f=>['/'+f,'public/'+f]))
 for (const f of ['three.module.js','three.core.js']) files.set('/'+f,'node_modules/three/build/'+f)
 files.set('/rounded.js','node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js')
@@ -22,7 +24,7 @@ const server = http.createServer(async (req,res)=>{
   if (!file) return res.writeHead(404).end()
   try {
     const data = await readFile(new URL(file,import.meta.url))
-    const type = {js:'text/javascript',css:'text/css',html:'text/html',woff2:'font/woff2'}[file.split('.').pop()]
+    const type = {wasm:'application/wasm',js:'text/javascript',css:'text/css',html:'text/html',woff2:'font/woff2'}[file.split('.').pop()]
     res.writeHead(200,{'Content-Type':type,'Cache-Control':file.startsWith('public/')?'no-cache':'public,max-age=86400'})
     res.end(data)
   } catch { res.writeHead(500).end() }
@@ -130,6 +132,8 @@ function join(ws,msg) {
     p.socket.game=null
     p.socket.close(4001,'Seat resumed')
   }
+  ws.pose=undefined
+  dress(p,msg.look)
   Object.assign(p,{online:true,away:msg.resume===true && msg.away===true,socket:ws,token})
   g.ledger.enroll(p)
   update(g)
@@ -147,6 +151,7 @@ wss.on('connection',ws=>{
     if (['practice','create','join'].includes(msg.type)) return join(ws,msg)
     const g = ws.game
     if (!g) return
+    if(presence(ws,msg,send))return
     const actor=g.players[ws.seat].id
     if(msg.type==='history'){
       send(ws,{history:g.ledger.hands})
@@ -155,6 +160,7 @@ wss.on('connection',ws=>{
     // Reconnecting while walking can restore away status even during the visit.
     if(msg.type==='away' && !g.ledger.closed){
       if(!!g.players[ws.seat].away===(msg.away===true))return
+      if(!msg.away)ws.pose=undefined
       g.players[ws.seat].away=msg.away===true
       update(g)
       return

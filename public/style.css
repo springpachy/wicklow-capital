@@ -15,7 +15,7 @@ header,footer{position:fixed;left:3%;right:3%;display:flex;align-items:center;ju
 header{top:3.6%}
 footer{bottom:4.5%;align-items:flex-end}
 button,nav,#raiseBox{pointer-events:auto}
-.brand,nav,.sub,.balance,#invite,#actions,.tag,#pot,.cards,#raiseBox{display:flex;align-items:center}
+.brand,nav,.sub,.balance,#invite,#actions,.tag,#pot,#raiseBox{display:flex;align-items:center}
 .brand{font:clamp(25px,2.3vw,40px)/1 Wicklow,Georgia;gap:15px;text-shadow:0 2px 7px #000}
 .logo,.mark{font:48px/1 Georgia;color:var(--gold)}
 .sub,#who,#status{font:13px DM,Arial;letter-spacing:.3px}
@@ -26,11 +26,10 @@ nav,#actions{gap:10px}
 nav button{padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%}
 #invite{gap:10px;width:auto;border-radius:30px;padding:0 20px}
 svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
-#labels,#pot,#boardReadout,#hand{pointer-events:none}
+#labels,#pot,#boardReadout{pointer-events:none}
 .tag,#pot,#reset,#toast,#boardReadout{position:fixed;transform:translate(-50%,-50%)}
 .tag,#pot{border:1px solid #fbe1b833;border-radius:30px;background:#100e17db;box-shadow:0 4px 15px #08031145;padding:6px 17px 6px 6px;gap:10px;font-size:14px;white-space:nowrap}
 .tag.playing{border-color:var(--gold);box-shadow:0 0 14px #ffcd8544}
-.avatar{display:grid;place-items:center;height:36px;width:36px;border-radius:100%;background:var(--tint);font:22px Wicklow}
 .tag small{display:block;color:var(--gold);font-size:12px;margin-top:1px}
 #pot{font-size:14px;padding:6px 15px;gap:7px;background:#100e1ae3}
 #pot b{color:var(--gold)}
@@ -42,12 +41,6 @@ svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:ro
 #who{font-size:17px}
 .balance{font:36px Wicklow;gap:11px}
 .chip{display:block;width:26px;height:26px;border-radius:100%;border:3px dashed #3f2a1a;background:var(--gold);outline:2px solid var(--gold);box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 0 3px #805127}
-#hand{position:absolute;bottom:-5vh;left:50%;transform:translateX(-50%);display:flex}
-.card{background:linear-gradient(135deg,#fffef4,#ebe2d1);box-shadow:0 4px 18px #0008,inset 0 0 0 1px #fff;color:#161524;border-radius:8%;width:1em;height:1.43em;position:relative;font:bold clamp(76px,8vw,13vh)/.98 Arial;transform:rotate(-10deg);padding:.08em}
-.card+.card{transform:rotate(10deg);margin-left:-.17em}
-.card span{display:block;font-size:.32em}
-.card em{position:absolute;right:12%;bottom:20%;font:normal .58em Georgia}
-.red{color:#b5232c}
 #controls{position:relative;text-align:right;max-width:38vw}
 #status{margin-bottom:10px;text-shadow:0 1px 5px black;color:#ffdfa4;font-size:15px}
 #actions{justify-content:flex-end}
@@ -68,7 +61,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
   #controls{max-width:43vw}
   #actions{gap:5px}
   .tag{font-size:12px;padding:4px 12px 4px 4px;gap:6px}
-  .avatar{height:30px;width:30px}
+
 }
 @media(max-width:700px) and (orientation:portrait){
   header{top:20px}.brand{font-size:22px;gap:7px}.logo{font-size:30px}.sub{font-size:11px;gap:5px}
@@ -78,17 +71,17 @@ label{text-align:left;display:block;margin:20px auto 8px}
   #actions button{flex:1;max-width:240px}
   #player{position:absolute;bottom:96px;left:3%}
   .balance{font-size:26px}.chip{width:19px;height:19px}
-  #hand{bottom:86px}.card{font-size:15vw}
+
   #raiseBox{bottom:90px;max-width:100%}
-  .tag{padding:4px 10px}.avatar{display:none}
+  .tag{padding:4px 10px}
   #pot{font-size:12px;padding:4px 9px}
 }
 @media(max-height:510px){
   header{top:10px}.brand{font-size:22px}.logo{font-size:32px}.sub{font-size:11px}
   nav button,#invite{height:35px;min-height:35px;font-size:12px}
   #actions button{min-height:33px;height:37px}
-  .card{font-size:16vh}.balance{font-size:26px}
-  .avatar{display:none}.tag{padding:3px 10px;font-size:11px}
+  .balance{font-size:26px}
+  .tag{padding:3px 10px;font-size:11px}
   #status{margin-bottom:4px;font-size:13px}
 }
 .tag>div:last-child{max-width:10vw;overflow:hidden;text-overflow:ellipsis}
@@ -96,7 +89,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
 @media(max-aspect-ratio:1/1){
   .tag{padding:4px 9px}
   .tag>div:last-child{max-width:18vw}
-  .avatar{display:none}
+
 }
 @media(max-height:510px){
   #controls{max-width:41vw}
@@ -115,10 +108,6 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #boardReadout:not(:empty){white-space:pre-line;top:13%;font-size:14px;color:#ffe5ae;line-height:1.4;border:1px solid #c7b27a66}
 #status{white-space:pre-line;overflow-wrap:anywhere}
 #size{width:92px}
-#hand.oma .card{font-size:min(7.4vw,12.5vh)}
-#hand.oma .card+.card{margin-left:-.28em}
-#hand.oma .card:nth-child(2){transform:rotate(-3deg) translateY(-5%)}
-#hand.oma .card:nth-child(3){transform:rotate(3deg) translateY(-5%)}
 .marker{font-size:10px;color:#ffe9b8;margin-left:5px}
 .zyn{color:#8cf3ae}
 #actions button{padding-inline:clamp(8px,1vw,19px)}
@@ -127,8 +116,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
   #actions button{font-size:13px}
 }
 @media(max-width:700px) and (orientation:portrait){
-  #hand.oma{left:63%}
-  #hand.oma .card{font-size:15vw}
+
   #who{font-size:13px;max-width:28vw;overflow-wrap:anywhere}
   .balance{font:18px DM;gap:6px}
   #status{font-size:13px}
@@ -147,7 +135,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
 }
 
 @media(max-width:700px) and (orientation:portrait){
-  #hand{bottom:110px}
+
   #status{max-height:96px;overflow:auto;pointer-events:auto;background:#12111aab;border-radius:10px;padding:4px 6px}
   #controls:has(#actions button:only-child) #status{max-height:54px}
   #player{bottom:117px}
@@ -274,7 +262,8 @@ button kbd{margin:0 0 0 8px;padding:1px 6px;font-size:11px;border-color:currentC
 #effectStatus{position:fixed;left:3%;top:calc(3.6% + 65px);font-size:12px;background:var(--glass);border:1px solid #ffa58855;border-radius:12px;padding:6px 10px;max-width:32vw;pointer-events:none}
 #effectStatus div{color:#fff3de;margin-top:3px}
 .visiting :is(header,footer,#pot,#labels,#reset,#boardReadout,#toast,#effectStatus,#lookHint),.overview #effectStatus,.roaming #effectStatus{display:none}
-:is(.overview,.visiting) :is(#walk,#stick,#runHint,#doorway,#crosshair){display:none}
+:is(.overview,.visiting) :is(#walk,#stick,#runHint,#doorway,#crosshair,#reactionNote){display:none}
+#oddsEffects{color:#ffa588;font-size:14px}
 body:has(#effectStatus:not([hidden])) #lookHint{display:none}
 body:has(#effectStatus:not([hidden])):not(.overview) #reset{top:calc(3.6% + 135px)}
 #sceneNote{position:fixed;top:4%;left:50%;transform:translateX(-50%);background:var(--glass);border:1px solid #f0c77c55;border-radius:17px;padding:11px 22px;text-align:center;width:max-content;max-width:92vw;pointer-events:none;overflow:hidden}

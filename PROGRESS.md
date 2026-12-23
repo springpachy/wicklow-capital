@@ -1,8 +1,17 @@
 # Wicklow Capital progress
 
-Updated December 22, 2026
+Updated December 23, 2026
 
 [Wicklow Capital is live on Render](https://wicklow-capital.onrender.com/) for practice and private sessions with two to eight friends. It also runs locally. See the [README](README.md) for setup, house rules and banker instructions.
+
+## Poker avatars and odds
+
+[Pull request #9](https://github.com/springpachy/wicklow-capital/pull/9) brought these changes to main. The room effects branch includes them.
+
+- Players at the same private table can see each other sit, get up and walk. The avatar editor offers skin tones, hairstyles, clothing and accessories. Six animated reactions are available while seated.
+- Cards stay on the 3D table. The closer table view, adjustable bets and pot presets are available alongside the [keyboard shortcuts](README.md#playing-at-the-table).
+- A shared Rust module handles hand evaluation, legal bets, contributions, side pots, refunds and payouts. A separate browser worker uses the same evaluator to estimate Hold’em wins and double-board Omaha equity from the flop onward.
+- Tested practice and private play locally in Edge, including two browser sessions and eight occupied seats. Verified avatar changes, walking, emotes, hidden cards, betting controls and the mobile layout.
 
 ## Room and table
 
@@ -12,7 +21,7 @@ Updated December 22, 2026
 
 ## Room effects
 
-- Press G for Effects. Under Harmless, watch NMatthew cook at the kitchen pass-through or follow the Wicklow cat around the house. The nearest seated human lets the cat in during a shared 15-second pause. Kitchen sounds have their own volume control.
+- Press G for Effects. Under Harmless, watch NMatthew cook at the kitchen pass-through or follow the Wicklow cat around the house. The nearest seated human’s avatar lets the cat in during a shared 15-second pause. Kitchen sounds have their own volume control.
 - The Harmful group lets the host add Sathvik, Steven and Aarush Tippa. These optional opponents can change the deal or fund calls with valuables. See [room effects](README.md#room-effects) for the rules.
 
 ## Gameplay
@@ -39,7 +48,7 @@ Updated December 22, 2026
 
 ## Local verification
 
-- All 39 Node tests passed, including coverage for the camera cache, shuffling, pause timing, seat reservations, NPCs, payouts and ledger reconciliation.
+- All 47 Node tests passed, covering Rust hand rankings and odds, shared avatars and movement, shuffling, pause timing, NPCs, payouts and ledger reconciliation.
 - Checked the Effects menu, kitchen audio and mute, cat entrance, follow camera, watch and car in Edge. Two local WebSocket clients shared a timed pause across a reconnect and continued the same turn.
 - Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
 - Checked settlement preview, a separate banker, shared paid status, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session and the saved payment status from disk.

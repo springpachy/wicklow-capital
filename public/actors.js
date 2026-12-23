@@ -15,58 +15,6 @@ export function limb(parent,color,width,end=width){
 }
 
 const V=(...xyz)=>new T.Vector3(...xyz)
-export function person(parent){
-  const body=group(parent),skin=0xc88259,hair=0x251815,shirt=0x284655
-  const torso=group(body,0,.93,0)
-  const head=group(torso,0,.716,.014)
-  const trousers=0x1d2233
-  ball(torso,trousers,0,0,0,.193,.135,.134)
-  cyl(torso,shirt,0,.278,0,.172,.518,.225).scale.z=.65
-  ball(torso,shirt,0,.502,0,.239,.082,.143)
-  cyl(torso,skin,0,.574,0,.074,.14)
-  ball(head,skin,0,.008,0,.139,.169,.136)
-  ball(head,hair,0,.07,-.034,.149,.137,.137)
-  for(const s of [-1,1]){
-    ball(head,skin,.135*s,0,0,.027,.04,.025)
-    ball(head,0xffedcf,.052*s,.018,.124,.022,.022,.011)
-    ball(head,0x221319,.052*s,.018,.134,.012,.017,.007)
-    ball(head,0xffffff,.052*s-.004,.025,.14,.004)
-    ball(head,hair,.054*s,.054,.119,.034,.009,.012).rotation.z=-s*.14
-    ball(head,hair,.123*s,.06,.052,.023,.052,.026)
-  }
-  ball(head,skin,0,-.01,.137,.019,.024,.022)
-  ball(head,hair,0,-.057,.127,.035,.006,.006)
-  cyl(head,shirt,0,.123,-.008,.157,.1,.13)
-  ball(head,shirt,0,.08,.139,.147,.014,.103)
-  ball(head,shirt,0,.169,0,.13,.045,.129)
-  const limbs=[-1,1].map(s=>{
-    const upper=limb(body,shirt,.076,.066), lower=limb(body,skin,.055,.036)
-    const hand=ball(body,skin,0,0,0,.046,.062,.05)
-    const thigh=limb(body,trousers,.094,.073), shin=limb(body,trousers,.076,.055)
-    const shoe=box(body,0x322521,0,0,0,.135,.105,.254,.042)
-    const knee=ball(body,trousers,0,0,0,.076)
-    return (step,rise,wrist)=>{
-      const swing=step*s
-      const shoulder=V(s*.206,torso.position.y+.48,0)
-      const elbow=V(s*.29,shoulder.y-.293,.05-swing*.1)
-      const end=wrist || V(s*.268,shoulder.y-.55,.115-swing*.2)
-      upper(shoulder,elbow);lower(elbow,end)
-      hand.position.copy(end)
-      const hip=V(s*.098,torso.position.y,0)
-      knee.position.set(hip.x,.478+.039*Math.abs(swing),.38*(1-rise)+swing*.145)
-      const ankle=V(hip.x,.09+.093*Math.max(0,swing),.35*(1-rise)+swing*.25)
-      thigh(hip,knee.position);shin(knee.position,ankle)
-      shoe.position.copy(ankle).add(V(0,-.032,.057))
-    }
-  })
-  shadow(body,0,.01,0,.93,.66)
-  function pose(step=0,rise=1,hands=[]){
-    torso.position.y=.602+rise*.328-.023*Math.abs(step)
-    limbs.forEach((update,i)=>update(step,rise,hands[i]))
-  }
-  pose()
-  return {body,head,pose}
-}
 
 // NMatthew has his own proportions. Each arm is a shoulder-elbow-wrist
 // chain. The hands follow the cookware and the elbows flare out to flex.
@@ -220,8 +168,9 @@ export function collateral(parent){
   box(title,0xf6e9cb,0,.003,0,.121,.005,.084)
   for(let i=0;i<4;i++)box(title,0x5c473a,0,.006,i*.011-.023,.09,.001,.003)
   cyl(title,gold,.034,.008,.022,.014,.004)
+  const landing=display.position.clone()
   let previous,started
-  return (pledges,number)=>{
+  return (pledges,number,seat)=>{
     const item=pledges?.at(-1)?.item
     display.visible=!!item
     if(!item){previous=null;return}
@@ -233,13 +182,18 @@ export function collateral(parent){
       previous=key
       started=performance.now()
     }
-    // Slide the pledge in over the rail and let it settle on the felt.
-    return now=>{
-      const t=T.MathUtils.clamp((now-started)/680,0,1)
-      const drop=(1-t)**2
-      display.position.set(-.126-.14*drop,.003+.12*drop+.093*Math.sin(pi*t),-.145+.41*drop)
-      display.rotation.set(.36*drop,-.26+2.6*drop,.33*drop)
-      return t<1
-    }
+    // Track the palm from the pocket to the rail, then slide onto the felt.
+    return {seat,started,place(t,elbow){
+      display.visible=t>=.24
+      if(!display.visible)return
+      const slide=T.MathUtils.smoothstep(t,.61,.92)
+      display.position.copy(landing)
+      if(slide<1){
+        elbow.localToWorld(display.position.set(0,-.353,.018))
+        parent.worldToLocal(display.position).lerp(landing,slide)
+        display.position.y+=.065*Math.sin(pi*slide)
+      }
+      display.rotation.set(.4*(1-slide),-.26+1.4*(1-slide),.24*(1-slide))
+    }}
   }
 }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {rooms} from './house.js'
-import {seats,tableOrigin,balcony} from './layout.js'
+import {balcony} from './layout.js'
 import {DEN} from './sight.js'
 
 const floor=([x,z])=>new T.Vector3(x,0,z)
@@ -42,15 +42,15 @@ export function patrol(elapsed,target){
 }
 
 export function walkToDoor(seat){
-  const [x,z]=seats[seat]
-  const start=[x+tableOrigin[0]+Math.sign(x)*.18,z+tableOrigin[1]+Math.sign(z)*.245]
-  // Route around the nearest end, away from the reading chair and fireplace.
+  // Cut from getting up to the aisle, clear of chairs and the other players.
+  // Seats on the long side of the couch leave around its open end.
+  const couch=[[1.34,.91],[1.51,.54],[1.57,-.36]]
   const routes=[
-    [[.59,.78],[1.31,.77],[1.46,-.29]],[[.56,.75],[1.31,.77],[1.46,-.29]],
-    [[-1.67,-.67],[-1.34,-1.42],[.73,-1.39],[1.41,-1.25]],
-    [[-1.48,-1.29],[.71,-1.38],[1.41,-1.25]],
-    [[-.22,-1.29],[.76,-1.29],[1.41,-1.25]],
-    [[.84,-.96],[1.41,-1.25]],[[.97,-.29],[1.39,-.73],[1.72,-1.06]],[[1.35,.76],[1.46,-.29]]
+    couch,couch,
+    [[-1.87,-.24],[-1.84,-1.09],[-1.34,-1.42],[.73,-1.39],[1.41,-1.25]],
+    [[-1.28,-1.16],[-.65,-1.36],[.71,-1.38],[1.41,-1.25]],
+    [[-.29,-1.14],[.32,-1.32],[1.41,-1.25]],
+    [[.91,-.85],[1.41,-1.25]],[[1.28,-.29],[1.5,-.73],[1.72,-1.06]],couch
   ]
-  return new T.CatmullRomCurve3([start,...routes[seat],[balcony[0]-.42,balcony[1]-.17]].map(floor))
+  return new T.CatmullRomCurve3([...routes[seat],[balcony[0]-.42,balcony[1]-.235]].map(floor))
 }

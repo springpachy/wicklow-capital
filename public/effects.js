@@ -1,23 +1,19 @@
 import * as T from 'three'
-import {scene} from './model.js'
 import {slider} from './room.js'
-import {seats,visitDuration,balcony} from './layout.js'
-import {person} from './actors.js'
+import {visitDuration,balcony} from './layout.js'
+import {seatPose} from './avatars.js'
 import {buildCat} from './cat.js'
 import {buildKitchen,watchKitchen} from './kitchen.js'
 import {patrol,trail,walkToDoor,roomOf} from './patrol.js'
 import {DEN} from './sight.js'
 
-const V=(...xyz)=>new T.Vector3(...xyz)
 const smooth=(time,a,b)=>T.MathUtils.smoothstep(time,a,b)
 
 export function roomEffects(){
-  const kitchen=buildKitchen(),cat=buildCat(),opener=person(scene)
-  const {body}=opener
-  body.visible=cat.root.visible=false
-  body.traverse(o=>o.castShadow=false)
+  const kitchen=buildKitchen(),cat=buildCat()
+  cat.root.visible=false
   const catBounds=new T.Sphere(new T.Vector3(),.62)
-  let event,route,epoch=0,watch='',paused=false,cameraRoom
+  let event,route,epoch=0,watch='',paused=false,cameraRoom,doorDuty
   let glance=0
   const caption=document.getElementById('sceneNote')
   const title=document.getElementById('sceneTitle')
@@ -55,7 +51,7 @@ export function roomEffects(){
     cameraRoom=undefined
     glance=0
     cat.root.visible=!!event
-    body.visible=paused
+    doorDuty=undefined
     slider.position.x=0
     if(event){
       let speed=0,distance=0,look=0
@@ -107,37 +103,35 @@ export function roomEffects(){
       const slide=smooth(t,4.7,6.1)-smooth(t,9.9,11.1)
       slider.position.x=slide
       const rise=smooth(t,0,.83)-smooth(t,14.22,15)
-      const u=smooth(t,.65,4.65)-smooth(t,11.1,14.46)
+      const atSeat=t<.9 || t>14.1
+      const u=smooth(t,.9,4.65)-smooth(t,11.1,14.1)
       const dir=route.getTangentAt(u)
-      body.position.copy(route.getPointAt(u))
       const reach=smooth(t,4,4.68)-smooth(t,11.1,11.65)
-      body.position.z+=slide*.94
-      const [x,z]=seats[event.seat]
-      const seated=Math.atan2(-x,-z)
+      const {location,direction:seated}=seatPose(event.seat)
+      const p=atSeat?location:route.getPointAt(u)
+      p.z+=slide
+      p.y=T.MathUtils.lerp(.594,.895,rise)
       const turn=Math.atan2(dir.x,dir.z)+(t>11?Math.PI:0)
-      const angle=turn+(Math.PI/2-turn)*reach
-      const delta=angle-seated
-      body.rotation.y=seated+Math.atan2(Math.sin(delta),Math.cos(delta))*rise
-      const step=Math.sin(route.getLength()*u*5.8)*Math.min(1,u*15,(1-u)*15)+.36*Math.sin(2*Math.PI*slide)
-      const hand=V(-.268,.982,.115).lerp(V(-.17-.06*slide,1.025,.42),reach)
-      opener.pose(step,rise,reach?[hand]:[])
-      opener.head.rotation.x=.47*reach
+      const yaw=atSeat?seated:turn+(Math.PI/2-turn)*reach
+      const step=.47*Math.sin(route.getLength()*u*5.8)*Math.min(1,u*15,(1-u)*15)+.18*Math.sin(2*Math.PI*slide)
+      doorDuty={seat:event.seat,position:p,yaw,rise,step,reach}
       const seconds=Math.max(0,Math.ceil(visitDuration/1000-t))
       const countdown='Play paused · '+seconds+'s'
       if(progress.textContent!==countdown)progress.textContent=countdown
       progress.style.setProperty('--left',Math.max(0,1-t*1000/visitDuration))
       // Cut from the walk to the handle, then to a low lens by the threshold.
       const narrow=camera.aspect<1
-      if(t<3.9 || t>11.65){
-        const p=body.position
-        // Frame the player at their seat, then pull back to show the walk.
-        const close=1-smooth(u,.18,.61)
-        camera.position.set(p.x*.48+.12,2.33,event.seat>=2 && event.seat<=6?1.47:-1.67)
-        camera.position.lerp(V(p.x+1.1*Math.sin(seated),1.45,p.z+1.1*Math.cos(seated)),close)
-        camera.lookAt(p.x,1.14+.35*rise*close,p.z)
+      if(atSeat){
+        camera.position.set(p.x+1.1*Math.sin(seated),1.45,p.z+1.1*Math.cos(seated))
+        camera.lookAt(p.x,1.26+.31*rise,p.z)
+      }else if(t<3.9 || t>11.65){
+        if(event.seat>=2 && event.seat<=6)camera.position.set(p.x*.64+.12,2.35,1.47)
+        else camera.position.set(.42,2.22,-1.89)
+        camera.lookAt(p.x,1.15,p.z)
       }else if(t<5.85 || t>10.55){
-        camera.position.set(narrow?.43:.79,1.37,narrow?.93:.47)
-        camera.lookAt(balcony[0]-.17,1.025,-.83)
+        // Film from the aisle, clear of the player at the window end.
+        camera.position.set(1.48,1.27,1.36+slide*.52)
+        camera.lookAt(balcony[0]-.19,1.18,-.87+slide*.45)
       }else{
         const p=cat.root.position
         const clearance=smooth(t,7.5,9.5)
@@ -157,5 +151,6 @@ export function roomEffects(){
     const room=roomOf(catBounds.center)
     return (!seen || !room || seen.has(room)) && frustum.intersectsSphere(catBounds)
   }
-  return {update,animate,follow,inView,cook:t=>kitchen(t,glance),get paused(){return paused},get watching(){return watch},get cameraRoom(){return cameraRoom}}
+  return {update,animate,follow,inView,cook:t=>kitchen(t,glance),get doorDuty(){return doorDuty},
+    get paused(){return paused},get watching(){return watch},get cameraRoom(){return cameraRoom}}
 }

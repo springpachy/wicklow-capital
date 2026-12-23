@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import solver from 'pokersolver'
 import {Game,player,botAction,luckyDraw,practice,omaha} from './game.js'
 import {checkVisit,pauseLeft,nearestPlayer,turnClock} from './effects.js'
 import {findWin} from './aarush.js'
@@ -145,6 +144,20 @@ test('Sathvik improves only his own hand against an unchanged board',()=>{
   assert.deepEqual(g.deck.slice(0,2),['2d','7c'])
 })
 
+test('Sathvik evaluates both PLO boards with the same two-hole-card rule used at showdown',()=>{
+  const bot=player('Sathvik',true)
+  bot.cards=['3c','8d','2c','7s']
+  const future=['As','Ad','4s','Kc','Ks','5s','8c','7h','Qh','9c']
+  const acesAndKings=['Ac','Ah','Kh','Kd']
+  const g={bomb:true,deck:acesAndKings.concat(future.slice().reverse())}
+  luckyDraw(g,bot,()=>0)
+  assert.deepEqual(bot.cards,acesAndKings)
+  for(const row of [[0,1,2,6,8],[3,4,5,7,9]]){
+    assert.equal(omaha(bot.cards,row.map(i=>future[i])).name,'Four of a Kind')
+  }
+  assert.deepEqual(g.deck.slice(-10).reverse(),future)
+})
+
 test('Steven keeps calling with an empty stack and funds only the difference',()=>{
   const g=headsUp('steven')
   g.deal()
@@ -163,6 +176,26 @@ test('Steven keeps calling with an empty stack and funds only the difference',()
   while(g.playing)g.turn===5?botAction(g):g.act(0,'call')
   assert.ok(g.view(0).ledger.balanced)
   assert.equal(g.ledger.accounts[1].total,3900)
+})
+
+test('Steven covers a short ante and a pot-sized bet while the Rust pot limit still applies',()=>{
+  const g=new Game()
+  g.players[0]=player('Host')
+  const steven=g.players[5]={...player('Steven',true,15),npc:'steven'}
+  g.queued=true
+  assert.ok(g.deal())
+  assert.equal(steven.stack,0)
+  assert.deepEqual(steven.pledges,[{item:'Wristwatch',amount:35}])
+  assert.ok(botAction(g))
+  assert.deepEqual(g.options(0).sizes,[50,75,100])
+  assert.equal(g.act(0,'raise',101),false)
+  assert.ok(g.act(0,'raise',100))
+  assert.equal(g.options(5).call,100)
+  assert.equal(g.options(5).raise,false)
+  assert.ok(botAction(g))
+  assert.deepEqual(steven.pledges.at(-1),{item:'Car keys & title',amount:100})
+  assert.equal(g.pot,300)
+  assert.ok(g.view(0).ledger.balanced)
 })
 
 test('Aarush calls into a one-out straight and folds when even a tie is the best possible result',()=>{
@@ -206,7 +239,7 @@ test('Aarush finds disjoint winning PLO runouts and never moves an exposed card'
   for(const row of [g.board,g.second]){
     const board=row.concat(g.deck.pop())
     const best=omaha(bot.cards,board)
-    assert.deepEqual(solver.Hand.winners([best,omaha(villain.cards,board)]),[best])
+    assert.ok(best.rank>omaha(villain.cards,board).rank)
   }
 })
 
