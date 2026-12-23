@@ -7,7 +7,7 @@ import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
 import {closetDoor,closetOpening,closetOpen} from './house.js'
 import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn,slider} from './room.js'
-import {buildTable,syncTable,slideChips,angle,gameParts,facing,focusOnCards,potLabel} from './table.js'
+import {buildTable,syncTable,slideChips,angle,gameParts,facing,focusOnCards,potLabel,roomyFelt} from './table.js'
 import {DEN,roomsInView,inPart,join} from './sight.js'
 import {reactions} from './social.js'
 import {seats,opponents} from './layout.js'
@@ -68,7 +68,8 @@ function warm(){
   warmed=true
   const groups=[...Object.values(places),divider,den],maps=new Set(),later=window.requestIdleCallback || (run=>setTimeout(run,60))
   for(const g of groups)g.traverse(o=>{for(const m of [o.material].flat())for(const map of [m?.map,m?.bumpMap])if(map)maps.add(map)})
-  const jobs=[...[...maps].map(map=>()=>renderer.initTexture(map)),...groups.map(g=>()=>rehearse(g,groups))]
+  const jobs=[...[...maps].map(map=>()=>renderer.initTexture(map)),...groups.map(g=>()=>rehearse(g,groups)),
+    ()=>renderer.initTexture(roomyFelt())]
   const next=()=>{
     // A shadow waiting to be redrawn needs the usual picture first.
     if(!renderer.shadowMap.needsUpdate)jobs.shift()()

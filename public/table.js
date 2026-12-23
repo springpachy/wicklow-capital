@@ -8,7 +8,7 @@ import {chips,counts,ANTE} from './stakes.js'
 const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
-import {seats,straight,lines,lineWidth,chipRadius,chipGap,betPlace,potPlaces,cardDepth,stackOffset,buttonPlaces,buttonRadius} from './layout.js'
+import {seats,straight,line,lineWidth,chipRadius,chipGap,betPlace,potPlace,roomy,cardDepth,stackOffset,buttonPlaces,buttonRadius} from './layout.js'
 import {collateral} from './actors.js'
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
@@ -104,9 +104,9 @@ function queen(c){
 }
 
 const feltRadius=.481
-// Table view uses a quieter print, which leaves the middle clear for larger cards.
-function feltPrint(quiet){
-  return texture(quiet?1536:3072,quiet?720:1440,(c,w,h)=>{
+// Table view moves the print at either end outward, to make room for larger cards.
+function feltPrint(out=0){
+  return texture(3072,1440,(c,w,h)=>{
     const g=c.createRadialGradient(w/2,h/2,100,w/2,h/2,1560)
     g.addColorStop(0,'#403b67');g.addColorStop(.71,'#302e52');g.addColorStop(1,'#22203e')
     c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -115,9 +115,8 @@ function feltPrint(quiet){
     c.scale(w/(2000*(straight+feltRadius)),h/(2000*feltRadius))
     c.textAlign='center';c.textBaseline='middle'
     c.strokeStyle=cream;c.lineWidth=lineWidth*1000
-    const line=lines[+quiet],r=line.radius*1000,half=line.straight*1000+r
+    const r=line.radius*1000,half=line.straight*1000+r
     c.beginPath();c.roundRect(-half,-r,half*2,r*2,r);c.stroke()
-    if(quiet){grain(c,w,h,23);return}
     c.fillStyle=cream;c.font='bold 45px Georgia'
     for(let j=0;j<2;j++){
       for(let i=-10;i<=10;i++)c.fillText('♠',i*56,-264)
@@ -130,9 +129,9 @@ function feltPrint(quiet){
     for(const side of [-1,1]){
       c.save()
       c.setLineDash([4,5]);c.lineWidth=1.7
-      c.beginPath();c.moveTo(side*376,-211);c.lineTo(side*376,211);c.stroke()
+      c.beginPath();c.moveTo(side*(376+out),-211);c.lineTo(side*(376+out),211);c.stroke()
       c.setLineDash([])
-      c.translate(side*(side>0?530:475),0)
+      c.translate(side*((side>0?530:475)+out),0)
       c.rotate(-side*pi/2)
       queen(c)
       if(side>0){
@@ -147,9 +146,10 @@ function feltPrint(quiet){
 }
 let feltTop
 const feltMaps=[]
+export const roomyFelt=()=>feltMaps[1]??=feltPrint(roomy.out*1000)
 function felt(){
   const radius=feltRadius
-  const map=feltMaps[0]=feltPrint(false)
+  const map=feltMaps[0]=feltPrint()
   const geom=new T.ShapeGeometry(capsule(radius),80)
   const {position,uv}=geom.attributes
   for(let i=0;i<uv.count;i++) uv.setXY(i,.5+position.getX(i)/(2*(straight+radius)),.5+position.getY(i)/(2*radius))
@@ -359,23 +359,16 @@ export const facing=seat=>seats[seat][1]<0?-1:1
 export function focusOnCards(on){
   if(on===focused)return false
   focused=on
-  if(on)feltMaps[1]??=feltPrint(true)
-  feltTop.map=feltMaps[+on]
   arrange()
   return true
 }
 function arrange(){
-  const side=facing(seated)
+  const side=facing(seated),large=focused && !plo
+  feltTop.map=large?roomyFelt():feltMaps[0]
   spread.rotation.y=focused && side<0?pi:0
-  spread.scale.setScalar(!focused?1:plo?1.4:1.55)
-  const [x,z]=potPlaces[+focused]
+  spread.scale.setScalar(large?roomy.scale:1)
+  const [x,z]=large?roomy.pot:potPlace
   pot.position.set(x,0,z*side)
-  bets.forEach(({g,home},i)=>{
-    const {at,turn}=betPlace(i,lines[+focused])
-    home.set(at[0],0,at[1])
-    g.rotation.y=turn
-    if(!slides.some(s=>s.i===i))g.position.copy(home)
-  })
   dim.visible=focused
   if(focused){
     pocket.position.set(0,.02,side*.64)
@@ -389,8 +382,8 @@ function arrange(){
 }
 // Where the pot's label goes, beside its chips.
 export function potLabel(){
-  const [x,z]=potPlaces[+focused]
-  if(focused)return [x,(z+.075)*facing(seated)]
+  const {x,z}=pot.position
+  if(focused)return [x,z+.075*facing(seated)]
   // Just behind them, as the player sees it.
   const a=angle(seats[seated])
   return [x-Math.sin(a)*.12,z-Math.cos(a)*.12]
@@ -401,8 +394,9 @@ const updatePot=chipRack(pot,-1.5*chipGap,0)
 // pot when the round ends, and the pot slides to whoever wins it.
 const bets=[]
 function betSpot(i){
-  const g=group(center)
-  bets[i]={g,home:new T.Vector3(),show:chipRack(g,-1.5*chipGap,0,false)}
+  const {at,turn}=betPlace(i),g=group(center,at[0],0,at[1])
+  g.rotation.y=turn
+  bets[i]={g,home:g.position.clone(),show:chipRack(g,-1.5*chipGap,0,false)}
 }
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 let slides=[],before

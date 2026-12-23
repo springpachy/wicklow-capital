@@ -18,27 +18,29 @@ export const opponents=[
 export const straight=.553
 export const chipRadius=.0215
 export const chipGap=.046
-// The line in the seated view, and the wider one that table view prints.
-export const lines=[{straight:.597,radius:.228},{straight,radius:.285}]
+export const line={straight:.597,radius:.228}
 export const lineWidth=.0035
 // How far a point is past the line. Negative is inside.
-export function pastLine([x,z],line){
+export function pastLine([x,z]){
   return Math.hypot(x-Math.max(-line.straight,Math.min(line.straight,x)),z)-line.radius
 }
 // The four stacks of a row of chips whose middle is at [x, z].
 export const rowOfChips=(x,z,turn=0)=>[-1.5,-.5,.5,1.5].map(n=>
   [x+Math.cos(turn)*n*chipGap,z-Math.sin(turn)*n*chipGap])
 // A bet lies along the line in front of its player, as far out as it fits.
-export function betPlace(seat,line){
+export function betPlace(seat){
   const [x,z]=seats[seat],near=Math.max(-line.straight,Math.min(line.straight,x))
   const turn=Math.atan2(x-near,z),clear=chipRadius+lineWidth/2+.009
   let out=line.radius-clear
   const at=()=>[near+Math.sin(turn)*out,Math.cos(turn)*out]
-  while(rowOfChips(...at(),turn).some(p=>pastLine(p,line)>-clear))out-=.001
+  while(rowOfChips(...at(),turn).some(p=>pastLine(p)>-clear))out-=.001
   return {at:at(),turn}
 }
-// The pot sits past the river card, inside the line and between any bets.
-export const potPlaces=[[.476,0],[.655,-.035]]
+// The pot sits past the river card, inside the line and between any bets. Table
+// view enlarges a single board, which moves the pot and the print beside the
+// cards farther out. A double board has no room to grow inside the line.
+export const potPlace=[.476,0]
+export const roomy={scale:1.28,pot:[.622,-.035],out:.092}
 // The middle of a player's cards, and what lies around them.
 export const cardDepth=.374
 export function seatPlace(seat){
