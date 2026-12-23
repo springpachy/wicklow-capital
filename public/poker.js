@@ -149,12 +149,12 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
     last=key
     const id=++job
     const plo=!!g.trigger
-    $('odds').textContent=plo?'Equity …':'Win …'
+    $('oddsNow').textContent=plo?'Equity …':'Win …'
     $('oddsText').textContent='Sampling possible hands…'
     $('oddsRows').replaceChildren()
     function failed(){
       if(job!==id)return
-      $('odds').textContent='Odds unavailable'
+      $('oddsNow').textContent='Odds unavailable'
       $('oddsText').textContent='Could not load the local odds engine.'
       worker?.terminate()
       worker=null
@@ -167,7 +167,7 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
         if(result.error)return failed()
         const [winA,winB,tieA,tieB,equity,scoop]=result.values
         const pct=n=>(n*100).toFixed(1)+'%'
-        $('odds').textContent=(plo?'Equity ':'Win ')+pct(plo?equity:winA)
+        $('oddsNow').textContent=(plo?'Equity ':'Win ')+pct(plo?equity:winA)
         const entries=plo?[['Expected share',equity],['Win both outright',scoop],['Win A',winA],['Tie A',tieA],['Win B',winB],['Tie B',tieB]]:
           [['Win outright',winA],['Tie',tieA],['Expected share',equity]]
         for(const [name,value] of entries){

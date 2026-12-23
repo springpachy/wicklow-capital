@@ -21,12 +21,12 @@
   </div></div>
   <nav>
     <button id="openCareer" title="Career and sign-in" aria-label="Career and sign-in"><svg viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l5-6 4 3 6-8M16 4h5v5"/></svg><span>Career</span></button>
-    <button id="openEffects" title="Room effects (G)" aria-label="Room effects" hidden><svg viewBox="0 0 24 24"><path d="M9 4l2.2 6L17 12l-5.8 2L9 20l-2.2-6L1 12l5.8-2zM19 2v6M16 5h6M19 16v5M16.5 18.5h5"/></svg><span>Effects</span></button>
+    <button id="openEffects" title="Room effects (G)" aria-label="Room effects" hidden><svg viewBox="0 0 24 24"><path d="M9 4l2.2 6L17 12l-5.8 2L9 20l-2.2-6L1 12l5.8-2zM19 2v6M16 5h6M19 16v5M16.5 18.5h5"/></svg><span>Effects</span><kbd>G</kbd></button>
     <button id="openBook" aria-label="Session ledger" title="Session ledger"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h4"/></svg><span>Ledger</span></button>
     <button id="roam" aria-label="Walk around the house" title="Walk around the house"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8M10 20v-6h4v6"/></svg></button>
     <button id="invite"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2M20 7v7m-3-3.5h6"/></svg>Invite friends</button>
     <button id="sound" aria-label="Mute sound" title="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
-    <button id="settings" aria-label="Table menu" title="Table menu"><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg></button>
+    <button id="settings" aria-label="Table menu" title="Table menu (M)"><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg><kbd>M</kbd></button>
   </nav>
 </header>
 <div id="runHint" hidden>Hold <kbd>Shift</kbd> to run</div>
@@ -54,10 +54,10 @@
     <div class="balance"><span class="chip"></span><span id="stack"></span></div>
   </div>
   <div id="tools">
-    <button id="profile" title="Edit avatar (P)" aria-label="Edit avatar"><span></span></button>
-    <button id="react" title="Emotes (T)" aria-label="Emotes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9v1m6-1v1"/></svg></button>
-    <button id="focusTable" title="Closer table view (B)" aria-label="Closer table view" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M8 12h8"/></svg></button>
-    <button id="odds" title="Show estimated odds (O)" hidden></button>
+    <button id="profile" title="Edit avatar (P)" aria-label="Edit avatar"><span></span><kbd>P</kbd></button>
+    <button id="react" title="Emotes (T)" aria-label="Emotes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M9 9v1m6-1v1"/></svg><kbd>T</kbd></button>
+    <button id="focusTable" title="Closer table view (B)" aria-label="Closer table view" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M8 12h8"/></svg><kbd>B</kbd></button>
+    <button id="odds" title="Show estimated odds (O)" hidden><span id="oddsNow"></span><kbd>O</kbd></button>
   </div>
   <div id="controls">
     <div id="status" aria-live="polite">Connecting…</div>
