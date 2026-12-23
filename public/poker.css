@@ -38,7 +38,15 @@ body:not(.roaming) footer{bottom:max(18px,3vh);gap:12px}
 #timing button{min-height:32px;padding:0 12px;font-size:13px;background:#ffffff0b}
 #timing button:disabled{opacity:.55;cursor:default}
 #controls button[aria-pressed=true]{background:#58432a!important;border-color:var(--gold);color:var(--gold)!important}
-.closeView :is(#boardReadout,#crosshair,#lookHint){display:none}
+/* Table view has no avatars, so the labels say more. */
+body:not(.closeView) :is(.tag.own,.emote){display:none}
+.closeView :is(#boardReadout,#crosshair,#lookHint,#reactionNote){display:none}
+.closeView .tag.playing{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 22px #ffcd8588}
+/* The player's own cards sit at the bottom, so nothing darkens them. */
+.closeView #shade{background:linear-gradient(#080611bd,transparent 20%)}
+.closeView .tag.folded{opacity:.5}
+.closeView .did.allIn{background:var(--gold);color:#271b17;border-radius:6px;padding:1px 6px;margin-top:2px}
+.emote{position:absolute;right:-24px;top:-17px;font-size:20px;line-height:32px;min-width:32px;padding:0 4px;text-align:center;color:#271b17;background:#fff3d9;border-radius:20px;box-shadow:0 4px 12px #0005}
 #reactionNote:not(:empty){position:fixed;top:20%;left:50%;transform:translateX(-50%);pointer-events:none;color:#271b17;background:#fff3d9;border-radius:30px;padding:10px 22px;box-shadow:0 8px 22px #0003;max-width:94vw;width:max-content;text-align:center;overflow-wrap:anywhere}
 #raiseBox{bottom:calc(100% + 6px);width:100%;min-width:300px;flex-wrap:wrap;gap:6px;background:#15141df7}
 #sizes{display:flex;width:100%;gap:6px}

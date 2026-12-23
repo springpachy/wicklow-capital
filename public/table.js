@@ -8,11 +8,13 @@ import {chips,counts,ANTE} from './stakes.js'
 const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
-import {seats} from './layout.js'
+import {seats,straight,lines,lineWidth,chipRadius,chipGap,betPlace,potPlaces,cardDepth,stackOffset,buttonPlaces,buttonRadius} from './layout.js'
 import {collateral} from './actors.js'
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
 const spots=[]
+// The board and its guides, which table view turns and enlarges as one.
+const spread=group(center,0,0,0)
 // Groups whose contents come and go with the game.
 export const gameParts=[center]
 const faces=new Map()
@@ -68,7 +70,6 @@ function card(parent,x,z,width,rotation=0,up=.005){
   }
 }
 
-const straight=.553
 const boardX=[-.292,-.16,-.028,.154,.286]
 function capsule(radius){
   const s=new T.Shape()
@@ -102,18 +103,21 @@ function queen(c){
   c.fillStyle=gold;c.font='34px Georgia';c.fillText('✺',-63,16)
 }
 
-function felt(){
-  const radius=.481
-  const map=texture(3072,1440,(c,w,h)=>{
+const feltRadius=.481
+// Table view uses a quieter print, which leaves the middle clear for larger cards.
+function feltPrint(quiet){
+  return texture(quiet?1536:3072,quiet?720:1440,(c,w,h)=>{
     const g=c.createRadialGradient(w/2,h/2,100,w/2,h/2,1560)
     g.addColorStop(0,'#403b67');g.addColorStop(.71,'#302e52');g.addColorStop(1,'#22203e')
     c.fillStyle=g;c.fillRect(0,0,w,h)
     c.translate(w/2,h/2)
     // Draw the print in millimetres, using the same coordinates as the cards.
-    c.scale(w/(2000*(straight+radius)),h/(2000*radius))
+    c.scale(w/(2000*(straight+feltRadius)),h/(2000*feltRadius))
     c.textAlign='center';c.textBaseline='middle'
-    c.strokeStyle=cream;c.lineWidth=3.5
-    c.beginPath();c.roundRect(-825,-228,1650,456,228);c.stroke()
+    c.strokeStyle=cream;c.lineWidth=lineWidth*1000
+    const line=lines[+quiet],r=line.radius*1000,half=line.straight*1000+r
+    c.beginPath();c.roundRect(-half,-r,half*2,r*2,r);c.stroke()
+    if(quiet){grain(c,w,h,23);return}
     c.fillStyle=cream;c.font='bold 45px Georgia'
     for(let j=0;j<2;j++){
       for(let i=-10;i<=10;i++)c.fillText('♠',i*56,-264)
@@ -140,11 +144,18 @@ function felt(){
     c.fillStyle='#ffffff1c';c.fillRect(64,-500,2,1000)
     grain(c,w,h,23)
   })
+}
+let feltTop
+const feltMaps=[]
+function felt(){
+  const radius=feltRadius
+  const map=feltMaps[0]=feltPrint(false)
   const geom=new T.ShapeGeometry(capsule(radius),80)
   const {position,uv}=geom.attributes
   for(let i=0;i<uv.count;i++) uv.setXY(i,.5+position.getX(i)/(2*(straight+radius)),.5+position.getY(i)/(2*radius))
   const fabric=mesh(tableArea,geom,material(0xffffff,{map}),0,top,0)
   fabric.rotation.x=-pi/2
+  feltTop=fabric.material
 }
 
 // Align the board guides with the felt in both game modes.
@@ -154,8 +165,8 @@ function guides(bomb){
     c.scale(2,2)
     c.lineWidth=2.4;c.strokeStyle=cream
     c.textAlign='center';c.fillStyle=gold;c.font='bold 32px Arial'
-    const half=bomb?55:59, height=bomb?157:168
-    for(const z of bomb?[-88,88]:[0]){
+    const half=bomb?55:59, height=bomb?154:168
+    for(const z of bomb?[-79,79]:[0]){
       for(const x of boardX)c.strokeRect(x*1000-half,z-height/2,half*2,height)
       if(bomb){
         c.fillText(z<0?'A':'B',-360,z+11)
@@ -163,7 +174,7 @@ function guides(bomb){
       }
     }
   })
-  return plane(center,basic(0xffffff,{map,transparent:true,depthWrite:false}),0,.0006,0,.76,.4,true)
+  return plane(spread,basic(0xffffff,{map,transparent:true,depthWrite:false}),0,.0006,0,.76,.4,true)
 }
 const guidesSingle=guides(false),guidesDouble=guides(true)
 
@@ -183,7 +194,7 @@ function chipMaterial(color,value){
   return [material(0xffffff,{map:edge}),material(0xffffff,{map:cap}),material(color)]
 }
 const chipSets=chips.map(({color,label})=>chipMaterial(color,label))
-const chipShape=new T.CylinderGeometry(.0215,.0215,.0053,32)
+const chipShape=new T.CylinderGeometry(chipRadius,chipRadius,.0053,32)
 function chipRack(parent,x,z,casts=true){
   // Cap the visible pile height. The balance always includes every cent.
   const stacks=chipSets.map((materials,j)=>{
@@ -201,7 +212,7 @@ function chipRack(parent,x,z,casts=true){
     return count=>{
       stack.count=Math.min(20,count)
       stack.visible=shade.visible=!!count
-      stack.position.set(x+j*.046,0,z)
+      stack.position.set(x+j*chipGap,0,z)
       shade.position.set(stack.position.x,.0006,z)
     }
   })
@@ -244,7 +255,7 @@ const markerFaces=[buttonFace(false),buttonFace(true)]
 function marker(place,zyn){
   const m=group(place,zyn?-.232:-.142,0,-.043)
   const height=zyn ? .029 : .014
-  cyl(m,zyn?0x159450:0xe3ad95,0,height/2,0,.043,height)
+  cyl(m,zyn?0x159450:0xe3ad95,0,height/2,0,buttonRadius,height)
   ring(m,zyn?0x4cd677:0xffceaf,0,height-.003,0,.042,.0015)
   const f=mesh(m,new T.CircleGeometry(.043,64),markerFaces[+zyn],0,height+.0003,0)
   f.rotation.x=-pi/2
@@ -323,21 +334,76 @@ export function pocketAt(seat){
     straight*s+Math.sqrt(Math.max(0,.521**2-(straight*d)**2))
   return new T.Vector3(Math.sin(a)*r,0,Math.cos(a)*r)
 }
-const board=[],double=[],pot=group(center,0,0,-.184)
-const updatePot=chipRack(pot,-.069,0)
+// Table view darkens everything past the edge of the table, but not the player's
+// own cards, which are drawn after it.
+const around=new T.Shape([[-9,-9],[9,-9],[9,9],[-9,9]].map(([x,y])=>new T.Vector2(x,y)))
+around.holes.push(capsule(.579))
+const dim=new T.Mesh(new T.ShapeGeometry(around,48),new T.MeshBasicMaterial({color:0x565064,toneMapped:false,
+  blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.SrcColorFactor,depthTest:false,depthWrite:false}))
+dim.rotation.x=-pi/2
+dim.position.y=.79
+dim.renderOrder=1
+dim.visible=false
+tableArea.add(dim)
+gameParts.push(dim)
+pocket.traverse(o=>{o.renderOrder=2})
+// Whose turn it is, as a glow on the felt around their cards.
+const glow=basic(0xffffff,{transparent:true,depthWrite:false,map:texture(256,160,(c,w,h)=>{
+  c.shadowColor='#ffc359';c.shadowBlur=26
+  c.fillStyle='#ffc35970';c.strokeStyle='#ffd58c';c.lineWidth=5
+  c.beginPath();c.roundRect(30,30,w-60,h-60,30);c.fill();c.stroke()
+})})
+let focused=false,seated=0,plo=false
+// Table view always reads left to right from the player's side of the table.
+export const facing=seat=>seats[seat][1]<0?-1:1
+export function focusOnCards(on){
+  if(on===focused)return false
+  focused=on
+  if(on)feltMaps[1]??=feltPrint(true)
+  feltTop.map=feltMaps[+on]
+  arrange()
+  return true
+}
+function arrange(){
+  const side=facing(seated)
+  spread.rotation.y=focused && side<0?pi:0
+  spread.scale.setScalar(!focused?1:plo?1.4:1.55)
+  const [x,z]=potPlaces[+focused]
+  pot.position.set(x,0,z*side)
+  bets.forEach(({g,home},i)=>{
+    const {at,turn}=betPlace(i,lines[+focused])
+    home.set(at[0],0,at[1])
+    g.rotation.y=turn
+    if(!slides.some(s=>s.i===i))g.position.copy(home)
+  })
+  dim.visible=focused
+  if(focused){
+    pocket.position.set(0,.02,side*.64)
+    pocket.rotation.y=side<0?pi:0
+  }else{
+    pocket.position.copy(pocketAt(seated))
+    pocket.rotation.y=angle(seats[seated])
+  }
+  fan.scale.setScalar(focused?1.37:1)
+  spots.forEach(({glow},i)=>{glow.visible=focused && i===before?.turn})
+}
+// Where the pot's label goes, beside its chips.
+export function potLabel(){
+  const [x,z]=potPlaces[+focused]
+  if(focused)return [x,(z+.075)*facing(seated)]
+  // Just behind them, as the player sees it.
+  const a=angle(seats[seated])
+  return [x-Math.sin(a)*.12,z-Math.cos(a)*.12]
+}
+const board=[],double=[],pot=group(center)
+const updatePot=chipRack(pot,-1.5*chipGap,0)
 // Chips each player has bet in this round, in front of them. They slide to the
 // pot when the round ends, and the pot slides to whoever wins it.
 const bets=[]
 function betSpot(i){
-  const [x,z]=seats[i],turn=angle([x-Math.max(-straight,Math.min(straight,x)),z])
-  // Clear of the player's cards and markers, and of the pot across from the couch.
-  const [side,out]=betPlaces[i] ?? [-.069,-.128]
-  const depth=.374-Math.hypot(x-Math.max(-straight,Math.min(straight,x)),z)+out
-  const g=group(center,x+Math.sin(turn)*depth,0,z+Math.cos(turn)*depth)
-  g.rotation.y=turn
-  bets[i]={g,home:g.position.clone(),show:chipRack(g,side,0,false)}
+  const g=group(center)
+  bets[i]={g,home:new T.Vector3(),show:chipRack(g,-1.5*chipGap,0,false)}
 }
-const betPlaces={4:[.115,-.105],5:[.12,-.115]}
 const still=matchMedia('(prefers-reduced-motion: reduce)')
 let slides=[],before
 function slide(i,from,to,amount,ms){
@@ -359,7 +425,7 @@ export function slideChips(now){
 }
 function syncBets(g){
   const last=before?.number===g.number && before.room===g.room?before:undefined
-  before={number:g.number,room:g.room,bets:g.players.map(p=>p?.bet||0),won:g.players.some(p=>p?.won)}
+  before={number:g.number,room:g.room,turn:g.turn,bets:g.players.map(p=>p?.bet||0),won:g.players.some(p=>p?.won)}
   const paid=before.won && last && !last.won
   // An update that changes nothing here must not cut a slide short.
   if(last && last.won===before.won && last.bets.join()===before.bets.join())return
@@ -386,9 +452,9 @@ export function buildTable(){
   }
   felt()
   pokerCase()
-  for(const x of boardX)board.push(card(center,x,0,.112))
-  for(const z of [-.088,.088]){
-    double.push(boardX.map(x=>card(center,x,z,.105)))
+  for(const x of boardX)board.push(card(spread,x,0,.112))
+  for(const z of [-.079,.079]){
+    double.push(boardX.map(x=>card(spread,x,z,.105)))
   }
   shadow(tableArea,0,.009,0,3.6,2.3)
   for(const side of [-1,1])for(const end of [-1,1]){
@@ -401,12 +467,14 @@ export function buildTable(){
     pos.rotation.y=angle([dx,z])
     if(i>=3 && i<=6) chair(pos,i)
     betSpot(i)
-    const place=group(pos,0,top,.374-Math.hypot(dx,z))
+    const place=group(pos,0,top,cardDepth-Math.hypot(dx,z))
     gameParts.push(place)
     const cards=[card(place,-.043,0,.079,.13),card(place,.033,0,.079,-.12,.009)]
     const four=Array.from({length:4},(_,j)=>card(place,(j-1.5)*.038,0,.07,.13-j*.086,.004+j*.003))
-    const stack=chipRack(place,.123,i===2 || i===6?-.051:-.027)
-    spots.push({cards,four,stack,pledge:collateral(place),dealer:marker(place,false),zyn:marker(place,true)})
+    const stack=chipRack(place,...stackOffset(i))
+    const mine=plane(place,glow,0,.0008,0,.29,.19,true)
+    mine.visible=false
+    spots.push({glow:mine,cards,four,stack,pledge:collateral(place),dealer:marker(place,false),zyn:marker(place,true)})
   })
 }
 
@@ -430,8 +498,6 @@ export function syncTable(g){
   let toss
   light((g.winning || []).flat())
   const me=g.players[g.you]
-  pocket.position.copy(pocketAt(g.you))
-  pocket.rotation.y=angle(seats[g.you])
   for(const {groupCards,show} of own){
     groupCards.visible=!me.folded && me.cards.length===show.length
     show.forEach((set,j)=>set(groupCards.visible?me.cards[j]:undefined))
@@ -441,11 +507,13 @@ export function syncTable(g){
   guidesDouble.visible=bomb
   board.forEach((set,i)=>set(bomb?undefined:g.board[i]))
   double.forEach((row,b)=>row.forEach((set,i)=>set(bomb?(b?g.second:g.board)[i]:undefined)))
-  pot.position.z=bomb?-.22:-.184
+  seated=g.you
+  plo=bomb
   const dealt=g.players.filter(p=>p?.cards.length).length
   const middle=g.pot-g.players.reduce((sum,p)=>sum+(p?.bet||0),0)
   updatePot(bomb && middle===dealt*ANTE?[0,dealt*2,0,0]:counts(middle))
   syncBets(g)
+  arrange()
   spots.forEach(({cards,four,stack,pledge,dealer,zyn},i)=>{
     const p=g.players[i]
     const animation=pledge(p?.pledges,g.number,i)
@@ -453,15 +521,9 @@ export function syncTable(g){
     stack(counts(p?.stack||0))
     dealer.visible=i===g.dealer
     zyn.visible=i===g.zyn
-    // Set the markers farther in on the ends to clear the curved rail.
-    const end=i===2 || i===6
-    dealer.position.z=zyn.position.z=end?-.113:i===5?-.12:-.035
-    // Seat 2's chips take the space on seat 1's left, so its markers go past its
-    // own chips on the right. Seat 6's chips do the same to seat 5, whose markers
-    // go in front of its cards.
-    const [near,far]=i===1?[.335,.425]:i===5?[-.03,.07]:[-.142,-.232]
-    dealer.position.x=near
-    zyn.position.x=dealer.visible?far:near
+    const [near,far]=buttonPlaces(i)
+    dealer.position.set(near[0],0,near[1])
+    zyn.position.set(...dealer.visible?[far[0],0,far[1]]:[near[0],0,near[1]])
     const hand=p && !p.folded && i!==g.you?p.cards:[]
     for(const set of [cards,four])set.forEach((show,j)=>show(hand.length===set.length?hand[j]:undefined))
   })

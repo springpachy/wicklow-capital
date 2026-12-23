@@ -58,7 +58,7 @@ Your cards sit face up on your own rail. Other players see their backs until a s
 | G | Open room effects. |
 | P | Preview your avatar and save skin tone, outfit, hair, color and accessories on this device. |
 | T | Send one of eleven animated table reactions. |
-| B | Switch between your seat and a closer view of the actual felt. |
+| B | Switch between your seat and table view, which shows the cards and chips from above without the avatars. Emotes appear beside names. |
 | O | In practice, view the odds breakdown from the flop onward while your hand is live. |
 | H | Use a time extension on your turn at a private table. |
 

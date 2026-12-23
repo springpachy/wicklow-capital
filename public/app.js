@@ -7,8 +7,9 @@ import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
 import {closetDoor,closetOpening,closetOpen} from './house.js'
 import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn,slider} from './room.js'
-import {buildTable,syncTable,slideChips,angle,gameParts,pocketAt} from './table.js'
+import {buildTable,syncTable,slideChips,angle,gameParts,facing,focusOnCards,potLabel} from './table.js'
 import {DEN,roomsInView,inPart,join} from './sight.js'
+import {reactions} from './social.js'
 import {seats,opponents} from './layout.js'
 import {roomEffects} from './effects.js'
 import {cookware} from './kitchen.js'
@@ -146,18 +147,41 @@ function place(e,x,y,z){
 }
 // In table view the players sit outside the picture, so their labels keep to its edge.
 function placeClose(e,x,z){
+  // The labels of the players on this side go beside the player's own cards.
+  if(z*facing(state.you)>.3)x=x?Math.sign(x)*.82:-facing(state.you)*(state.trigger?.53:.4)
+  // The far middle seat's label goes on the side without its chips.
+  else if(!x)x=facing(state.you)*(e.querySelector('.marker')?.3:.21)
+  // A narrow window has no room beside the table, so the end players' go above the board.
+  else if(innerWidth<=700 && Math.abs(x)>1)z=-facing(state.you)*.31
+  // The corners past the far players' cards and chips are free.
+  else if(z*facing(state.you)<-.3)x=Math.sign(x)
   const v=new T.Vector3(x,.8,z).add(tableArea.position).project(camera)
   const across=e.offsetWidth/2+8,down=e.offsetHeight/2+8
-  let x2=Math.max(across,Math.min(innerWidth-across,(v.x+1)*innerWidth/2))
+  const x2=Math.max(across,Math.min(innerWidth-across,(v.x+1)*innerWidth/2))
   // Stay below the top bar and above the player's own controls.
   const wide=innerWidth>700
   const free=!wide || x2-across>bar[0] && x2+across<bar[1]
-  const top=!wide?64:free?0:74,y=(1-v.y)*innerHeight/2
-  // Beside the far players' cards when there's no room above them.
-  if(!free && y<top+down)x2+=x2<innerWidth*.52?-(across+40):across+40
+  const top=!wide?64:free?0:80,y=(1-v.y)*innerHeight/2
   e.hidden=false
   e.style.left=x2+'px'
   e.style.top=Math.max(top+down,Math.min(innerHeight-$('controls').parentElement.offsetHeight-40-down,y))+'px'
+}
+// Table view hides the players, so their emotes show beside their names instead.
+const emoting=new Map()
+function wearEmote(tag,seat){
+  tag.querySelector('.emote')?.remove()
+  const now=emoting.get(seat)
+  if(now)tag.append(el('span',now.icon,'emote'))
+}
+function showEmote({seat,id}){
+  if(!reactions[id])return
+  clearTimeout(emoting.get(seat)?.timer)
+  const update=()=>{
+    const tag=seat===state.you?$('player'):tags.find(([i])=>i===seat)?.[1]
+    if(tag)wearEmote(tag,seat)
+  }
+  emoting.set(seat,{icon:reactions[id][0],timer:setTimeout(()=>{emoting.delete(seat);update()},2400)})
+  update()
 }
 // The gap in the top bar between the title and the buttons.
 let bar=[0,0]
@@ -268,10 +292,10 @@ function render(){
     camera.position.set(-walker.x,walker.eye,2.8-walker.z)
     camera.rotation.set(pitch,yaw,0,'YXZ')
   }else if(closeView && state){
-    const center=pocketAt(state.you).multiplyScalar(.39).add(tableArea.position)
-    center.y=.78
-    camera.position.copy(center).add(new T.Vector3(Math.sin(a)*.36,1.62,Math.cos(a)*.36))
-    camera.rotation.set(-1.352,a,0,'YXZ')
+    // Square to the table from the player's side, so the board reads the same from every seat.
+    const side=facing(state.you)
+    camera.position.set(0,2.4,side*.563).add(tableArea.position)
+    camera.rotation.set(-1.352,side<0?Math.PI:0,0,'YXZ')
   }else if(overview){
     // From the fireplace/window corner looking diagonally toward the side wall.
     camera.position.set(narrow?1.94:1.44,2.38,narrow?-1.88:-1.18)
@@ -293,8 +317,11 @@ function render(){
     if(opened===0 || opened===1)doorMoves(moved<opened,true)
     if(moved===0 || moved===1)doorLands(moved===0,5)
   }
+  // The players step out of table view, so nothing covers the cards.
+  const cardsOnly=closeView && !!state && !roaming && !viewing
+  if(focusOnCards(cardsOnly))renderer.shadowMap.needsUpdate=true
   if(slideChips(now))draw()
-  if(poker.animate(camera,overview || viewing,still.matches,effects.doorDuty,pledge))draw()
+  if(poker.animate(camera,overview || viewing,still.matches,effects.doorDuty,pledge,cardsOnly))draw()
   camera.updateMatrixWorld()
   drawOnlySeen()
   effects.cook(now/1000)
@@ -315,11 +342,8 @@ function render(){
   }
   showDoorway()
   if(state?.pot){
-    if(closeView){
-      // On the felt between the board and the player, clear of everyone's cards.
-      const side=Math.abs(Math.sin(a)),out=side*.4+(1-side)*(state.trigger?.2:.145)
-      place($('pot'),Math.sin(a)*out,.77,Math.cos(a)*out)
-    }else place($('pot'),-Math.sin(a)*.272,.88,-Math.cos(a)*.272)
+    const [x,z]=potLabel()
+    place($('pot'),x,closeView?.77:.82,z)
   }
   if(glide || doorsMoving())draw()
   keepBurning()
@@ -334,8 +358,7 @@ function setFov(){
   // End seats have more rail to frame. Keep the camera below the ceiling.
   if(effects.paused || effects.watching)camera.fov=camera.aspect<1?70:58
   else if(closeView){
-    const reach=pocketAt(state.you).length()-.521
-    camera.fov=Math.max(48+reach*44,2*Math.atan(.684/(1.65*camera.aspect))*180/Math.PI)
+    camera.fov=Math.max(48,2*Math.atan(.684/(1.65*camera.aspect))*180/Math.PI)
   }else camera.fov=baseFov()*zoom
   camera.updateProjectionMatrix()
 }
@@ -1373,17 +1396,20 @@ function show(g){
   $('labels').replaceChildren()
   tags.length=0
   g.players.forEach((p,i)=>{
-    if(!p||i===g.you)return
-    const tag=el('div',undefined,'tag'+(i===g.turn?' playing':'')+(p.won?' won':'')+(p.folded?' folded':''))
+    // In table view the player's own seat needs a label too, unless it's the one below the cards.
+    const own=i===g.you
+    if(!p||own && !seats[i][0])return
+    const tag=el('div',undefined,'tag'+(own?' own':'')+(i===g.turn?' playing':'')+(p.won?' won':'')+(p.folded?' folded':''))
 
     const desc=!p.online?'Away':p.away?'In the house':p.sitOut && !p.cards.length?'Sitting out':pretty(p.stack)
     const did=lastAction(p,g)
-    const detail=el('div',p.name+(p.npc?' ✦':''))
+    const detail=el('div',own?'You':p.name+(p.npc?' ✦':''))
     markers(g,i,detail)
     detail.append(el('small',desc))
-    if(did)detail.append(el('small',did,'did'))
+    if(did)detail.append(el('small',did,'did'+(did.startsWith('All in')?' allIn':'')))
     if(i===g.turn && clockUntil)detail.append(el('small','','left'))
     tag.append(detail)
+    wearEmote(tag,i)
     tags.push([i,tag])
     $('labels').append(tag)
   })
@@ -1557,7 +1583,7 @@ function connect(){
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)
     if(g.sessionStats){ledger.stats(g.sessionStats);return}
-    if(g.type==='emote')ledger.refreshStats()
+    if(g.type==='emote'){ledger.refreshStats();showEmote(g)}
     if(['look','pose','emote'].includes(g.type)){poker.message(g);return}
     if(g.history){ledger.csv(g.history);return}
     if(g.notice){

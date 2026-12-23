@@ -11,3 +11,49 @@ export const opponents=[
   {id:'steven',name:'Steven',rule:'Calls anything, even if he has to put up his car.'},
   {id:'aarush',name:'Aarush Tippa',rule:'Starts weak and changes the runout to win. Folds when drawing dead.'}
 ]
+
+// Where chips go on the felt, in metres from the middle of the table. The felt's
+// ends are half circles around x = ±straight. Bets and the pot stay inside the
+// printed white line, and each player's own chips stay outside it.
+export const straight=.553
+export const chipRadius=.0215
+export const chipGap=.046
+// The line in the seated view, and the wider one that table view prints.
+export const lines=[{straight:.597,radius:.228},{straight,radius:.285}]
+export const lineWidth=.0035
+// How far a point is past the line. Negative is inside.
+export function pastLine([x,z],line){
+  return Math.hypot(x-Math.max(-line.straight,Math.min(line.straight,x)),z)-line.radius
+}
+// The four stacks of a row of chips whose middle is at [x, z].
+export const rowOfChips=(x,z,turn=0)=>[-1.5,-.5,.5,1.5].map(n=>
+  [x+Math.cos(turn)*n*chipGap,z-Math.sin(turn)*n*chipGap])
+// A bet lies along the line in front of its player, as far out as it fits.
+export function betPlace(seat,line){
+  const [x,z]=seats[seat],near=Math.max(-line.straight,Math.min(line.straight,x))
+  const turn=Math.atan2(x-near,z),clear=chipRadius+lineWidth/2+.009
+  let out=line.radius-clear
+  const at=()=>[near+Math.sin(turn)*out,Math.cos(turn)*out]
+  while(rowOfChips(...at(),turn).some(p=>pastLine(p,line)>-clear))out-=.001
+  return {at:at(),turn}
+}
+// The pot sits past the river card, inside the line and between any bets.
+export const potPlaces=[[.476,0],[.655,-.035]]
+// The middle of a player's cards, and what lies around them.
+export const cardDepth=.374
+export function seatPlace(seat){
+  const [x,z]=seats[seat],near=Math.max(-straight,Math.min(straight,x))
+  const turn=Math.atan2(x-near,z)
+  return {at:[near+Math.sin(turn)*cardDepth,Math.cos(turn)*cardDepth],turn}
+}
+export const stackOffset=seat=>[.123,seat===2 || seat===6?-.051:-.027]
+// The dealer and ZYN buttons, from the middle of the cards. A player with both
+// gets the second place. Seats 1 and 5 have a neighbor's chips on their usual
+// side, so their buttons go past their own chips. The end seats only have
+// room for two one behind the other.
+export const buttonRadius=.043
+export function buttonPlaces(seat){
+  if(seat===2 || seat===6)return [[-.19,-.102],[-.178,.024]]
+  const depth=seat===5?-.0975:-.035
+  return (seat===1 || seat===5?[.335,.425]:[-.142,-.232]).map(x=>[x,depth])
+}
