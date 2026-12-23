@@ -636,6 +636,8 @@ function openSeats(){
 }
 $('pick').onclick=openSeats
 const typing=e=>e.target.closest?.('input,select,textarea')
+// The key that opens each of these also closes it.
+const menuKeys={KeyC:'seatMap',KeyG:'effects',KeyM:'dialog',KeyT:'reactions',KeyP:'wardrobe',KeyO:'estimate'}
 addEventListener('keydown',e=>{
   if(e.ctrlKey || e.metaKey || e.altKey)return
   if(effects.paused)return
@@ -643,9 +645,13 @@ addEventListener('keydown',e=>{
     if(['KeyZ','Escape'].includes(e.code)){e.preventDefault();center()}
     return
   }
-  const map=$('seatMap').open
-  if(e.code==='KeyC' && map && !e.repeat){e.preventDefault();$('seatMap').close();return}
-  if(document.querySelector('dialog[open]'))return
+  const open=document.querySelector('dialog[open]')
+  if(open){
+    // Other windows share the table menu's dialog, and M didn't open those.
+    const own=open.id===menuKeys[e.code] && (open!==dialog || $('title').textContent==='Table menu')
+    if(own && !e.repeat && (!typing(e) || e.target.type==='range')){e.preventDefault();open.close()}
+    return
+  }
   if(typing(e)){
     // Enter in the amount sets it. Another Enter then makes the bet.
     if(e.target===$('size') && e.code.endsWith('Enter')){e.preventDefault();$('size').blur()}
@@ -714,6 +720,7 @@ function playKey(e){
   if(code==='KeyE' && !$('doorway').hidden){if(!e.repeat)getUp();return true}
   if(code==='KeyC'){if(!e.repeat && !state.ledger.closed)openSeats();return true}
   if(!$('raiseBox').hidden){
+    if(code==='KeyR'){if(!e.repeat)shortcuts.get('X')?.click();return true}
     const way={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[code]
     if(way){
       disarm()
