@@ -1057,5 +1057,5 @@ export function buildHouse(p){
   // Keeps the poker room's key light, which comes from above, out of the kitchen.
   const lid=mesh(p,new T.BoxGeometry(),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}),-1,2.68,-4.8)
   lid.scale.set(6,.04,2.6);lid.castShadow=true
-  return {far:all.filter(r=>['Bathroom',"Maxwell's Man Cave"].includes(r.name)).map(r=>r.g)}
+  return Object.fromEntries(all.map(r=>[r.name,r.g]))
 }

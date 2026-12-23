@@ -1,7 +1,15 @@
 ﻿import * as T from 'three'
-import {pi,scene,group,texture,grain,material,mesh,box,cyl,ball,ring,plane,basic,shadow,glow,light,timber} from './model.js'
+import {pi,scene as world,group,texture,grain,material,mesh,box,cyl,ball,ring,plane,basic,shadow,glow,light,timber} from './model.js'
 import {buildHouse,kitchenEnd} from './house.js'
 import {slab} from './decor.js'
+
+// The poker room, and the house behind its entry wall. They are apart so that
+// either can be left out of a picture when it can't be seen (see sight.js). The
+// wall between them shows from both sides, and lights are always on.
+export const den=group(world),divider=group(world),lights=group(world)
+export const house=group(world,0,0,2.8)
+house.rotation.y=pi
+const scene=den
 
 const oak=timber('#79472d'), walnut=timber('#412623'), trim=0xe8d8bd, metal=0x211919
 const brass=material(0xc7934f,{metalness:.36,roughness:.38})
@@ -366,10 +374,10 @@ function farWall(p){
 // balcony overlooks a painted backdrop of autumn trees. Stairs lead down from
 // its left side, and guardrails close the front and the right.
 const doorway=[1.12,2.16]
-// The balcony and yard, and the rooms of the house that stand where the painted
-// trees are. Only one of the two can show at a time.
+// The balcony and yard. The bathroom and Maxwell's room stand where the painted
+// trees are, so they never show together.
 export const outdoors=new T.Group()
-export let farRooms=[]
+export let places={}
 function balcony(wall){
   const p=outdoors
   wall.add(p)
@@ -1015,15 +1023,16 @@ function kitchen(p){
   for(const z of [door[0]+.035,door[1]-.035])box(p,white,right-.008,1.065,z,.03,2.13,.07)
   box(p,white,right-.008,2.095,-1.15,.03,.07,.94)
   // The room is lit from above, with no fixtures on the ceiling.
-  light(p,0xffc27c,5.5,-.45,1.75,-1.9,3.2)
-  light(p,0xffc27c,3.6,-2.75,1.85,-1.5,2.9)
+  light(lights,0xffc27c,5.5,.45,1.75,4.7,3.2)
+  light(lights,0xffc27c,3.6,2.75,1.85,4.3,2.9)
   kitchenEnd(p,left,{honey,white,steel,walnut,stone:counter,cabinetDoor,paint})
-  farRooms=buildHouse(p).far
+  places=buildHouse(house)
+  places.Kitchen=p
 }
 function entry(p){
   const door=group(p,0,0,.012)
   // The opening behind the sofa looks through to the kitchen.
-  kitchen(p)
+  kitchen(group(house))
   door.add(kitchenDoorway)
   kitchenDoorway.position.set(0,1.085,.085)
   // A soft light around the frame, on both sides, shows that it can be clicked.
@@ -1111,8 +1120,8 @@ function ceilingFan(x,z){
   }
 }
 export function buildRoom(){
-  scene.background=new T.Color(0x33222a)
-  scene.add(new T.HemisphereLight(0xffeedf,0xb599a7,.98))
+  world.background=new T.Color(0x33222a)
+  lights.add(new T.HemisphereLight(0xffeedf,0xb599a7,.98))
   // The key light sits above the ceiling. Its shadow area has to cover the whole
   // room, or light leaks in past the ceiling's far corners.
   const key=new T.DirectionalLight(0xffe2bd,1.62)
@@ -1123,12 +1132,12 @@ export function buildRoom(){
   key.shadow.normalBias=.003
   key.shadow.bias=-.00024
   key.shadow.radius=5
-  scene.add(key)
+  lights.add(key)
   // Soft, even light keeps the left side readable. It arrives level from the
   // window side, so it leaves no hot spot on the wall or the ceiling.
   const fill=new T.DirectionalLight(0xffdcb0,.65)
   fill.position.set(3,.35,.9)
-  scene.add(fill)
+  lights.add(fill)
   light(scene,0xffb66a,1.65,1.79,1.89,.84,3)
   couch()
   bench()
@@ -1136,7 +1145,7 @@ export function buildRoom(){
   ceilingFan(0,-.15)
   box(scene,0xc1b095,0,2.75,0,5.2,.06,5.6)
   for(const [x,z,angle,width,decorate] of [[0,-2.8,0,5.2,farWall],[-2.6,0,pi/2,5.6,sideWall],[2.6,0,-pi/2,5.6,slidingDoors],[0,2.8,pi,5.2,entry]]){
-    const wall=group(scene,x,0,z)
+    const wall=group(decorate===entry?divider:scene,x,0,z)
     wall.rotation.y=angle
     const opening=decorate===entry?[-.46,.46,2.1]:decorate===sideWall?laundryDoor:
       decorate===slidingDoors?[-doorway[0],...doorway]:null
