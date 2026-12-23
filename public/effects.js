@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {slider} from './room.js'
-import {visitDuration,balcony} from './layout.js'
+import {visitDuration,balcony,avatarSize,standingHip} from './layout.js'
 import {seatPose} from './avatars.js'
 import {buildCat} from './cat.js'
 import {buildKitchen,watchKitchen} from './kitchen.js'
@@ -108,9 +108,10 @@ export function roomEffects(){
       const dir=route.getTangentAt(u)
       const reach=smooth(t,4,4.68)-smooth(t,11.1,11.65)
       const {location,direction:seated}=seatPose(event.seat)
+      const seatHip=location.y
       const p=atSeat?location:route.getPointAt(u)
       p.z+=slide
-      p.y=T.MathUtils.lerp(.594,.895,rise)
+      p.y=T.MathUtils.lerp(seatHip,standingHip,rise)
       const turn=Math.atan2(dir.x,dir.z)+(t>11?Math.PI:0)
       const yaw=atSeat?seated:turn+(Math.PI/2-turn)*reach
       const step=.47*Math.sin(route.getLength()*u*5.8)*Math.min(1,u*15,(1-u)*15)+.18*Math.sin(2*Math.PI*slide)
@@ -123,7 +124,7 @@ export function roomEffects(){
       const narrow=camera.aspect<1
       if(atSeat){
         camera.position.set(p.x+1.1*Math.sin(seated),1.45,p.z+1.1*Math.cos(seated))
-        camera.lookAt(p.x,1.26+.31*rise,p.z)
+        camera.lookAt(p.x,p.y+.67*avatarSize,p.z)
       }else if(t<3.9 || t>11.65){
         if(event.seat>=2 && event.seat<=6)camera.position.set(p.x*.64+.12,2.35,1.47)
         else camera.position.set(.42,2.22,-1.89)
