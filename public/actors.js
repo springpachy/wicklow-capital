@@ -35,9 +35,9 @@ export function matthew(parent){
   const vest=0x173e3b
   cyl(core,vest,0,1.206,0,.194,.504,.351).scale.z=.515
   cyl(core,skin,0,1.581,0,.153,.19,.107)
-  ball(core,skin,0,1.498,.01,.348,.106,.162)
+  ball(core,skin,0,1.498,.01,.336,.092,.142)
   for(const s of [-1,1]){
-    ball(core,skin,.156*s,1.551,-.026,.172,.07,.116).rotation.z=-s*.32
+    ball(core,skin,.156*s,1.551,-.026,.165,.06,.1).rotation.z=-s*.32
     ball(core,vest,.143*s,1.394,.051,.196,.135,.163)
     // Carry a flat band of jersey over the entire shoulder, with the
     // neckline piping following exactly the same arc as its inner edge.
@@ -98,17 +98,17 @@ export function matthew(parent){
   }
   const arms=[-1,1].map(s=>{
     const shoulder=V(s*.329,1.447,.008)
-    ball(core,skin,...shoulder,.151,.153,.156)
+    ball(core,skin,...shoulder,.133,.14,.134)
     const upper=group(parent),forearm=group(parent)
     // Layer the biceps over the triceps and taper the forearm to a gym wrap.
     cyl(upper,skin,0,.171,0,.092,.287,.082)
-    ball(upper,skin,0,.174,-.047,.127,.182,.106)
-    ball(upper,skin,0,.165,.057,.136,.177,.139)
+    ball(upper,skin,0,.174,-.04,.11,.18,.092)
+    ball(upper,skin,0,.165,.048,.117,.172,.116)
     cyl(forearm,skin,0,.193,0,.083,.324,.052)
-    ball(forearm,skin,0,.114,0,.101,.158,.103)
+    ball(forearm,skin,0,.114,0,.088,.155,.088)
     cyl(forearm,ink,0,.296,0,.067,.074,.061)
     cyl(forearm,gold,0,.311,0,.065,.009)
-    const elbow=ball(parent,skin,0,0,0,.094)
+    const elbow=ball(parent,skin,0,0,0,.084)
     const hand=group(parent)
     ball(hand,skin,0,0,0,.063,.065,.068)
     for(let i=0;i<4;i++)ball(hand,skin,(i-1.5)*.023,-.012,.045,.016,.038,.027)
