@@ -22,6 +22,8 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   for(const panel of [editor,emoji,stats]){
     panel.querySelector('.dismiss').onclick=()=>panel.close()
     panel.onclick=e=>{if(e.target===panel)panel.close()}
+    // However it was closed, the mouse goes back to what it was doing.
+    panel.addEventListener('close',()=>takeMouse())
   }
   let current=look
   function updateLook(){
@@ -78,8 +80,6 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   }
   let cooling=false
   $('react').onclick=()=>open(emoji)
-  // Whether an emote was picked or not, the mouse goes back to what it was doing.
-  emoji.addEventListener('close',()=>takeMouse())
   reactions.forEach((reaction,id)=>{
     if(!reaction)return
     const [icon,name]=reaction
