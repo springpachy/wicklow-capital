@@ -50,7 +50,7 @@ export function distribute(game,showdown){
     awards.forEach((board,b)=>{
       const amount=Number(core.payout(i,b))
       p.stack+=amount
-      if(amount)board.push({player:p.name,amount,hand:hands[b].name,rank:hands[b].rank})
+      if(amount)board.push({id:p.id,player:p.name,amount,hand:hands[b].name,rank:hands[b].rank})
     })
     p.paid=p.bet=0
   })

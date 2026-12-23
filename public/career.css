@@ -1,0 +1,62 @@
+#openCareer{display:flex;gap:8px;width:auto;padding:0 14px;font-size:14px;border-radius:30px}
+#openCareer.connected svg{color:#86e3bc}
+#career{width:min(620px,94vw);max-height:91dvh;text-align:left;padding:0;background:#15161f;color:#fffaef}
+#career section{padding:24px}
+#career button,#tableAccount{margin:0;width:auto;min-height:36px;font-size:14px}
+#tableAccount{color:var(--gold);width:100%;margin:0 0 12px;white-space:normal}
+#career .gold{padding:12px 20px;margin:5px 0}
+#career .careerHead,#career .careerFoot,#career .careerHero{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#career .careerHead{margin-bottom:16px}
+#career .eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-size:10px}
+#career h1{font:34px/1 Wicklow,Georgia;margin:6px 0 0}
+#career h2{font-size:17px;margin:15px 0 6px}
+#career .careerFoot{border-top:1px solid #ffffff16;padding-top:14px;margin-top:18px}
+#career .careerFoot,#career p,#career small{color:#b7b7c6;font-size:13px;line-height:1.45}
+#career #careerClose{padding:0;border-radius:50%;width:36px;font-size:23px}
+#career .careerHero{flex-wrap:wrap;padding:17px 18px;background:linear-gradient(120deg,#183334,#19252e);border-radius:15px}
+#career strong,#career small,#career b{display:block}
+#career strong{font-size:30px;line-height:1.2;margin:3px 0}
+#career .counts{text-align:right;font-size:14px}
+#career .up{color:#8ee5c2}
+#career .down{color:#ffaaa5}
+#career svg{width:100%;height:98px;stroke:#8ee5c2;stroke-width:2;overflow:visible}
+#career .careerChart{width:100%;cursor:crosshair}
+#career .careerChart small{color:#c6dfdb;font-variant-numeric:tabular-nums;font-size:12px}
+#career .cursor{stroke:#e3cf9d;stroke-width:1;stroke-dasharray:3 4}
+#career .area{stroke:none;fill:#70ecc713}
+#career .zero{stroke:#ffffff36;stroke-dasharray:3 6;stroke-width:1}
+#career .careerTabs{display:flex;gap:5px;margin:16px 0 12px}
+#career .careerTabs button{flex:1;padding:0 4px;font-size:13px}
+#career [aria-pressed=true]{color:#ffdfa2;border-color:#f0ca804a;background:#53422d66}
+#career .careerGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#career .careerGrid div{padding:11px 13px;background:#ffffff09;border-radius:11px;overflow-wrap:anywhere}
+#career .careerGrid strong{font-size:19px}
+#career .careerGrid small{font-size:12px}
+#career .careerTable{overflow:auto;max-height:250px}
+#career table{width:100%;font-size:13px;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+#career th,#career td{text-align:right;padding:8px 5px;border-bottom:1px solid #ffffff14}
+#career th{color:#c6c7d1;font-size:12px;position:sticky;top:0;background:#15161f}
+#career th:first-child,#career td:first-child{text-align:left}
+@media(max-width:1120px){
+  #openCareer span{display:none}
+  #openCareer{padding:0;width:42px;justify-content:center}
+}
+@media(max-width:700px){
+  #openCareer{width:34px}
+  #career section{padding:16px}
+  #career .careerGrid{grid-template-columns:repeat(2,1fr)}
+  #career .careerTabs button{font-size:11px}
+  #career .careerHero{padding:11px}
+  #career strong{font-size:24px}
+  #career .careerGrid div{padding:9px}
+}
+@media(max-width:430px){
+  #openCareer{width:30px}
+  .sub .sep,.sub #stakes{display:none}
+}
+@media(max-width:380px){
+  header{left:2%;right:2%}
+  .brand{font-size:15px}
+  nav{gap:2px}
+  #openCareer{width:26px}
+}

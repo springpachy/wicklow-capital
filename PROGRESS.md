@@ -4,6 +4,12 @@ Updated December 23, 2026
 
 [Wicklow Capital is live on Render](https://wicklow-capital.onrender.com/) for practice and private sessions with two to eight friends. It also runs locally. See the [README](README.md) for setup, house rules and banker instructions.
 
+## Accounts and career stats
+
+- Added optional Google login through Supabase, cross-device seat recovery, saved avatar preferences and private room snapshots. Follow the [setup guide](ACCOUNTS.md) to enable accounts.
+- The career screen tracks play-money results, sessions, preflop and postflop stats, PLO scoops, heads-up records and an opponent leaderboard. Practice, bot hands and hands before sign-in are excluded.
+- Tested the migration, access restrictions, retries and friend visibility with local PostgreSQL. Exercised sign-in, an invite, a heads-up hand, mobile layouts and sign-out with two browsers and simulated provider responses.
+
 ## Poker avatars and odds
 
 [PR #9](https://github.com/springpachy/wicklow-capital/pull/9) added avatars, table controls and the Rust engine.
@@ -48,13 +54,13 @@ Updated December 23, 2026
 
 ## Local verification
 
-- All 50 Node tests passed, covering Rust hand rankings and odds, shared avatars, emotes and movement, shuffling, pause timing, NPCs, payouts and ledger reconciliation.
+- The Node suite covers accounts, database behavior, Rust hand rankings and odds, shared avatars, emotes and movement, shuffling, pause timing, NPCs, payouts and ledger reconciliation.
 - Checked the Effects menu, kitchen audio and mute, cat entrance, follow camera, watch and car in Edge. Two local WebSocket clients shared a timed pause across a reconnect and continued the same turn.
 - Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
 - Checked settlement preview, a separate banker, shared paid status, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session and the saved payment status from disk.
 
 ## Remaining work
 
-- Add durable storage for private rooms and ledgers. The current Render service loses its local files when it sleeps, restarts or redeploys. Export the ledger before leaving.
-- Returning to a seat depends on the original browser profile retaining its seat credential. Cross-device account recovery and host transfer are not implemented.
+- Configure Supabase for each deployed service. Without it, private rooms rely on temporary local files. Export the ledger before leaving.
+- Guest seat recovery still requires the original browser credential. Host transfer is not implemented.
 - Verify the room dimensions and house rules with the group during a full game. With two occupied seats, the current opposite-direction rule means the buttons meet on every deal after the first collision.

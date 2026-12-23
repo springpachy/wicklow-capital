@@ -1,3 +1,4 @@
+import {beginHand,noteAction,completeHand} from './career.js'
 import {Ledger} from './ledger.js'
 import {shuffle} from './shuffle.js'
 import {pay,options,distribute,evaluate,callsAnything} from './rules.js'
@@ -171,6 +172,7 @@ export class Game {
       Object.assign(p,{bet:0,paid:0,folded:false,actedAt:null,action:'',
         cards:ready(p)?this.deck.splice(-1*(this.bomb?4:2)):[]})
     }
+    this.tracking=beginHand(this)
     const lucky=this.active.find(p=>p.npc==='sathvik')
     if(lucky)luckyDraw(this,lucky)
     const aarush=this.active.find(p=>p.npc==='aarush')
@@ -209,6 +211,8 @@ export class Game {
   act(i,type,to) {
     if(i<0 || this.turn!==i)return false
     const p = this.players[i]
+    const before=p.stack
+    const couldRaise=this.tracking?.raises===1 && this.street==='Pre-flop' && this.options(i).raise
     if (type==='fold') {
       p.folded = true
       p.action = 'Fold'
@@ -224,6 +228,7 @@ export class Game {
       this.price = to
       pay(p,raise.charge)
     } else return false
+    noteAction(this,p,type,before-p.stack,couldRaise)
     p.actedAt = this.price
     this.advance(i)
     return true
@@ -269,6 +274,7 @@ export class Game {
       row.map(({player,amount,hand})=>player+' won '+money(amount)+(hand?' · '+hand:'')).join(', ')
     ).join('\n')
     this.ledger.record(this)
+    completeHand(this,awards,showdown)
     if(this.zyn===this.dealer)this.zyn=this.next(this.zyn,p=>p.online && p.cards.length,-1)
   }
 

@@ -8,9 +8,15 @@ Choose **Invite friends** to start a private table. Share the generated room lin
 
 See [project progress](PROGRESS.md) for the current features, verification and limitations.
 
+## Accounts and statistics
+
+Choose **Career** to sign in with Google and follow your results across sessions. The leaderboard includes signed-in players who have shared a qualifying hand with you. Only private hands played without bots count. Guests can still join with an invite link.
+
+See [account setup and stat definitions](ACCOUNTS.md) for the Supabase migration, Google configuration and privacy details. The default installation works in guest mode without any credentials.
+
 ## Run locally
 
-Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open [the local table](http://127.0.0.1:3000). Run `npm test` to check dealing, turn order and payouts.
+Use Node 22.9 or newer. From this folder, run `npm ci` and then `npm start`. Open [the local table](http://127.0.0.1:3000). Run `npm test` to check dealing, turn order and payouts.
 
 - Practice starts on the flop against three computer players. Click the room and the mouse turns the view, with no button held. Q brings the cursor back, and Q or a click on the room hands the mouse over again. M opens the menu and C the seat map, and the view follows the mouse again once they close. On a phone, drag to look. Scroll to change the field of view, and choose **Center view** (Z) to face the table again without changing the zoom. To undo the zoom, open the table menu and choose **Reset zoom to this default** in the View tab of Settings. Move **Default field of view** there to change the default, which is remembered on that device. In the table menu, choose **View from back corner** for a view of the layout. Choose **Return to seat** to resume.
 - Every betting button names its key: F folds, V checks or calls, R opens the bet or raise, Enter confirms it and X or R cancels it. While a bet is open, the arrow keys change the amount by a big blind, or five with Shift, A picks the most allowed, and typing a number sets it. By key, folding and going all in take a second press, and keys rest for half a second as your turn begins. Enter also deals the next hand.
@@ -112,13 +118,13 @@ Open **Ledger** in the top bar at any time. Each player's net combines completed
 3. Choose **End session** and confirm to lock the game and the amounts. The game blocks closing while a hand is active or if the totals disagree.
 4. The host or banker can check payments off as they happen. **Copy payouts** gives a list with directions and amounts. **Export CSV** includes the player summary, individual buy-ins and rebuys, and each completed hand's net changes. The game records payments manually and does not transfer funds.
 
-Private tables save to the server's ignored `.sessions/` directory. Keep these snapshots private because they include seat credentials and the current deal. The browser remembers the last private seat for each room. Practice games reset when reloaded.
+Private tables save to the server's ignored `.sessions/` directory and, when configured, to Supabase. Keep these snapshots private because they include seat credentials and the current deal. The browser remembers the last private seat for each room. Practice games reset when reloaded.
 
 ## Leaving and closing a room
 
-- **Taking a break.** Keep the invite link. When the last player disconnects, the server saves the room and removes it from memory after 60 seconds. The link can reopen the room while the saved file exists.
+- **Taking a break.** Keep the invite link. When the last player disconnects, the server saves the room and removes it from memory after 60 seconds. The link can reopen the room while the local or cloud snapshot exists.
 - **Finishing for the night.** The host selects **Ledger → End session** between hands and confirms. This locks play and new joins. Returning players can still see the final ledger while the file exists.
-- **Saving the results.** Choose **Export CSV** before leaving. Render sleeps automatically after 15 minutes without incoming traffic. You don't need to suspend it manually. The [free service](https://render.com/docs/free) loses session files when it sleeps, restarts or redeploys, so avoid deploying during a game.
+- **Saving the results.** Choose **Export CSV** before leaving. Render sleeps automatically after 15 minutes without incoming traffic. You don't need to suspend it manually. The [free service](https://render.com/docs/free) loses local files when it sleeps, restarts or redeploys. Synced Supabase snapshots survive. Avoid deploying during a game.
 
 ## House rules
 
