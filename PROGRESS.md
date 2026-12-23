@@ -10,6 +10,11 @@ Updated December 23, 2026
 - The career screen tracks play-money results, sessions, preflop and postflop stats, PLO scoops, heads-up records and an opponent leaderboard. Practice, bot hands and hands before sign-in are excluded.
 - Tested the migration, access restrictions, retries and friend visibility with local PostgreSQL. Exercised sign-in, an invite, a heads-up hand, mobile layouts and sign-out with two browsers and simulated provider responses.
 
+## Session reports
+
+- The ledger has a running table-wide CSV and session highlights for all players. The report covers streaks, comebacks, fold matchups, board-by-board rivals and favorite emotes. Closed snapshots omit these extra counters.
+- Verified mid-hand and final downloads with two browser sessions, including identical final files for the host and a guest.
+
 ## Poker avatars and odds
 
 [PR #9](https://github.com/springpachy/wicklow-capital/pull/9) added avatars, table controls and the Rust engine.

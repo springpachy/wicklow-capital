@@ -109,6 +109,18 @@ For each hand, [shuffle.js](shuffle.js) combines the camera IDs and SHA-256 imag
 
 The shuffle reads 32 bytes at a time from the same stream. With 52 cards left, it accepts byte values 0 through 207 and rejects 208 through 255. Each index has exactly four accepted values after taking the remainder modulo 52. For each subsequent step the cutoff changes to the largest multiple of the remaining card count less than or equal to 256. Rejected bytes consume more stream output as needed. If the server cannot generate private randomness, the deal fails.
 
+## Download session stats
+
+Open **Ledger → Download stats CSV** while playing or on the final ledger. Every seated player, including guests, can download the same table-wide report. It includes one row per player, separate Hold’em and PLO results, buy-ins, rebuys, and the [play stats](ACCOUNTS.md#what-gets-counted). The existing **Export CSV** still provides the banker’s transfer checklist and hand-by-hand changes.
+
+- The report counts completed hands only. The live balance excludes outstanding bets from the calculation and reflects the last settled balance plus any new funding. An active hand’s result appears once it ends.
+- A hot streak counts consecutive profitable hands. The biggest comeback measures the largest gain from a negative session low. Rebuys never count as a gain.
+- A fold is credited to the last bettor or raiser only when the folding player faces that wager on the same street. Posting blinds earns no credit.
+- Showdown matchups compare each pair of live players once per shared board regardless of side pots. W-L-T is from the row player’s perspective. A PLO split can give both players a win. Tied leaders share credit. Favorite emotes include accepted reactions only.
+- Session stats include hands against NPCs, which are excluded from lifetime stats. A blank rate means no opportunity or no data. Earlier rooms may have partial action coverage.
+
+Download before leaving the final ledger. The report is generated on demand. The additional counters travel with an open room for reconnects and are omitted from closed-room saves. After that room unloads, its saved ledger can still supply financial results, but detailed session-only counters are gone. Career results and ledger retention are unchanged.
+
 ## Settle a session
 
 Open **Ledger** in the top bar at any time. Each player's net combines completed Hold’em and PLO hands. During a hand, the stack and committed amounts together account for that player's balance.

@@ -1401,6 +1401,8 @@ function connect(){
   }
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)
+    if(g.sessionStats){ledger.stats(g.sessionStats);return}
+    if(g.type==='emote')ledger.refreshStats()
     if(['look','pose','emote'].includes(g.type)){poker.message(g);return}
     if(g.history){ledger.csv(g.history);return}
     if(g.notice){

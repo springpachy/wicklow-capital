@@ -8,6 +8,9 @@ const folder=new URL('./.sessions/',import.meta.url)
 // treats a half-played pot as settled. These files are outside the web root.
 export function snapshot(game){
   const {timer,visitTimer,expire,...state}=game
+  // Retain counters across reconnects only while the session is running.
+  // The live final ledger can still export them until this room unloads.
+  if(game.ledger.closed)delete state.running
   state.players=game.players.map(p=>{
     if(!p)return null
     const {socket,...data}=p

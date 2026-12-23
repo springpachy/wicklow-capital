@@ -1,3 +1,4 @@
+import {sessionReport} from './session-stats.js'
 import {presence,dress} from './presence.js'
 import {watchCameras} from './cameras.js'
 import {accounts,configure,findSeatAccount} from './accounts.js'
@@ -198,6 +199,10 @@ wss.on('connection',(ws,req)=>{
       return
     }
     const actor=g.players[ws.seat].id
+    if(msg.type==='sessionStats'){
+      send(ws,{sessionStats:sessionReport(g)})
+      return
+    }
     if(msg.type==='history'){
       send(ws,{history:g.ledger.hands})
       return
