@@ -32,6 +32,8 @@ export function restore(code){
     const data=JSON.parse(readFileSync(new URL(code+'.json',folder),'utf8'))
     const game=Object.assign(new Game(),data)
     game.ledger=Object.assign(new Ledger(),data.ledger)
+    // A reopened table waits for someone to deal.
+    if(!game.playing)game.auto=false
     return game
   }catch(error){
     if(error.code!=='ENOENT')console.error('Session restore failed',error.code)

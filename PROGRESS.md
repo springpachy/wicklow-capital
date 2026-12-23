@@ -26,6 +26,9 @@ Updated December 23, 2026
 
 ## Gameplay
 
+- Every player's stack and last action show in both views. Bets sit in front of the players and slide into the pot. All-ins deal one street at a time, and showdowns point out the winning cards.
+- Private tables have a 30-second turn clock with three time extensions, automatic dealing and sitting out. Players can choose check/fold, check or call before their turn. Odds appear in practice only.
+
 - The local Fisher–Yates shuffle mixes snapshots from up to six cameras in Hawaii, Hong Kong, Finland and New Zealand with fresh server randomness in Hold’em and PLO. Each hand uses a fresh AES-256-CTR stream and rejection sampling for the 51 swaps. The table menu identifies each hand’s image sources. The shuffle also works offline. See [how the shuffle works](README.md#how-the-shuffle-works).
 
 - Private invite links, practice bots, seat recovery and server-side dealing. Only the owner receives their hidden cards before showdown.

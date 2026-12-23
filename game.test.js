@@ -235,3 +235,106 @@ test('a player walking around the house keeps the seat but is not dealt in',()=>
   // Two cards, or four when a suited flop made this a bomb pot.
   assert.ok(g.players[2].cards.length)
 })
+
+import {bestFive} from './rules.js'
+import {shuffle} from './shuffle.js'
+import solver from 'pokersolver'
+
+test('the highlighted five are always the best hand the player can make',()=>{
+  const choose=(row,n)=>n?row.flatMap((c,i)=>choose(row.slice(i+1),n-1).map(rest=>[c,...rest])):[[]]
+  const solve=cards=>solver.Hand.solve(cards)
+  for(let n=0;n<300;n++){
+    const {deck}=shuffle()
+    const omaha=n%4===3,cards=deck.splice(-(omaha?4:2)),board=deck.splice(-5)
+    const five=bestFive(cards,board)
+    assert.equal(new Set(five).size,5)
+    assert.ok(five.every(c=>cards.includes(c) || board.includes(c)))
+    if(omaha)assert.equal(five.filter(c=>cards.includes(c)).length,2)
+    const every=omaha?choose(cards,2).flatMap(two=>choose(board,3).map(three=>solve([...two,...three]))):[solve([...cards,...board])]
+    const mine=solve(five)
+    assert.ok(solver.Hand.winners([mine,...every]).includes(mine),five.join()+' from '+cards+' '+board)
+  }
+  assert.deepEqual(bestFive(['Ah','2c'],['3d','4s','5h','Kd','Kc']).sort(),['2c','3d','4s','5h','Ah'])
+})
+
+function paced(...stacks){
+  const g=table(...stacks)
+  g.paced=true
+  g.deal()
+  return g
+}
+test('a live table pauses after each round and keeps the bets out until then',()=>{
+  const g=paced(2000,2000)
+  assert.deepEqual([0,2].map(i=>g.players[i].action),['Small blind','Big blind'])
+  g.act(0,'call')
+  g.act(2,'call')
+  assert.equal(g.turn,-1)
+  assert.equal(g.playing,true)
+  assert.equal(g.pending,'street')
+  assert.deepEqual([0,2].map(i=>g.players[i].bet),[20,20])
+  assert.equal(g.players[0].action,'Call')
+  assert.deepEqual(g.view(0).players[2].cards,[null,null])
+  assert.equal(g.act(0,'call'),false)
+  assert.equal(g.deal(),false)
+  g.step()
+  assert.equal(g.board.length,3)
+  assert.equal(g.players[0].bet,0)
+  assert.equal(g.step(),false)
+})
+
+test('an all-in turns the hands up, then deals one street at a time',()=>{
+  const g=paced(2000,2000)
+  g.act(0,'raise',2000)
+  g.act(2,'call')
+  const seen=[]
+  while(g.pending){
+    assert.ok(g.view(0).players[2].cards.every(Boolean))
+    assert.ok(g.view(0).ledger.balanced)
+    assert.equal(g.pot,4000)
+    seen.push(g.pending+g.board.length)
+    g.step()
+  }
+  assert.deepEqual(seen,['runout0','runout3','runout4','showdown5'])
+  assert.equal(g.street,'Showdown')
+  assert.ok(g.winning[0].length>=5)
+  assert.equal(g.players.reduce((sum,p)=>sum+(p?.won||0),0),4000)
+  assert.ok(g.view(0).ledger.balanced)
+})
+
+test('a hand won by a fold ends at once and stays hidden',()=>{
+  const g=paced(2000,2000)
+  g.act(0,'fold')
+  assert.equal(g.playing,false)
+  assert.deepEqual(g.winning,[])
+  assert.ok(g.players[2].won>0)
+  assert.deepEqual(g.view(0).players[2].cards,[null,null])
+})
+
+test('sitting out keeps the seat, and one player cannot keep the table dealing',()=>{
+  const g=table(2000,2000,2000)
+  g.code='private'
+  assert.equal(g.dealsNext,false) // Someone deals the first hand.
+  g.players[2].sitOut=true
+  g.deal()
+  assert.equal(g.players[2].cards.length,0)
+  assert.equal(g.players[2].stack,2000)
+  checkDown(g)
+  assert.equal(g.dealsNext,true)
+  g.auto=false
+  assert.equal(g.dealsNext,false)
+  g.auto=true
+  for(const i of [0,4])g.players[i].bot=true
+  assert.equal(g.dealsNext,false)
+})
+
+test('a time extension comes back every ten hands, up to three',()=>{
+  const g=table(200000,200000)
+  g.deal()
+  assert.equal(g.view(0).players[0].extensions,3)
+  g.players[0].extensions=1
+  for(let n=2;n<=9;n++){checkDown(g);g.deal()}
+  assert.equal(g.players[0].extensions,1)
+  checkDown(g);g.deal()
+  assert.equal(g.players[0].extensions,2)
+  assert.equal(g.players[2].extensions,3)
+})

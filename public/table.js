@@ -46,14 +46,26 @@ function face(code){
   faces.set(code,m)
   return m
 }
+// The cards that won the hand get a gold edge, and the others dim.
+const winner=basic(0xffc64d)
+let lit=new Set()
+function light(cards){
+  lit=new Set(cards)
+  for(const [code,m] of faces)if(code)m.color.set(lit.size && !lit.has(code)?0x8c8794:0xffffff)
+}
 function card(parent,x,z,width,rotation=0,up=.005){
   const g=group(parent,x,up,z)
   g.rotation.y=rotation
   const h=width*1.43
   box(g,0xfff6e3,0,0,0,width,.003,h,.0014)
   const f=plane(g,face(null),0,.0016,0,width-.001,h-.001,true)
+  const edge=plane(g,winner,0,-.0008,0,width+.013,h+.013,true)
   shadow(g,.002,-.002,0,width*1.65,h*1.5)
-  return code=>{g.visible=code!==undefined;f.material=face(code??null)}
+  return code=>{
+    g.visible=code!==undefined
+    f.material=face(code??null)
+    edge.visible=lit.has(code)
+  }
 }
 
 const straight=.553
@@ -172,7 +184,7 @@ function chipMaterial(color,value){
 }
 const chipSets=chips.map(({color,label})=>chipMaterial(color,label))
 const chipShape=new T.CylinderGeometry(.0215,.0215,.0053,32)
-function chipRack(parent,x,z){
+function chipRack(parent,x,z,casts=true){
   // Cap the visible pile height. The balance always includes every cent.
   const stacks=chipSets.map((materials,j)=>{
     const stack=new T.InstancedMesh(chipShape,materials,20)
@@ -182,7 +194,8 @@ function chipRack(parent,x,z){
       mat.setPosition(Math.sin(i)*.0009,i*.0053+.0028,0)
       stack.setMatrixAt(i,mat)
     }
-    stack.castShadow=stack.receiveShadow=true
+    stack.castShadow=casts
+    stack.receiveShadow=true
     parent.add(stack)
     const shade=shadow(parent,0,.0006,0,.09,.088)
     return count=>{
@@ -312,6 +325,54 @@ export function pocketAt(seat){
 }
 const board=[],double=[],pot=group(center,0,0,-.184)
 const updatePot=chipRack(pot,-.069,0)
+// Chips each player has bet in this round, in front of them. They slide to the
+// pot when the round ends, and the pot slides to whoever wins it.
+const bets=[]
+function betSpot(i){
+  const [x,z]=seats[i],turn=angle([x-Math.max(-straight,Math.min(straight,x)),z])
+  // Clear of the player's cards and markers, and of the pot across from the couch.
+  const [side,out]=betPlaces[i] ?? [-.069,-.128]
+  const depth=.374-Math.hypot(x-Math.max(-straight,Math.min(straight,x)),z)+out
+  const g=group(center,x+Math.sin(turn)*depth,0,z+Math.cos(turn)*depth)
+  g.rotation.y=turn
+  bets[i]={g,home:g.position.clone(),show:chipRack(g,side,0,false)}
+}
+const betPlaces={4:[.115,-.105],5:[.12,-.115]}
+const still=matchMedia('(prefers-reduced-motion: reduce)')
+let slides=[],before
+function slide(i,from,to,amount,ms){
+  const {g,show}=bets[i]
+  show(counts(amount))
+  g.position.copy(from)
+  slides.push({i,from,to,ms,start:performance.now()})
+}
+// Returns whether anything is still moving.
+export function slideChips(now){
+  slides=slides.filter(({i,from,to,ms,start})=>{
+    const t=Math.max(0,Math.min(1,(now-start)/ms)),{g,show,home}=bets[i]
+    g.position.lerpVectors(from,to,t*t*(3-2*t))
+    if(t<1)return true
+    show([0,0,0,0])
+    g.position.copy(home)
+  })
+  return slides.length>0
+}
+function syncBets(g){
+  const last=before?.number===g.number && before.room===g.room?before:undefined
+  before={number:g.number,room:g.room,bets:g.players.map(p=>p?.bet||0),won:g.players.some(p=>p?.won)}
+  const paid=before.won && last && !last.won
+  // An update that changes nothing here must not cut a slide short.
+  if(last && last.won===before.won && last.bets.join()===before.bets.join())return
+  slides=[]
+  bets.forEach(({g:chips,home,show},i)=>{
+    const p=g.players[i]
+    chips.position.copy(home)
+    show(counts(p?.bet||0))
+    if(still.matches || document.hidden)return
+    if(paid && p?.won)slide(i,pot.position,home.clone().multiplyScalar(1.25),p.won,750)
+    else if(last?.bets[i] && !p?.bet && !before.won)slide(i,home,pot.position,last.bets[i],420)
+  })
+}
 export function buildTable(){
   oval(timber('#512f20'),.558,.66,.053,.012)
   oval(0x110f19,.49,.72,.033,.009)
@@ -339,6 +400,7 @@ export function buildTable(){
     const dx=x-Math.max(-straight,Math.min(straight,x))
     pos.rotation.y=angle([dx,z])
     if(i>=3 && i<=6) chair(pos,i)
+    betSpot(i)
     const place=group(pos,0,top,.374-Math.hypot(dx,z))
     gameParts.push(place)
     const cards=[card(place,-.043,0,.079,.13),card(place,.033,0,.079,-.12,.009)]
@@ -366,6 +428,7 @@ function cupHolder(x,z,withDrink){
 
 export function syncTable(g){
   let toss
+  light((g.winning || []).flat())
   const me=g.players[g.you]
   pocket.position.copy(pocketAt(g.you))
   pocket.rotation.y=angle(seats[g.you])
@@ -380,7 +443,9 @@ export function syncTable(g){
   double.forEach((row,b)=>row.forEach((set,i)=>set(bomb?(b?g.second:g.board)[i]:undefined)))
   pot.position.z=bomb?-.22:-.184
   const dealt=g.players.filter(p=>p?.cards.length).length
-  updatePot(bomb && g.pot===dealt*ANTE?[0,dealt*2,0,0]:counts(g.pot))
+  const middle=g.pot-g.players.reduce((sum,p)=>sum+(p?.bet||0),0)
+  updatePot(bomb && middle===dealt*ANTE?[0,dealt*2,0,0]:counts(middle))
+  syncBets(g)
   spots.forEach(({cards,four,stack,pledge,dealer,zyn},i)=>{
     const p=g.players[i]
     const animation=pledge(p?.pledges,g.number,i)

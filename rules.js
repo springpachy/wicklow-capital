@@ -11,6 +11,33 @@ export function evaluate(cards,board){
   return {rank,name:names[rank>>>20]}
 }
 
+// The five cards that make a hand, so the table can point them out. The Rust
+// engine decides who wins. This only finds the cards behind its answer.
+export function bestFive(cards,board){
+  const pick=(row,n)=>n?row.flatMap((c,i)=>pick(row.slice(i+1),n-1).map(rest=>[c,...rest])):[[]]
+  const hands=cards.length===4
+    ?pick(cards,2).flatMap(two=>pick(board,3).map(three=>[...two,...three]))
+    :pick([...cards,...board],5)
+  const score=five=>{
+    const values=five.map(c=>'23456789TJQKA'.indexOf(c[0])+2)
+    const count=v=>values.filter(x=>x===v).length
+    const groups=[...new Set(values)].sort((a,b)=>count(b)-count(a) || b-a)
+    const wheel=groups.join()==='14,5,4,3,2'
+    const straight=groups.length===5 && (wheel || groups[0]-groups[4]===4)
+    const flush=five.every(c=>c[1]===five[0][1])
+    const [a,b=0]=groups.map(count)
+    const kind=straight && flush?8:a===4?7:a===3 && b===2?6:flush?5:straight?4:a===3?3:a===2 && b===2?2:a===2?1:0
+    // Compare the kind of hand first, then each group of cards from most to least important.
+    return [kind,...(wheel?[5]:groups),0,0,0,0].slice(0,6).reduce((n,v)=>n*15+v,0)
+  }
+  let best,top=-1
+  for(const hand of hands){
+    const n=score(hand)
+    if(n>top){top=n;best=hand}
+  }
+  return best
+}
+
 export function pay(p,amount){
   const paid=Number(core.payment(BigInt(p.stack),BigInt(amount)))
   p.bet+=paid
@@ -50,7 +77,7 @@ export function distribute(game,showdown){
     awards.forEach((board,b)=>{
       const amount=Number(core.payout(i,b))
       p.stack+=amount
-      if(amount)board.push({player:p.name,amount,hand:hands[b].name,rank:hands[b].rank})
+      if(amount)board.push({p,player:p.name,amount,hand:hands[b].name,rank:hands[b].rank})
     })
     p.paid=p.bet=0
   })

@@ -15,13 +15,14 @@ Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open 
 - Practice starts on the flop against three computer players. Click the room and the mouse turns the view, with no button held. Q brings the cursor back, and Q or a click on the room hands the mouse over again. M opens the menu and C the seat map, and the view follows the mouse again once they close. On a phone, drag to look. Scroll to change the field of view, and choose **Center view** (Z) to face the table again without changing the zoom. To undo the zoom, open the table menu and choose **Reset zoom to this default** in the View tab of Settings. Move **Default field of view** there to change the default, which is remembered on that device. In the table menu, choose **View from back corner** for a view of the layout. Choose **Return to seat** to resume.
 - Every betting button names its key: F folds, V checks or calls, R opens the bet or raise, Enter confirms it and X or R cancels it. While a bet is open, the arrow keys change the amount by a big blind, or five with Shift, A picks the most allowed, and typing a number sets it. By key, folding and going all in take a second press, and keys rest for half a second as your turn begins. Enter also deals the next hand.
 - To walk around the house, choose the house button or click the kitchen doorway behind the couch. The doorway lights up when you point at it, or whenever it is in view on a touch screen. Walk with W, A, S, D or the arrow keys, hold Shift to go faster and move the mouse to look, with no button held. A crosshair marks what a click will hit. Q or Esc frees the mouse, and Q or clicking the view takes it back. If the browser won't hand over the mouse, the view follows the visible cursor and keeps turning while it is near a side. The View tab of Settings has a mouse speed slider. On a phone, use the on-screen stick and drag to look. The poker room itself is only for sitting: click its doorway, press E near it, or choose **Return to seat** (R) from anywhere to sit back down. **Choose a seat** (C) at the doorway opens the seat map.
-- Your seat and chips are kept while you walk, and you sit out new hands. If you leave in the middle of a hand, you stay in it. At a private table you have 30 seconds to come back on your turn before you check or fold. Practice waits for you. Once you join, you can see other players from the same table walking around. Exploring before joining stays private.
+- Your seat and chips are kept while you walk, and you sit out new hands. If you leave in the middle of a hand, you stay in it. At a private table your 30-second turn clock keeps running while you’re up, and you check or fold when it ends. Practice waits for you. Once you join, you can see other players from the same table walking around. Exploring before joining stays private.
 - Choose **Invite friends**, enter a name and create a private table. Copy the link and open it in a second tab to test locally. A loopback address only works on your computer.
 - Anyone with the link can join an open seat, or choose **Look around the house first** and join from the doorway later. Until they join they see none of the game. Choose **Deal cards** when everyone is present. Late arrivals play the next hand.
 - To change places, open the table menu, choose **Switch seat** and tap an open seat. Between hands you move at once. During a hand the seat is reserved and you move at the next deal, unless you cancel. The dealer button and ZYN stay behind, so a move can bring a blind sooner or skip one.
 - Each player chooses a play-money buy-in in dollars and cents. The default is $20. A player with an empty stack can choose **Buy back in** or sit out. Bots refill automatically.
+- Private tables deal the next hand by themselves, 8 seconds after a showdown or 4½ after everyone folds. Anyone can choose **Next hand** to skip the wait or **Pause** to stop dealing until someone deals again. **Sit out next hand** keeps your seat and chips until you choose **I’m back**. Practice waits for you to deal.
 - Blinds stay at 10¢ / 20¢. The cream chips are worth 10¢, pink 25¢, blue $1 and purple $5. Stack totals include leftover cents and the display caps each physical pile at 20 chips. Raise amounts are totals for the current round.
-- Refresh the original tab to reconnect. After closing the tab, reopen the invite in the same browser profile and choose **Resume last seat**. A disconnected player checks or folds after 15 seconds on their turn when other players remain connected.
+- Refresh the original tab to reconnect. After closing the tab, reopen the invite in the same browser profile and choose **Resume last seat**. A disconnected player checks or folds after 15 seconds on their turn when other players remain connected. Reconnecting in time restores what was left of the turn, or 10 seconds if that is more.
 
 ## Room effects
 
@@ -52,13 +53,26 @@ Your cards sit face up on your own rail. Other players see their backs until a s
 | P | Preview your avatar and save skin tone, outfit, hair, color and accessories on this device. |
 | T | Send one of eleven animated table reactions. |
 | B | Switch between your seat and a closer view of the actual felt. |
-| O | View the odds breakdown from the flop onward while your hand is live. |
+| O | In practice, view the odds breakdown from the flop onward while your hand is live. |
+| H | Use a time extension on your turn at a private table. |
 
 Press the same key again to close whatever it opened. This also works for the table menu (M), the seat map (C) and Effects (G).
 
 When betting, choose half, three quarters or the full pot, or enter a total. Presets include a call before calculating the raise and respect the allowed minimum and maximum. Duplicate sizes collapse when chips or pot limits cap the bet.
 
+Each player’s label shows their stack and what they last did, such as “Raised to $1.20”. Bets stay in front of the players until the round ends, then slide into the pot. When nobody left in the hand can bet, the hands turn up and the rest of the board comes one street at a time. The winning cards get a gold edge at a showdown. In double-board Omaha that covers the winner of each board.
+
+### Acting before your turn
+
+While you wait, press **F** for check/fold or **V** to check or call the amount shown. Your choice plays when your turn comes, and pressing the key again cancels it. A check or call is canceled if the price changes, and every choice ends with the betting round.
+
+### Turn clock
+
+At a private table each turn lasts 30 seconds, with a chime when 10 are left. Everyone sees the countdown. You start with three extensions of 30 seconds each and can use more than one on a turn. You earn one back every 10 hands you’re dealt, and never hold more than three. If time runs out you check when that’s free and fold otherwise. You then sit out the next hand unless you act again first. Practice has no clock.
+
 ### Estimated odds
+
+Odds appear in practice only.
 
 The browser runs 5,000 simulated deals each time the visible boards or number of active opponents changes. Hold’em shows the chance of an outright win. Double-board Omaha shows expected pot share, with a breakdown for winning each board, tying and scooping both. Every simulation deals unseen cards without replacement, using the same opponent hands on both boards. Each Omaha hand must use exactly two of its own cards and three community cards.
 

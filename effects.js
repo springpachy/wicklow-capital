@@ -36,20 +36,56 @@ export function setCutscene(game,on){
   return true
 }
 
+// Milliseconds. A turn lasts the same whether the player is seated or walking around.
+export const TURN=30000
+export const EXTENSION=30000
+const OFFLINE=15000, RETURN=10000
+const paces={street:700,runout:1700,showdown:1600}
+
+// What the table is waiting for, and for how long. Practice waits for the player.
+function waiting(game){
+  const {number,turn,board,price,pending}=game
+  if(pending)return {key:[number,pending,board.length].join(),delay:paces[pending]}
+  const p=game.players[turn]
+  if(p)return {key:[number,turn,board.length,price,p.paid].join(),
+    delay:p.bot?650:!p.online?OFFLINE:game.code?TURN:0,human:!p.bot}
+  if(game.dealsNext)return {key:number+',deal',delay:game.street==='Showdown'?8000:4500}
+  return {delay:0}
+}
+
 // Measure deadlines in table time. During the doorway scene the clock stays
 // at the instant the cat arrived, even across seat changes and reconnects.
 const turns=new WeakMap()
 export function clearTurnClock(game){turns.delete(game)}
 export function turnClock(game,now=Date.now()){
-  const p=game.players[game.turn]
-  const delay=p?.bot?650:p && !p.online?15000:p?.away && game.code?30000:0
+  const {key,delay,human}=waiting(game)
   if(!delay){
     turns.delete(game)
     return
   }
   const elapsed=game.cat?Math.min(visitDuration,Math.max(0,now-game.cat.started)):0
   const tableTime=now-elapsed
-  const key=[game.number,game.turn,game.board.length,game.price,p.paid,delay].join()
-  if(turns.get(game)?.key!==key)turns.set(game,{key,until:tableTime+delay})
-  return Math.max(0,turns.get(game).until-tableTime)
+  let clock=turns.get(game)
+  if(clock?.key!==key){
+    clock={key,delay,until:tableTime+delay}
+    turns.set(game,clock)
+  }else if(clock.delay!==delay){
+    // Losing the connection shortens the turn. Coming back restores what was left
+    // of it, with a moment to look at the table, so refreshing never buys more time.
+    if(delay===OFFLINE && human){
+      clock.seated=clock.until
+      clock.until=tableTime+delay
+    }else clock.until=clock.seated?Math.max(clock.seated,tableTime+RETURN):tableTime+delay
+    clock.delay=delay
+  }
+  return Math.max(0,clock.until-tableTime)
+}
+
+// Spend one of the player's extensions on the turn in progress.
+export function extend(game,seat){
+  const p=game.players[seat],clock=turns.get(game)
+  if(!game.code || game.turn!==seat || !clock || !(p.extensions>0))return false
+  p.extensions--
+  clock.until+=EXTENSION
+  return true
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,player,botAction,luckyDraw,practice,omaha} from './game.js'
-import {checkVisit,setCutscene,pauseLeft,nearestPlayer,turnClock} from './effects.js'
+import {extend,TURN,EXTENSION,checkVisit,setCutscene,pauseLeft,nearestPlayer,turnClock} from './effects.js'
 import {findWin} from './aarush.js'
 
 function headsUp(npc){
@@ -98,7 +98,8 @@ test('walking and disconnection deadlines pause with the cat and survive seat re
     assert.equal(turnClock(g,22000),limit-6000)
     assert.equal(turnClock(g,16000+limit),0)
     Object.assign(g.players[0],{online:true,away:false})
-    assert.equal(turnClock(g,17000+limit),undefined)
+    // Back in the seat, a full turn if there was none before the connection dropped.
+    assert.equal(turnClock(g,17000+limit),online?0:TURN)
   }
 })
 
@@ -282,4 +283,56 @@ test('all three NPCs can play together in both games with a balanced ledger and 
       assert.ok(g.view(0).ledger.balanced)
     }
   }
+})
+
+test('a turn clock runs at private tables only, and extensions add to it',()=>{
+  const g=new Game()
+  g.players[0]=player('A')
+  g.players[4]=player('B')
+  g.deal()
+  assert.equal(turnClock(g,0),undefined) // Practice waits for the player.
+  g.code='private'
+  assert.equal(turnClock(g,1000),TURN)
+  assert.equal(extend(g,4),false)
+  assert.equal(turnClock(g,11000),TURN-10000)
+  for(let used=1;used<=3;used++){
+    assert.ok(extend(g,0))
+    assert.equal(turnClock(g,11000),TURN-10000+used*EXTENSION)
+  }
+  assert.equal(extend(g,0),false)
+  assert.equal(g.players[0].extensions,0)
+  g.act(0,'call')
+  assert.equal(turnClock(g,12000),TURN)
+})
+
+test('a dropped connection shortens the turn and returning does not restart it',()=>{
+  const g=new Game()
+  g.code='private'
+  g.players[0]=player('A')
+  g.players[4]=player('B')
+  g.deal()
+  turnClock(g,0)
+  g.players[0].online=false
+  assert.equal(turnClock(g,5000),15000)
+  g.players[0].online=true
+  assert.equal(turnClock(g,8000),22000)
+  g.players[0].online=false
+  turnClock(g,20000)
+  g.players[0].online=true
+  assert.equal(turnClock(g,28000),10000)
+})
+
+test('the pause between hands and board cards waits for the cat',()=>{
+  const g=new Game()
+  Object.assign(g,{code:'private',paced:true})
+  g.players[0]=player('A')
+  g.players[4]=player('B')
+  g.deal()
+  g.act(0,'call');g.act(4,'call')
+  assert.equal(g.pending,'street')
+  const pace=turnClock(g,0)
+  g.catDue=100
+  checkVisit(g,100)
+  assert.equal(turnClock(g,9000),pace-100)
+  assert.equal(turnClock(g,15100),pace-100)
 })

@@ -37,7 +37,7 @@ export function sessionBook(send){
   function draw(){
     const {rows,closed,total,holdem,plo,balanced,viewer}=book
     const host=viewer===0
-    const live=current.turn>=0
+    const live=current.turn>=0 || !!current.pending
     const finalizable=!live && balanced
     $('bookDate').textContent=(current.room?'Private table':'Practice')+' · '+date(book.opened)
     $('bookTitle').textContent=closed?'Final ledger':'Session ledger'
