@@ -1,4 +1,5 @@
 /media/
+/catfiles/
 /node_modules/
 .scratch/
 .env

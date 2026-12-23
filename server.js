@@ -4,11 +4,13 @@ import http from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {randomBytes} from 'node:crypto'
 import {WebSocketServer, WebSocket} from 'ws'
-import {Game, player, practice} from './game.js'
+import {Game, player, practice, botAction} from './game.js'
+import {checkVisit,pauseLeft,turnClock,clearTurnClock} from './effects.js'
 
 import {BUY_IN, validAmount} from './public/stakes.js'
 
-const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','house.js','walk.js','sight.js','decor.js','table.js','model.js'].map(f=>['/'+f,'public/'+f]))
+const files = new Map(['stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','table.js','model.js',
+  'house.js','walk.js','sight.js','decor.js','layout.js','effects.js','cat.js','patrol.js','kitchen.js','actors.js'].map(f=>['/'+f,'public/'+f]))
 for (const f of ['three.module.js','three.core.js']) files.set('/'+f,'node_modules/three/build/'+f)
 files.set('/rounded.js','node_modules/three/examples/jsm/geometries/RoundedBoxGeometry.js')
 for (const f of ['dm-sans','cormorant-garamond']) {
@@ -33,47 +35,35 @@ function send(ws,data) {
   if (ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify(data))
 }
 
-// A player who is walking around the house gets this long to come back when it's
-// their turn. Practice waits, since nobody else is held up.
-const awayLimit=30000
-const awayTurns=new WeakMap()
-function awayTime(g){
-  const p=g.players[g.turn]
-  if(!g.code || !p?.online || !p.away){awayTurns.delete(g);return undefined}
-  // Other updates during the same turn don't restart the clock.
-  const turn=[g.number,g.turn,g.board.length,g.price,p.paid].join()
-  if(awayTurns.get(g)?.turn!==turn)awayTurns.set(g,{turn,until:Date.now()+awayLimit})
-  return Math.max(0,awayTurns.get(g).until-Date.now())
-}
-
-function broadcast(g) {
-  const awayMs=awayTime(g)
-  const saved=g.code?save(g):true
-  g.players.forEach((p,i)=>{
-    if (!p?.socket) return
-    p.socket.seat=i
-    send(p.socket,{...g.view(i),room:g.code || '',saved,...(i===g.turn && awayMs!==undefined?{awayMs}:{})})
-  })
-}
-
 function update(g) {
   clearTimeout(g.timer)
-  broadcast(g)
-  const awayMs=awayTime(g)
-  const p = g.players[g.turn]
-  if (p?.bot) {
-    g.timer = setTimeout(()=>{
-      const {min,raise,call} = g.options(g.turn)
-      const roll = Math.random()
-      const action = call>30 && roll<.28 ? 'fold' : raise && roll>.86 && g.price<40 ? 'raise' : 'call'
-      g.act(g.turn,action,min)
+  clearTimeout(g.visitTimer)
+  const now=Date.now()
+  checkVisit(g,now)
+  const remaining=pauseLeft(g,now)
+  const delay=turnClock(g,now)
+  const saved=g.code?save(g):true
+  g.players.forEach((p,i)=>{
+    if(!p?.socket)return
+    p.socket.seat=i
+    const awayMs=i===g.turn && p.away && delay!==undefined?delay+remaining:undefined
+    send(p.socket,{...g.view(i),room:g.code || '',saved,cat:g.cat,now,awayMs})
+  })
+  // The visit owns the timer until the original deadline, even after a join.
+  if(remaining){
+    g.timer=setTimeout(()=>update(g),remaining)
+    return
+  }
+  // A visit due while everyone is walking waits for someone to sit back down.
+  if(g.playing && g.catDue>now){
+    g.visitTimer=setTimeout(()=>update(g),g.catDue-now)
+  }
+  if(delay!==undefined){
+    g.timer=setTimeout(()=>{
+      if(g.players[g.turn].bot)botAction(g)
+      else g.act(g.turn,g.options(g.turn).call?'fold':'call')
       update(g)
-    },650)
-  } else if (p && (!p.online || awayMs!==undefined)) {
-    g.timer = setTimeout(()=>{
-      g.act(g.turn,g.options(g.turn).call?'fold':'call')
-      update(g)
-    },p.online?awayMs:15000)
+    },delay)
   }
 }
 
@@ -88,6 +78,8 @@ function detach(ws) {
   if (g.players.some(q=>q?.socket)) update(g)
   else {
     clearTimeout(g.timer)
+    clearTimeout(g.visitTimer)
+    clearTurnClock(g)
     if (g.code && save(g))g.expire=setTimeout(()=>rooms.delete(g.code),60000)
   }
 }
@@ -99,7 +91,7 @@ function join(ws,msg) {
   const buyIn=msg.buyIn===undefined?BUY_IN:msg.buyIn
   if(!validAmount(buyIn))return send(ws,{error:'Enter a positive buy-in in dollars and cents.'})
   let g,seat = 0
-  if (msg.type==='practice') g = practice(name,buyIn,msg.bomb===true)
+  if (msg.type==='practice') g = practice(name,buyIn,msg.bomb===true,Array.isArray(msg.npcs)?msg.npcs:[])
   else if (msg.type==='create') {
     g = new Game()
     g.code = randomBytes(12).toString('hex')
@@ -138,7 +130,7 @@ function join(ws,msg) {
     p.socket.game=null
     p.socket.close(4001,'Seat resumed')
   }
-  Object.assign(p,{online:true,away:false,socket:ws,token})
+  Object.assign(p,{online:true,away:msg.resume===true && msg.away===true,socket:ws,token})
   g.ledger.enroll(p)
   update(g)
 }
@@ -160,6 +152,19 @@ wss.on('connection',ws=>{
       send(ws,{history:g.ledger.hands})
       return
     }
+    // Reconnecting while walking can restore away status even during the visit.
+    if(msg.type==='away' && !g.ledger.closed){
+      if(!!g.players[ws.seat].away===(msg.away===true))return
+      g.players[ws.seat].away=msg.away===true
+      update(g)
+      return
+    }
+    if(pauseLeft(g))return
+    if(msg.type==='visit' && !g.code && !g.cat && !g.ledger.closed){
+      checkVisit(g,Date.now(),true)
+      update(g)
+      return
+    }
     if(msg.type==='endSession' || msg.type==='mark'){
       const ok=msg.type==='endSession'
         ? g.ledger.close(g,actor,msg.bank,msg.mode)
@@ -169,21 +174,18 @@ wss.on('connection',ws=>{
       return
     }
     if(g.ledger.closed)return
-    if(msg.type==='away'){
-      g.players[ws.seat].away=msg.away===true
-      // Only the player whose turn it is starts or stops a clock by walking off.
-      if(g.turn===ws.seat)update(g)
-      else broadcast(g)
+    if(msg.type==='seat'){
+      if(g.move(ws.seat,msg.to))update(g)
+      else send(ws,{notice:'That seat is no longer open.'})
+      return
+    }
+    if(msg.type==='npc'){
+      if(g.toggleNPC(actor,msg.npc))update(g)
+      else send(ws,{notice:'Only the host can change NPCs between hands. Check for a free seat and name.'})
       return
     }
     if(msg.type==='rebuy'){
       if(g.rebuy(ws.seat,msg.buyIn))update(g)
-      return
-    }
-    if(msg.type==='seat'){
-      // Reservations do not change whose turn it is or reset their timer.
-      if(g.move(ws.seat,msg.to))broadcast(g)
-      else send(ws,{notice:'That seat is no longer open.'})
       return
     }
     if (msg.type==='deal' ? g.deal() : g.act(ws.seat,msg.type,msg.to)) update(g)

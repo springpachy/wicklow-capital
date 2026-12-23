@@ -60,7 +60,7 @@ export function sessionBook(send){
     bank.replaceChildren()
     for(const r of rows){
       const tr=document.createElement('tr')
-      const name=node('td',r.name)
+      const name=node('td',r.name+(r.npc?' · NPC':''))
       const info=[r.id===viewer?'You':'',!r.online?'Away':'',r.committed?money(r.committed)+' in play':''].filter(Boolean)
       if(info.length)name.append(node('small',info.join(' · ')))
       tr.append(name,node('td',money(r.total)),node('td',signed(r.holdem),tone(r.holdem)),
@@ -68,9 +68,9 @@ export function sessionBook(send){
       const heads=$('book').querySelectorAll('th')
       Array.from(tr.cells).forEach((cell,i)=>cell.dataset.heading=heads[i].textContent)
       $('accounts').append(tr)
-      bank.add(new Option(r.name,String(r.id)))
+      if(!r.npc)bank.add(new Option(r.name,String(r.id)))
       r.deposits.forEach((d,i)=>{
-        const entry=node('div',r.name+' · '+(i?'Rebuy':'Buy-in'))
+        const entry=node('div',r.name+' · '+(d.item || (i?'Rebuy':'Buy-in')))
         entry.append(node('small',date(d.time),'muted'),node('b',money(d.amount)))
         $('entries').append(entry)
       })
@@ -101,7 +101,8 @@ export function sessionBook(send){
       if(row===banker)continue
       const n=prepaid?row.balance:row.net
       if(!n)continue
-      const direction=n>0?banker.name+' → '+row.name:row.name+' → '+banker.name
+      const who=row.name+(row.npc?' (NPC · play credit)':'')
+      const direction=n>0?banker.name+' → '+who:who+' → '+banker.name
       const label=node('label',direction,row.settled?'done':'')
       label.append(node('b',money(Math.abs(n))))
       if(closed){
@@ -132,7 +133,7 @@ export function sessionBook(send){
         due?(n>0?'From bank':'To bank'):'',due?Math.abs(n)/100:'',due?(r.settled?'Paid':'Due'):''])
     }
     records.push([],['Time','Player','Entry','Amount'])
-    for(const r of book.rows)r.deposits.forEach((d,i)=>records.push([date(d.time),r.name,i?'Rebuy':'Buy-in',d.amount/100]))
+    for(const r of book.rows)r.deposits.forEach((d,i)=>records.push([date(d.time),r.name,d.item || (i?'Rebuy':'Buy-in'),d.amount/100]))
     records.push([],['Hand','Game','Player','Net'])
     for(const h of history)for(const c of h.changes)records.push([h.number,h.mode,book.rows[c.id].name,c.delta/100])
     const quote=v=>{

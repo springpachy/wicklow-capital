@@ -1,6 +1,9 @@
 import {Ledger} from './ledger.js'
 import {shuffle} from './shuffle.js'
 import solver from 'pokersolver'
+import {randomInt} from 'node:crypto'
+import {weakHand,findWin} from './aarush.js'
+import {opponents} from './public/layout.js'
 
 import { BUY_IN, SMALL, BIG, ANTE, money, validAmount } from './public/stakes.js'
 
@@ -16,10 +19,50 @@ export function omaha(cards,board) {
   return solver.Hand.winners(hands)[0]
 }
 
+// The top of the deck (popped last-in-first-out) is already reserved for
+// the boards. Only Sathvik's own cards and the undealt stub can be swapped.
+export function luckyDraw(game,bot,draw=randomInt){
+  const {deck,bomb}=game
+  const future=deck.slice(bomb?-10:-5).reverse()
+  const boards=bomb ? [[0,1,2,6,8],[3,4,5,7,9]].map(indices=>indices.map(i=>future[i])) : [future]
+  const stub=deck.length-future.length
+  const choices=[bot.cards]
+  for(let i=1;i<(bomb?6:10);i++){
+    const pool=deck.slice(0,stub)
+    choices.push(bot.cards.map(()=>pool.splice(draw(pool.length),1)[0]))
+  }
+  const scores=choices.map(()=>0)
+  for(const board of boards){
+    const hands=choices.map(cards=>bomb?omaha(cards,board):solver.Hand.solve([...cards,...board]))
+    // Rank candidates on each board, weighting the two PLO boards equally.
+    for(let i=0;i<hands.length;i++)for(let j=0;j<i;j++){
+      const wins=solver.Hand.winners([hands[i],hands[j]])
+      if(wins.includes(hands[i]))scores[i]+=1/wins.length
+      if(wins.includes(hands[j]))scores[j]+=1/wins.length
+    }
+  }
+  const best=choices[scores.indexOf(Math.max(...scores))]
+  if(best!==bot.cards){
+    best.forEach((card,i)=>deck[deck.indexOf(card)]=bot.cards[i])
+    bot.cards=best
+  }
+}
+
 export const seats = 8
 export const player = (name, bot = false, stack = BUY_IN) => ({
   name, bot, online: true, stack, cards: [], bet: 0, paid: 0, folded: false
 })
+const callsAnything=p=>p.npc==='steven'
+const valuables=['Wristwatch','Car keys & title','Gold chain','Motorcycle','Diamond ring','Speedboat','Beach house']
+
+export function botAction(g,roll=Math.random()){
+  const p=g.players[g.turn]
+  const {min,raise,call}=g.options(g.turn)
+  if(callsAnything(p))return g.act(g.turn,'call')
+  if(p.npc==='aarush')return g.act(g.turn,findWin(g,p)?'call':'fold')
+  const fold=!p.npc && call>30 && roll<.28
+  return g.act(g.turn,fold?'fold':raise && roll>.86 && g.price<40?'raise':'call',min)
+}
 
 export class Game {
   ledger = new Ledger()
@@ -38,6 +81,23 @@ export class Game {
   queued = false
   trigger = ''
   get bomb(){return !!this.trigger}
+
+  toggleNPC(actor,npc){
+    const spec=opponents.find(o=>o.id===npc)
+    if(actor!==0 || this.playing || this.ledger.closed || !spec)return false
+    const current=this.players.findIndex(p=>p?.npc===npc)
+    if(current>=0){
+      this.players[current]=null
+      return true
+    }
+    const seat=[5,7,3,1,6,2,4,0].find(i=>!this.players[i] && !this.players.some(p=>p?.moving===i))
+    if(seat===undefined || this.ledger.accounts.some(r=>!r.npc && r.name.toLowerCase()===spec.name.toLowerCase()))return false
+    const row=this.ledger.accounts.find(r=>r.npc===npc)
+    const bot={...player(spec.name,true,row?.balance),npc,id:row?.id}
+    this.players[seat]=bot
+    this.ledger.enroll(bot)
+    return true
+  }
 
   rebuy(i,amount){
     const p=this.players[i]
@@ -119,10 +179,15 @@ export class Game {
     for(const p of this.players){
       if(!p)continue
       this.ledger.enroll(p)
-      if(p.bot && !p.stack)this.rebuy(this.players.indexOf(p),BUY_IN)
+      if(p.bot && !p.stack && !callsAnything(p))this.rebuy(this.players.indexOf(p),BUY_IN)
+      if(callsAnything(p))p.pledges=[]
       Object.assign(p,{bet:0,paid:0,folded:false,actedAt:null,action:'',
         cards:ready(p)?this.deck.splice(-1*(this.bomb?4:2)):[]})
     }
+    const lucky=this.active.find(p=>p.npc==='sathvik')
+    if(lucky)luckyDraw(this,lucky)
+    const aarush=this.active.find(p=>p.npc==='aarush')
+    if(aarush)weakHand(this,aarush)
     if(this.bomb){
       for(const p of this.active)this.pay(p,ANTE)
       this.reveal()
@@ -139,6 +204,14 @@ export class Game {
   }
 
   pay(p,amount) {
+    if(callsAnything(p) && p.stack<amount){
+      const credit=amount-p.stack
+      const index=this.ledger.accounts[p.id].deposits.length-1
+      const item=valuables[index%valuables.length]
+      this.ledger.fund(p,credit,item)
+      p.pledges.push({item,amount:credit})
+      p.stack+=credit
+    }
     amount = Math.min(amount,p.stack)
     p.bet += amount
     p.paid += amount
@@ -153,8 +226,9 @@ export class Game {
     const max = Math.min(p.stack+p.bet,this.bomb ? this.price+this.pot+call : Infinity)
     const min = this.price+this.increment
     const reopen = p.actedAt===null || this.price-p.actedAt>=this.increment
-    return { call:Math.min(p.stack,call), min:Math.min(max,min), max,
-      raise:reopen && max>this.price && this.active.some(q=>q!==p && q.stack+q.bet>this.price) }
+    return { call:callsAnything(p)?call:Math.min(p.stack,call), min:Math.min(max,min), max,
+      raise:!callsAnything(p) && reopen && max>this.price &&
+        this.active.some(q=>q!==p && (callsAnything(q) || q.stack+q.bet>this.price)) }
   }
 
   act(i,type,to) {
@@ -180,7 +254,7 @@ export class Game {
 
   advance(from) {
     while (this.active.length>1) {
-      const withChips = this.active.filter(p=>p.stack)
+      const withChips = this.active.filter(p=>p.stack || callsAnything(p))
       const next = this.next(from,p=>withChips.includes(p) &&
         (p.bet<this.price || (p.actedAt===null && withChips.length>1)))
       if (next>=0) {
@@ -255,18 +329,24 @@ export class Game {
     const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger}=this
     return {you,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
       players:this.players.map((p,i)=>p && ({
-        name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,moving:p.moving,away:!!p.away,
+        name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,
+        moving:p.moving,away:!!p.away,npc:p.npc,pledges:p.pledges,
         cards:i===you || (street==='Showdown' && !p.folded) ? p.cards : p.cards.map(()=>null)
       }))}
   }
 }
 
-export function practice(name,stack=BUY_IN,bomb=false) {
+export function practice(name,stack=BUY_IN,bomb=false,npcs=[]) {
   const g=new Game()
   for(const [i,n] of [[0,name],[2,'Theo'],[4,'Maya'],[6,'Alex']])g.players[i]=player(n,i!==0,i===0?stack:BUY_IN)
-  g.dealer=4
-  if(bomb)g.zyn=6
+  for(const p of g.players)if(p)g.ledger.enroll(p)
+  for(const {id} of opponents)if(npcs.includes(id))g.toggleNPC(0,id)
+  g.dealer=g.players[7]?6:5
+  if(bomb)g.zyn=g.players[7]?7:6
   g.deal()
-  while(g.playing && !g.board.length)g.act(g.turn,'call')
+  while(g.playing && !g.board.length){
+    if(g.players[g.turn].npc==='aarush')botAction(g)
+    else g.act(g.turn,'call')
+  }
   return g
 }

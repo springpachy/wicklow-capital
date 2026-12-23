@@ -18,6 +18,7 @@
     <div class="sub"><i></i><span id="mode">Practice</span><span class="sep">·</span><span id="stakes">10¢ / 20¢ blinds</span></div>
   </div></div>
   <nav>
+    <button id="openEffects" title="Room effects" aria-label="Room effects"><svg viewBox="0 0 24 24"><path d="M9 4l2.2 6L17 12l-5.8 2L9 20l-2.2-6L1 12l5.8-2zM19 2v6M16 5h6M19 16v5M16.5 18.5h5"/></svg><span>Effects</span></button>
     <button id="openBook" aria-label="Session ledger" title="Session ledger"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h4"/></svg><span>Ledger</span></button>
     <button id="roam" aria-label="Walk around the house" title="Walk around the house"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8M10 20v-6h4v6"/></svg></button>
     <button id="invite"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2M20 7v7m-3-3.5h6"/></svg>Invite friends</button>
@@ -36,6 +37,10 @@
 <div id="lookHint" hidden></div>
 <div id="fade"></div>
 <button id="reset" hidden>↺ Center view<kbd>Z</kbd></button>
+<div id="sceneNote" hidden role="status">
+  <strong id="sceneTitle"></strong><span id="sceneDetail"></span><span id="sceneTime" hidden></span>
+</div>
+<div id="effectStatus" hidden></div>
 <div id="toast" role="status"></div>
 <div id="boardReadout" aria-live="polite"></div>
 <div id="pot" hidden></div>
@@ -89,6 +94,10 @@
       </div>
       <div id="audioPrefs" role="tabpanel" aria-labelledby="audioTab" hidden>
         <div class="pref">
+          <label for="kitchenVolume">NMatthew’s kitchen</label><output id="kitchenLevel" for="kitchenVolume"></output>
+          <input id="kitchenVolume" type="range" min="0" max="100" step="1">
+        </div>
+        <div class="pref">
           <label for="fireVolume">Fire crackle</label><output id="fireLevel" for="fireVolume"></output>
           <input id="fireVolume" type="range" min="0" max="100" step="1">
         </div>
@@ -119,6 +128,16 @@
   <h1 id="seatTitle">Switch seat</h1>
   <p id="seatHint"></p>
   <div id="seatPlan"></div>
+</dialog>
+<dialog id="effects" aria-labelledby="effectTitle">
+  <button type="button" id="closeEffects" aria-label="Close effects">×</button>
+  <h1 id="effectTitle">Room effects</h1>
+  <h2>Harmless</h2>
+  <div class="effect"><div>NMatthew<small>Arm day. Six pounds of steak. Still no salt on the eggs.</small></div><button id="kitchen">Watch</button></div>
+  <div class="effect"><div>Wicklow cat<small id="catHint"></small></div><button id="catView">Preview</button></div>
+  <h2>Harmful</h2>
+  <p id="npcHint"></p>
+  <div id="opponents"></div>
 </dialog>
 <dialog id="book" aria-labelledby="bookTitle">
   <button type="button" id="bookClose" aria-label="Close ledger">×</button>
