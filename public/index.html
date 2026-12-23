@@ -9,6 +9,7 @@
 <script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
 <link rel="stylesheet" href="/book.css">
 <link rel="stylesheet" href="/poker.css">
+<link rel="stylesheet" href="/career.css">
 </head>
 <body>
 <canvas id="view" aria-label="Poker room. Move the mouse or drag to look around, scroll to zoom."></canvas>
@@ -19,6 +20,7 @@
     <div class="sub"><i></i><span id="mode">Practice</span><span class="sep">·</span><span id="stakes">10¢ / 20¢ blinds</span></div>
   </div></div>
   <nav>
+    <button id="openCareer" title="Career and sign-in" aria-label="Career and sign-in"><svg viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l5-6 4 3 6-8M16 4h5v5"/></svg><span>Career</span></button>
     <button id="openEffects" title="Room effects (G)" aria-label="Room effects" hidden><svg viewBox="0 0 24 24"><path d="M9 4l2.2 6L17 12l-5.8 2L9 20l-2.2-6L1 12l5.8-2zM19 2v6M16 5h6M19 16v5M16.5 18.5h5"/></svg><span>Effects</span></button>
     <button id="openBook" aria-label="Session ledger" title="Session ledger"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h4"/></svg><span>Ledger</span></button>
     <button id="roam" aria-label="Walk around the house" title="Walk around the house"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8M10 20v-6h4v6"/></svg></button>
@@ -94,12 +96,26 @@
     <p id="oddsText"></p>
   </section>
 </dialog>
+<dialog id="career" aria-labelledby="careerTitle">
+  <section>
+    <div class="careerHead">
+      <div><div class="eyebrow">Wicklow Capital</div><h1 id="careerTitle">Player career</h1></div>
+      <button id="careerClose" aria-label="Close career">×</button>
+    </div>
+    <div id="careerBody"></div>
+    <div class="careerFoot">
+      <span id="careerInfo" role="status"></span>
+      <button id="signOut" hidden>Sign out</button>
+    </div>
+  </section>
+</dialog>
 <dialog id="dialog">
   <form id="form">
     <button type="button" id="close" aria-label="Close">×</button>
     <div class="mark">♠</div>
     <h1 id="title"></h1>
     <p id="desc"></p>
+    <button type="button" id="tableAccount" hidden>Sign in with Google</button>
     <label id="nameRow">Your name<input id="name" maxlength="16" required placeholder="Enter a name" autocomplete="nickname"></label>
     <div id="legend"></div>
     <details id="shuffleInfo" hidden>
@@ -185,6 +201,13 @@
       <tbody id="accounts"></tbody>
     </table>
   </div>
+  <section id="recap">
+    <div id="tableHighlights"></div>
+    <div class="statsDownload">
+      <div><b>Session stats</b><small id="statsNote"></small></div>
+      <button id="downloadStats" aria-label="Download session stats" disabled>Download stats CSV</button>
+    </div>
+  </section>
   <details id="funding"><summary>Buy-ins &amp; rebuys</summary><div id="entries"></div></details>
   <section id="settle">
     <div id="setup">

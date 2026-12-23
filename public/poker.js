@@ -10,6 +10,11 @@ function loadLook(){
   return undefined
 }
 export let look=loadLook()
+let signedIn=false
+export function setProfile(profile){
+  signedIn=true
+  if(validLook(profile.look))look=profile.look
+}
 
 export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   const people=cast(draw)
@@ -73,7 +78,7 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   }
   $('saveLook').onclick=()=>{
     current=look=draft.slice()
-    localStorage.setItem('wicklow-look',JSON.stringify(look))
+    if(!signedIn)localStorage.setItem('wicklow-look',JSON.stringify(look))
     updateLook()
     send('look',{look})
     editor.close()

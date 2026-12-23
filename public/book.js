@@ -1,4 +1,4 @@
-import {money} from './stakes.js'
+import {money,BIG} from './stakes.js'
 
 const $=id=>document.getElementById(id)
 const signed=n=>n<0?'−'+money(-n):n>0?'+'+money(n):'—'
@@ -11,14 +11,90 @@ function node(type,text,cls){
   return e
 }
 
+export function csvText(records){
+  const quote=value=>{
+    const v=value??''
+    const escaped=typeof v==='string' && /^\s*[=+@-]/.test(v)?"'"+v:String(v)
+    return '"'+escaped.replaceAll('"','""')+'"'
+  }
+  return records.map(row=>row.map(quote).join(',')).join('\r\n')
+}
+
+export function statsRows({opened,closed,through,rows}){
+  const header=['Player','Type','Hands','Net ($)','Hold’em net ($)','PLO net ($)','First buy-in ($)',
+    'Rebuys','Total in ($)','Settled balance ($)','Hold’em hands','PLO hands','Hold’em BB/100',
+    'Profitable hands','Longest win streak','Biggest hand win ($)','Biggest hand loss ($)','Biggest comeback ($)',
+    'Hands with action stats','Uncontested wins','Folds','VPIP','PFR','3-bet','Postflop aggression',
+    'Showdowns','Showdown cashes','Showdown win rate','PLO scoops','Folds caused',
+    'Folded most to (count)','Got most folds from (count)','Most boards won against (W-L-T)',
+    'Showdown nemesis (W-L-T)','Emotes sent','Favorite emote (count)',
+    'Session opened UTC','Through hand','Report','Closed UTC']
+  return [header,...rows.map(r=>[
+    r.name,r.npc?'NPC':'Player',r.hands,r.net/100,r.holdem/100,r.plo/100,r.buyIn/100,
+    r.rebuys,r.total/100,r.balance/100,r.holdemHands,r.ploHands,
+    r.holdemHands?Number((100*r.holdem/BIG/r.holdemHands).toFixed(2)):'',
+    r.positive,r.streak,r.best/100,r.worst/100,r.comeback/100,
+    r.tracked,r.uncontested,r.folds,r.vpip,r.pfr,r.threeBet,r.aggression,
+    r.showdowns,r.won,r.winRate,r.scoops,r.foldsCaused,r.foldedTo,r.foldedOut,r.winsAgainst,r.nemesis,
+    r.emotes,r.favorite,new Date(opened).toISOString(),through,closed?'Final':'Live',
+    closed?new Date(closed).toISOString():''
+  ])]
+}
+
+function download(records,filename){
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob(['\uFEFF',csvText(records)],{type:'text/csv;charset=utf-8'}))
+  link.download=filename
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+}
+
 export function sessionBook(send){
   let current,book,lines=[]
   const dialog=$('book')
   const bank=$('bank'),method=$('method')
+  let report
+  const statsButton=$('downloadStats')
+  function refreshStats(){
+    if(dialog.open)send('sessionStats')
+  }
+  function stats(data){
+    if(!dialog.open || data.opened!==book.opened || data.closed!==book.closed ||
+      data.through!==book.holdem+book.plo)return
+    report=data
+    statsButton.disabled=false
+    const cards=$('tableHighlights')
+    cards.replaceChildren()
+    for(const [key,label,format] of [
+      ['streak','Hot streak',n=>n+' straight'],
+      ['comeback','Biggest comeback',money],
+      ['best','Biggest win',money],
+      ['foldsCaused','Most folds caused',String],
+      ['emotes','Most emotes',String]
+    ]){
+      const best=data.rows.reduce((n,r)=>Math.max(n,r[key]),0)
+      if(!best || (key==='streak' && best<2))continue
+      const leaders=data.rows.filter(r=>r[key]===best).map(r=>r.name)
+      const tile=node('div',label)
+      tile.append(node('strong',leaders.join(' & ')),node('span',format(best)))
+      cards.append(tile)
+    }
+    $('statsNote').textContent=data.rows.some(r=>r.tracked<r.hands)?
+      'Some older hands have financial results only. Check the action stats count in the CSV.':
+      data.closed?'Final results for everyone. Download before leaving.':
+      'All players · Completed hands only · '+handCount(data.through)
+  }
+  statsButton.onclick=()=>{
+    if(!report)return
+    const tag=report.closed?'final':'hand-'+report.through
+    download(statsRows(report),'wicklow-stats-'+report.opened+'-'+tag+'.csv')
+  }
+  dialog.addEventListener('close',()=>{report=null})
   function open(){
     if(!book)return
-    draw()
     if(!dialog.open)dialog.showModal()
+    report=null
+    draw()
   }
   function update(g){
     const changed=!book || book.opened!==g.ledger.opened
@@ -36,6 +112,14 @@ export function sessionBook(send){
   function handCount(n){return n+(n===1?' hand':' hands')}
   function draw(){
     const {rows,closed,total,holdem,plo,balanced,viewer}=book
+    if(!report || report.opened!==book.opened || report.closed!==closed ||
+       report.through!==holdem+plo || report.rows.length!==rows.length ||
+       report.rows.some((r,i)=>r.total!==rows[i].total)){
+      statsButton.disabled=true
+      $('statsNote').textContent='Updating session stats…'
+      $('tableHighlights').replaceChildren()
+      refreshStats()
+    }
     const host=viewer===0
     const live=current.turn>=0
     const finalizable=!live && balanced
@@ -136,16 +220,7 @@ export function sessionBook(send){
     for(const r of book.rows)r.deposits.forEach((d,i)=>records.push([date(d.time),r.name,d.item || (i?'Rebuy':'Buy-in'),d.amount/100]))
     records.push([],['Hand','Game','Player','Net'])
     for(const h of history)for(const c of h.changes)records.push([h.number,h.mode,book.rows[c.id].name,c.delta/100])
-    const quote=v=>{
-      const escaped=typeof v==='string' && /^\s*[=+@-]/.test(v)?"'"+v:String(v)
-      return '"'+escaped.replaceAll('"','""')+'"'
-    }
-    const data=records.map(row=>row.map(quote).join(',')).join('\r\n')
-    const link=document.createElement('a')
-    link.href=URL.createObjectURL(new Blob(['\uFEFF',data],{type:'text/csv;charset=utf-8'}))
-    link.download='wicklow-'+book.opened+'.csv'
-    link.click()
-    setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+    download(records,'wicklow-'+book.opened+'.csv')
   }
   $('openBook').onclick=open
   $('bookClose').onclick=()=>dialog.close()
@@ -164,5 +239,5 @@ export function sessionBook(send){
       field.select()
     }
   }
-  return {open,update,csv}
+  return {open,update,csv,stats,refreshStats}
 }
