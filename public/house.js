@@ -20,33 +20,53 @@ export const closetDoor=new T.Group(),closetOpen=-.67
 export const closetOpening=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({visible:false}))
 const block=(x,z,w,d)=>solids.push([x-w/2,x+w/2,z-d/2,z+d/2])
 
-const shader=`
+// The light a room gives a surface. Names ending in B are the room next door's.
+const lightFrom=(end='')=>`
+  vec3 roomLight${end}(vec3 n){
+    vec3 toLamp=lamp${end}-vAt,toSky=sky${end}-vAt;
+    float far=length(toLamp),deep=length(toSky);
+    vec3 glowing=ambient${end}*(.88+.12*n.y);
+    glowing+=lampColor${end}*(.3+.7*max(0.,dot(n,toLamp/far)))/(1.+.22*far*far);
+    glowing+=skyColor${end}*(.25+.75*max(0.,dot(n,toSky/deep)))/(1.+.16*deep*deep);
+    // Corners and edges of the room fall into soft shade.
+    vec3 edge=smoothstep(vec3(-.12),vec3(.62),min(vAt-low${end},high${end}-vAt));
+    vec3 shade=mix(vec3(1.),.72+.28*edge,1.-abs(n));
+    return glowing*shade.x*shade.y*shade.z;
+  }`
+const lightNames=['lamp','lampColor','sky','skyColor','ambient','low','high']
+const declare=(end='')=>`uniform vec3 ${lightNames.map(k=>k+end).join()};${lightFrom(end)}\n`
+// Bright spots roll off gently, so white bedding and trim keep their shape.
+const shader=joined=>`
   vec3 n=normalize(gl_FrontFacing?vFacing:-vFacing);
-  vec3 toLamp=lamp-vAt,toSky=sky-vAt;
-  float far=length(toLamp),deep=length(toSky);
-  vec3 glowing=ambient*(.88+.12*n.y);
-  glowing+=lampColor*(.3+.7*max(0.,dot(n,toLamp/far)))/(1.+.22*far*far);
-  glowing+=skyColor*(.25+.75*max(0.,dot(n,toSky/deep)))/(1.+.16*deep*deep);
-  // Corners and edges of the room fall into soft shade.
-  vec3 edge=smoothstep(vec3(-.12),vec3(.62),min(vAt-low,high-vAt));
-  vec3 shade=mix(vec3(1.),.72+.28*edge,1.-abs(n));
-  // Bright spots roll off gently, so white bedding and trim keep their shape.
-  glowing*=shade.x*shade.y*shade.z;
+  vec3 glowing=roomLight(n);
+  ${joined?`// Both rooms count equally at the opening, so the light has no edge there.
+  float away=distance(vAt,clamp(vAt,gapLow,gapHigh));
+  if(away<1.6)glowing=mix(roomLightB(n),glowing,.5+.5*smoothstep(0.,1.6,away));`:''}
   diffuseColor.rgb*=glowing*1.06/(1.+.24*glowing*glowing);`
 // House coordinates turn into the scene's by a half turn and a shift.
 const inScene=([x,y,z])=>new T.Vector3(-x,y,2.8-z)
 function glowMaterial(lights,options){
   const m=new T.MeshBasicMaterial(options)
   m.onBeforeCompile=s=>{
+    const joined=!!lights.gapLow
     Object.assign(s.uniforms,lights)
     s.vertexShader='varying vec3 vAt,vFacing;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
       vAt=(modelMatrix*vec4(transformed,1.)).xyz;
       vFacing=mat3(modelMatrix)*normal;`)
-    s.fragmentShader='varying vec3 vAt,vFacing;uniform vec3 lamp,lampColor,sky,skyColor,ambient,low,high;\n'+
-      s.fragmentShader.replace('#include <alphamap_fragment>','#include <alphamap_fragment>\n'+shader)
+    s.fragmentShader='varying vec3 vAt,vFacing;\n'+declare()+(joined?'uniform vec3 gapLow,gapHigh;\n'+declare('B'):'')+
+      s.fragmentShader.replace('#include <alphamap_fragment>','#include <alphamap_fragment>\n'+shader(joined))
   }
-  m.customProgramCacheKey=()=>'house'
+  m.customProgramCacheKey=()=>lights.gapLow?'house joined':'house'
   return m
+}
+// Two rooms that share a wall and ceiling through a bare opening also share their
+// light near it. The gap is the opening, as [x from, x to, z from, z to].
+function joinLight(a,b,[x0,x1,z0,z1]){
+  const p=inScene([x0,0,z0]),q=inScene([x1,a.high,z1])
+  const gap={gapLow:{value:p.clone().min(q)},gapHigh:{value:p.clone().max(q)}}
+  const borrowed=r=>Object.fromEntries(lightNames.map(k=>[k+'B',r.lights[k]]))
+  const [fromA,fromB]=[borrowed(a),borrowed(b)]
+  Object.assign(a.lights,fromB,gap);Object.assign(b.lights,fromA,gap)
 }
 const linear=(color,power)=>new T.Color(color).multiplyScalar(power)
 
@@ -425,11 +445,12 @@ const landscape=(sky,far,near)=>texture(420,360,(c,w,h)=>{
   grain(c,w,h,16)
 })
 
+// The front hall and the bedroom hallway are one continuous wall and ceiling.
+const hallPaint={wall:0xb4bab8,ceiling:0xdadbd4}
 function frontHall(p){
   const r=new Room(p,'Front hall',[-2.4,-.95,-7.4,-3.63],{
-    wall:0x9fb0a6,ceiling:0xbfc3b6,floor:'gray',lamp:[-1.7,2.1,-5.9],lampPower:.55,ambientPower:.5,sky:[-1.7,1.5,-3.6],skyColor:0xffca94,skyPower:.4,
+    ...hallPaint,floor:'gray',lamp:[-1.7,2.1,-5.9],lampPower:.55,ambientPower:.5,sky:[-1.7,1.5,-3.6],skyColor:0xffca94,skyPower:.4,
     edges:[-3.4,.2,-7.4,-3.3],
-    accent:{w:0x98a5a7,n:0xa0abab},
     holes:{s:[{from:-2.2,to:-1.35,top:2.08,plain:true}],e:[{from:-5.9,to:-4.3,top:2.2,deep:.1}],
       w:[{from:-4.7,to:-3.63,top:2.6,bare:true}]}})
   // A chair rail runs along the short wall by the kitchen.
@@ -603,7 +624,7 @@ function office(p){
 }
 function corridor(p){
   const r=new Room(p,'Bedroom hallway',[-8.2,-2.4,-4.7,-3.63],{
-    wall:0xb4bab8,ceiling:0xdadbd4,floor:'honey',lamp:[-4.6,2.25,-4.15],lampPower:.95,ambientPower:.5,
+    ...hallPaint,floor:'honey',lamp:[-4.6,2.25,-4.15],lampPower:.95,ambientPower:.5,
     edges:[-8.2,-1.2,-4.7,-3.63],
     holes:{e:[{from:-4.7,to:-3.63,top:2.6,bare:true}],
       s:[{from:-4.85,to:-4.11,top:2.03,deep:.14},{from:-7.95,to:-7.2,top:2.03,deep:.14}],
@@ -1053,6 +1074,7 @@ export function kitchenEnd(p,left,{honey,white,steel,walnut,stone,cabinetDoor,pa
 }
 export function buildHouse(p){
   const all=[frontHall,livingRoom,office,corridor,bathroom,blueRoom,redRoom,coralRoom].map(build=>build(p))
+  joinLight(all[0],all[3],[-2.4,-2.4,-4.7,-3.63])
   for(const r of all)r.fuse()
   // Keeps the poker room's key light, which comes from above, out of the kitchen.
   const lid=mesh(p,new T.BoxGeometry(),new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}),-1,2.68,-4.8)
