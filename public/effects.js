@@ -43,7 +43,7 @@ export function roomEffects(){
     watch=which
     caption.hidden=!which
     progress.hidden=true
-    if(which==='kitchen')setCaption('NMatthew','More meat. Still no seasoning.')
+    if(which==='kitchen')setCaption('Matthew','More meat. Still no seasoning.')
     if(which==='cat')setCaption('The Wicklow cat','On patrol')
   }
   function animate(camera,now){

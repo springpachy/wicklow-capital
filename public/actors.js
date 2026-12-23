@@ -16,7 +16,7 @@ export function limb(parent,color,width,end=width){
 
 const V=(...xyz)=>new T.Vector3(...xyz)
 
-// NMatthew has his own proportions. Each arm is a shoulder-elbow-wrist
+// Matthew has his own proportions. Each arm is a shoulder-elbow-wrist
 // chain. The hands follow the cookware and the elbows flare out to flex.
 export function matthew(parent){
   const skin=0xe5a170,hair=0x17151c,ink=0x161925,gold=0xf0ad53
@@ -63,7 +63,7 @@ export function matthew(parent){
     c.fillStyle='#143333';c.fillRect(0,0,768,256)
     c.strokeStyle='#e2ab61';c.lineWidth=8;c.strokeRect(6,6,756,244)
     c.fillStyle='#fff6d9';c.textAlign='center';c.font='italic 900 123px Arial'
-    c.fillText('NMatthew',384,155,708)
+    c.fillText('Matthew',384,155,708)
     c.fillStyle='#f7b55e';c.font='bold 37px Arial';c.fillText('W I C K L O W   ♠   G Y M',384,213)
   })
   box(core,vest,0,1.291,.188,.431,.307,.069,.034)

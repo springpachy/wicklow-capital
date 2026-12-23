@@ -29,8 +29,8 @@ Press **G** or click the sparkle button in the top bar to open **Effects**. Pres
 
 ### Harmless
 
-- **NMatthew** flips steaks beside four unseasoned eggs at the kitchen pass-through. Walk over or choose **Watch** for a close-up. The sizzling and clatter get louder as you enter the kitchen. Adjust **NMatthew’s kitchen** under **Settings → Audio**.
-- **The Wicklow cat** arrives once per session, 45–120 seconds after the first deal or when play next resumes. The nearest connected human at the table gets up to slide the balcony door open. Everyone sees that player’s avatar during the 15-second pause, then the same turn resumes. In practice, choose **Preview** while seated to start the visit immediately. Once play resumes, choose **Follow** to see the cat stop for a look at NMatthew’s steaks and explore the house.
+- **Matthew** flips steaks beside four unseasoned eggs at the kitchen pass-through. Walk over or choose **Watch** for a close-up. The sizzling and clatter get louder as you enter the kitchen. Adjust **Matthew’s kitchen** under **Settings → Audio**.
+- **The Wicklow cat** arrives once per session, 45–120 seconds after the first deal or when play next resumes. The nearest connected human at the table gets up to slide the balcony door open. Everyone sees that player’s avatar during the 15-second pause, then the same turn resumes. In practice, choose **Preview** while seated to start the visit immediately. Once play resumes, choose **Follow** to see the cat stop for a look at Matthew’s steaks and explore the house.
 
 ### Harmful
 

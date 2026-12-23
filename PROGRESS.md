@@ -21,7 +21,7 @@ Updated December 23, 2026
 
 ## Room effects
 
-- Press G for Effects. Under Harmless, watch NMatthew cook at the kitchen pass-through or follow the Wicklow cat around the house. The nearest seated human’s avatar lets the cat in during a shared 15-second pause. Kitchen sounds have their own volume control.
+- Press G for Effects. Under Harmless, watch Matthew cook at the kitchen pass-through or follow the Wicklow cat around the house. The nearest seated human’s avatar lets the cat in during a shared 15-second pause. Kitchen sounds have their own volume control.
 - The Harmful group lets the host add Sathvik, Steven and Aarush Tippa. These optional opponents can change the deal or fund calls with valuables. See [room effects](README.md#room-effects) for the rules.
 
 ## Gameplay
