@@ -2,6 +2,7 @@ import {sessionReport} from './session-stats.js'
 import {presence,dress} from './presence.js'
 import {watchCameras} from './cameras.js'
 import {accounts,configure,findSeatAccount} from './accounts.js'
+import {expired,scheduleCleanup} from './retention.js'
 import {persistence} from './cloud.js'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -132,7 +133,7 @@ async function join(ws,msg) {
       if(ws.readyState!==WebSocket.OPEN)return
       g=rooms.get(msg.room)||restored
     }
-    if (!g) return send(ws,{error:'This table has closed. Ask for a fresh link.'})
+    if (!g || expired(g)) return send(ws,{error:'This table has closed. Ask for a fresh link.'})
     const account=findSeatAccount(g,token,ws.account)
     if(account===null)return send(ws,{login:true,error:'Sign in with the account that owns this seat.'})
     if(account)token=account.token
@@ -233,11 +234,8 @@ wss.on('connection',(ws,req)=>{
       update(g)
       return
     }
-    if(msg.type==='endSession' || msg.type==='mark'){
-      const ok=msg.type==='endSession'
-        ? g.ledger.close(g,actor,msg.bank,msg.mode)
-        : g.ledger.mark(actor,msg.id,msg.value)
-      if(ok)update(g)
+    if(msg.type==='endSession'){
+      if(g.ledger.close(g,actor,msg.bank,msg.mode))update(g)
       else send(ws,{notice:'Ledger update declined. Only the host can close a balanced session between hands.'})
       return
     }
@@ -292,10 +290,15 @@ wss.on('connection',(ws,req)=>{
 })
 setInterval(()=>{
   for (const ws of wss.clients) {
-    if (!ws.alive) ws.terminate()
+    if(expired(ws.game))ws.close(4004,'Room expired')
+    else if (!ws.alive) ws.terminate()
     else { ws.alive=false; ws.ping() }
   }
 },25000).unref()
 server.listen(process.env.PORT || 3000,process.env.HOST || '127.0.0.1',()=>{
   console.log('Wicklow Capital listening on port '+server.address().port)
+  scheduleCleanup({
+    store:config?.store,
+    busy:code=>storage.busy(code) || (rooms.has(code) && !expired(rooms.get(code)))
+  })
 })

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {hydrate,snapshot} from './storage.js'
 import {Game,player} from './game.js'
 
 function pair(){
@@ -61,7 +62,16 @@ test('ledger keeps departed players, separates reused seats, and locks amounts a
   assert.ok(g.ledger.close(g,0,2,'net'))
   assert.equal(g.deal(),false)
   assert.equal(g.ledger.close(g,0,1,'prepaid'),false)
-  assert.equal(g.ledger.mark(1,0,true),false)
-  assert.ok(g.ledger.mark(2,0,true))
-  assert.equal(g.view(0).ledger.rows[0].settled,true)
+  const {bank,mode,rows}=g.view(0).ledger
+  assert.equal(bank,2)
+  assert.equal(mode,'net')
+  assert.ok(rows.every(row=>!('settled' in row)))
+})
+
+test('older snapshots retain balances and discard payment flags',()=>{
+  const data=snapshot(pair())
+  data.ledger.accounts[0].settled=true
+  const restored=hydrate(data)
+  assert.ok(!('settled' in restored.ledger.accounts[0]))
+  assert.equal(restored.view(0).ledger.rows[0].balance,2000)
 })

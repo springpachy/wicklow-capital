@@ -125,7 +125,7 @@ The shuffle reads 32 bytes at a time from the same stream. With 52 cards left, i
 
 ## Download session stats
 
-Open **Ledger → Download stats CSV** while playing or on the final ledger. Every seated player, including guests, can download the same table-wide report. It includes one row per player, separate Hold’em and PLO results, buy-ins, rebuys, and the [play stats](ACCOUNTS.md#what-gets-counted). The existing **Export CSV** still provides the banker’s transfer checklist and hand-by-hand changes.
+Open **Ledger → Download stats CSV** while playing or on the final ledger. Every seated player, including guests, can download the same table-wide report. It includes one row per player, separate Hold’em and PLO results, buy-ins, rebuys, and the [play stats](ACCOUNTS.md#what-gets-counted). **Export CSV** provides the payout summary and hand-by-hand changes.
 
 - The report counts completed hands only. The live balance excludes outstanding bets from the calculation and reflects the last settled balance plus any new funding. An active hand’s result appears once it ends.
 - A hot streak counts consecutive profitable hands. The biggest comeback measures the largest gain from a negative session low. Rebuys never count as a gain.
@@ -133,7 +133,7 @@ Open **Ledger → Download stats CSV** while playing or on the final ledger. Eve
 - Showdown matchups compare each pair of live players once per shared board regardless of side pots. W-L-T is from the row player’s perspective. A PLO split can give both players a win. Tied leaders share credit. Favorite emotes include accepted reactions only.
 - Session stats include hands against NPCs, which are excluded from lifetime stats. A blank rate means no opportunity or no data. Earlier rooms may have partial action coverage.
 
-Download before leaving the final ledger. The report is generated on demand. The additional counters travel with an open room for reconnects and are omitted from closed-room saves. After that room unloads, its saved ledger can still supply financial results, but detailed session-only counters are gone. Career results and ledger retention are unchanged.
+Download before leaving the final ledger. The report is generated on demand. The additional counters travel with an open room for reconnects and are omitted from closed-room saves. After that room unloads, its saved ledger can still supply financial results, but detailed session-only counters are gone. Signed-in players keep their career results after the room expires.
 
 ## Settle a session
 
@@ -142,14 +142,15 @@ Open **Ledger** in the top bar at any time. Each player's net combines completed
 1. Finish the hand. The host chooses the banker and the settlement method. If the bank already collected the buy-ins, use **Buy-ins collected upfront** to return each player's full remaining stack. Otherwise choose **Settle net at the end** to collect losses and pay winnings.
 2. Check the preview. A $20 buy-in and $27 final stack mean a $27 cash-out with prepaid buy-ins or a $7 payment under net settlement.
 3. Choose **End session** and confirm to lock the game and the amounts. The game blocks closing while a hand is active or if the totals disagree.
-4. The host or banker can check payments off as they happen. **Copy payouts** gives a list with directions and amounts. **Export CSV** includes the player summary, individual buy-ins and rebuys, and each completed hand's net changes. The game records payments manually and does not transfer funds.
+4. **Copy payouts** lists who pays whom and how much. Handle payments outside the game. **Export CSV** includes the player summary, individual buy-ins and rebuys, and each completed hand's net changes.
 
 Private tables save to the server's ignored `.sessions/` directory and, when configured, to Supabase. Keep these snapshots private because they include seat credentials and the current deal. The browser remembers the last private seat for each room. Practice games reset when reloaded.
 
 ## Leaving and closing a room
 
 - **Taking a break.** Keep the invite link. When the last player disconnects, the server saves the room and removes it from memory after 60 seconds. The link can reopen the room while the local or cloud snapshot exists.
-- **Finishing for the night.** The host selects **Ledger → End session** between hands and confirms. This locks play and new joins. Returning players can still see the final ledger while the file exists.
+- **Finishing for the night.** Select **Pause** between hands to stop automatic dealing. The host selects **Ledger → End session** and confirms. This locks play and new joins. Returning players can reopen the saved ledger for 30 days after closing. Viewing it does not extend the deadline.
+- **Cleanup.** The server checks for expired snapshots in Supabase and `.sessions/` on startup and at midnight UTC. Open rooms stay available even if everyone disconnects. Cleanup preserves player profiles and career results.
 - **Saving the results.** Choose **Export CSV** before leaving. Render sleeps automatically after 15 minutes without incoming traffic. You don't need to suspend it manually. The [free service](https://render.com/docs/free) loses local files when it sleeps, restarts or redeploys. Synced Supabase snapshots survive. Avoid deploying during a game.
 
 ## House rules

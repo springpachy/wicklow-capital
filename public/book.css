@@ -21,10 +21,8 @@
 #book summary{padding:14px 0;cursor:pointer;color:var(--gold);font-size:14px}
 #setup label{flex:1;min-width:0;margin:6px 0;font-size:13px;color:#d9d2ce}
 #setup select{display:block;width:100%;font:inherit;margin-top:6px;padding:10px 6px;border:1px solid #ffffff42;border-radius:8px;background:#25222a;color:white}
-#entries div,#payments label{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;font-size:14px;border-bottom:1px solid #ffffff13}
-#book input[type=checkbox]{width:18px;height:18px;accent-color:#68c394;margin:0}
+#entries div,#payments div{display:flex;align-items:center;gap:10px;margin:0;padding:9px 0;font-size:14px;border-bottom:1px solid #ffffff13}
 #book b{margin-left:auto}
-#payments .done{opacity:.6;text-decoration:line-through}
 #confirmEnd{padding:14px;margin-top:12px;background:#302838;border-radius:12px}
 #book button{padding:0 10px;font-size:14px}
 #book #bookClose{font-size:24px}
@@ -73,5 +71,5 @@
   #book td:nth-child(2),#book td:nth-child(5){text-align:left}
   #book td:nth-child(3){text-align:center}
   #book td:last-child{grid-column:3}
-  #entries div,#payments label{font-size:13px;overflow-wrap:anywhere}
+  #entries div,#payments div{font-size:13px;overflow-wrap:anywhere}
 }

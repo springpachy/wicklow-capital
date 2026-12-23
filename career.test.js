@@ -115,6 +115,7 @@ test('SQL migration enforces privacy, atomic snapshots, deduplication and friend
   await assert.rejects(commit(3,[{...g.pendingResults[0],user_id:randomUUID(),hand_no:9}]))
   assert.equal((await db.query('select revision from wicklow_rooms')).rows[0].revision,2)
   await commit(4,[{...g.pendingResults[0],user_id:carol,session_id:randomUUID()}])
+  assert.equal((await db.query('delete from wicklow_rooms where code=$1 returning code',[g.code])).rows.length,1)
   const {sessions,board}=(await db.query('select wicklow_career($1) as data',[alice])).rows[0].data
   assert.equal(sessions.length,1)
   assert.equal(sessions[0].net,-10)

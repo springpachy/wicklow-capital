@@ -22,7 +22,7 @@ export function csvText(records){
 
 export function statsRows({opened,closed,through,rows}){
   const header=['Player','Type','Hands','Net ($)','Hold’em net ($)','PLO net ($)','First buy-in ($)',
-    'Rebuys','Total in ($)','Settled balance ($)','Hold’em hands','PLO hands','Hold’em BB/100',
+    'Rebuys','Total in ($)','Balance after completed hands ($)','Hold’em hands','PLO hands','Hold’em BB/100',
     'Profitable hands','Longest win streak','Biggest hand win ($)','Biggest hand loss ($)','Biggest comeback ($)',
     'Hands with action stats','Uncontested wins','Folds','VPIP','PFR','3-bet','Postflop aggression',
     'Showdowns','Showdown cashes','Showdown win rate','PLO scoops','Folds caused',
@@ -133,9 +133,9 @@ export function sessionBook(send){
     }
     const note=$('bookNotice')
     note.className=balanced && current.saved?'positive':'negative'
-    note.textContent=!balanced?'Totals differ. Settlement is blocked.':
+    note.textContent=!balanced?'Totals differ. Closing is blocked.':
       live?'Balanced · '+money(current.pot)+' in play. Net includes completed hands only.':
-      closed?'Balanced · Closed '+date(closed):'Balanced · Stacks match all buy-ins.'
+      closed?'Balanced · Closed '+date(closed)+(current.room?' · Ledger expires after 30 days.':''):'Balanced · Stacks match all buy-ins.'
     if(!current.saved)note.textContent+=' Local save failed. Export a CSV now.'
     $('stackTitle').textContent=closed?'Cash-out':'Stack'
     $('accounts').replaceChildren()
@@ -171,50 +171,37 @@ export function sessionBook(send){
     if(finalizable)payments()
   }
   function payments(){
-    const {rows,viewer,closed}=book
+    const {rows,closed}=book
     const banker=rows[+bank.value]
     const prepaid=method.value==='prepaid'
-    $('payoutTitle').textContent=closed?'Settlement checklist':'Settlement preview'
+    $('payoutTitle').textContent=closed?'Payout summary':'Payout preview'
     $('payments').replaceChildren()
     const own=prepaid?banker.balance:banker.net
     const ownNote=prepaid?'keeps '+money(own):own<0?'contributes '+money(-own):'keeps '+money(own)
     const note='Banker · '+banker.name+' '+ownNote+'. '+(prepaid?'Buy-ins collected upfront.':'Only net gains and losses change hands.')
     lines=['Wicklow Capital · '+date(book.opened),note]
-    let remaining=0
     for(const row of rows){
       if(row===banker)continue
       const n=prepaid?row.balance:row.net
       if(!n)continue
       const who=row.name+(row.npc?' (NPC · play credit)':'')
       const direction=n>0?banker.name+' → '+who:who+' → '+banker.name
-      const label=node('label',direction,row.settled?'done':'')
-      label.append(node('b',money(Math.abs(n))))
-      if(closed){
-        const mark=document.createElement('input')
-        mark.type='checkbox'
-        mark.checked=row.settled
-        mark.disabled=viewer!==0 && viewer!==banker.id
-        mark.onchange=()=>{
-          mark.disabled=true
-          send('mark',{id:row.id,value:mark.checked})
-        }
-        label.prepend(mark)
-      }
-      if(!row.settled)remaining++
-      lines.push((row.settled?'[Paid] ':'[Due] ')+direction+' '+money(Math.abs(n)))
-      $('payments').append(label)
+      const line=node('div',direction)
+      line.append(node('b',money(Math.abs(n))))
+      lines.push(direction+' '+money(Math.abs(n)))
+      $('payments').append(line)
     }
-    $('bankNote').textContent=note+(closed?' '+(remaining?remaining+' remaining.':'All settled.'):'')
+    $('bankNote').textContent=note
   }
   function csv(history){
     const records=[['Wicklow Capital',date(book.opened),book.closed?'Final':'Live'],
-      ['Player','Total in','Holdem net','PLO net','Stack','In play','Net','Banker','Settlement','Transfer','Amount','Status']]
+      ['Player','Total in','Holdem net','PLO net','Stack','In play','Net','Banker','Settlement','Transfer','Amount']]
     for(const r of book.rows){
       const n=book.mode==='prepaid'?r.balance:r.net
-      const due=book.closed && r.id!==book.bank && n
+      const transfer=book.closed && r.id!==book.bank && n
       records.push([r.name,r.total/100,r.holdem/100,r.plo/100,r.stack/100,r.committed/100,r.net/100,
         book.closed?book.rows[book.bank].name:'',book.closed?book.mode:'',
-        due?(n>0?'From bank':'To bank'):'',due?Math.abs(n)/100:'',due?(r.settled?'Paid':'Due'):''])
+        transfer?(n>0?'From bank':'To bank'):'',transfer?Math.abs(n)/100:''])
     }
     records.push([],['Time','Player','Entry','Amount'])
     for(const r of book.rows)r.deposits.forEach((d,i)=>records.push([date(d.time),r.name,d.item || (i?'Rebuy':'Buy-in'),d.amount/100]))

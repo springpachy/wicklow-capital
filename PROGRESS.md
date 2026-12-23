@@ -12,6 +12,7 @@ Updated December 23, 2026
 
 ## Session reports
 
+- Private room snapshots expire 30 days after the host closes a session. Cleanup runs at startup and midnight UTC for local files and Supabase. Open rooms, profiles and career history stay intact.
 - The ledger has a running table-wide CSV and session highlights for all players. The report covers streaks, comebacks, fold matchups, board-by-board rivals and favorite emotes. Closed snapshots omit these extra counters.
 - Verified mid-hand and final downloads with two browser sessions, including identical final files for the host and a guest.
 
@@ -50,7 +51,7 @@ Updated December 23, 2026
 ## Session ledger
 
 - One account per player records deposits, rebuys, Hold’em and PLO results, stack, amount committed and net across the session. A vacated seat can be reused without losing the previous player's results.
-- The host chooses the banker and whether to return full prepaid stacks or settle only net changes. Closing requires matching totals and no hand in progress. The checklist tracks who pays whom, how much and which transfers are done.
+- The host chooses the banker and whether to return full prepaid stacks or settle only net changes. Closing requires matching totals and no hand in progress. The read-only payout summary lists directions and amounts. Payments happen outside the game.
 - Copy the list or export the summary, buy-in history and hand results to CSV. The game does not move money.
 - Private sessions save locally outside the web root. Practice is temporary. Session files, photos, videos, browser previews and installed dependencies are excluded from Git.
 
@@ -58,14 +59,14 @@ Updated December 23, 2026
 
 - Deployed the Node web service with [render.yaml](render.yaml). The website and multiplayer WebSocket connections share the same HTTPS address.
 - Verified the deployed client, table and ledger files against the local build. Two browser sessions joined a private table using an invite, posted different buy-ins and played Hold’em and a ZYN bomb pot. The shared ledger balanced at $16.05.
-- Verified paid status, CSV export and seat recovery after closing and reopening a browser tab. These checks used simulated players.
+- Verified CSV export and seat recovery after closing and reopening a browser tab. These checks used simulated players.
 
 ## Local verification
 
 - The Node suite covers accounts, database behavior, Rust hand rankings and odds, shared avatars, emotes and movement, shuffling, pause timing, NPCs, payouts and ledger reconciliation.
 - Checked the Effects menu, kitchen audio and mute, cat entrance, follow camera, watch and car in Edge. Two local WebSocket clients shared a timed pause across a reconnect and continued the same turn.
 - Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
-- Checked settlement preview, a separate banker, shared paid status, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session and the saved payment status from disk.
+- Checked settlement preview, a separate banker, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session from disk.
 
 ## Remaining work
 
