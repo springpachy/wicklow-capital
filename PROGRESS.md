@@ -48,7 +48,7 @@ Updated December 23, 2026
 
 ## Local verification
 
-- All 49 Node tests passed, covering Rust hand rankings and odds, shared avatars, emotes and movement, shuffling, pause timing, NPCs, payouts and ledger reconciliation.
+- All 50 Node tests passed, covering Rust hand rankings and odds, shared avatars, emotes and movement, shuffling, pause timing, NPCs, payouts and ledger reconciliation.
 - Checked the Effects menu, kitchen audio and mute, cat entrance, follow camera, watch and car in Edge. Two local WebSocket clients shared a timed pause across a reconnect and continued the same turn.
 - Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
 - Checked settlement preview, a separate banker, shared paid status, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session and the saved payment status from disk.

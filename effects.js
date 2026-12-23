@@ -18,7 +18,7 @@ export function pauseLeft(game,now=Date.now()){
 // One visit per room. Only the server chooses the time and the door opener.
 // Keep the deadline across updates, disconnects and disk restores.
 export function checkVisit(game,now=Date.now(),preview=false){
-  if(game.cat || game.ledger.closed || (!preview && !game.playing))return
+  if(game.cat || game.catOff || game.ledger.closed || (!preview && !game.playing))return
   const seat=nearestPlayer(game.players)
   if(seat<0)return
   game.catDue ??= now+45000+Math.floor(Math.random()*75000)
@@ -26,6 +26,14 @@ export function checkVisit(game,now=Date.now(),preview=false){
     game.cat={started:now,seat,name:game.players[seat].name}
     delete game.catDue
   }
+}
+
+// One setting for the whole table. Turning it back on draws a new arrival time.
+export function setCutscene(game,on){
+  if(typeof on!=='boolean' || on===!game.catOff)return false
+  game.catOff=!on
+  delete game.catDue
+  return true
 }
 
 // Measure deadlines in table time. During the doorway scene the clock stays
