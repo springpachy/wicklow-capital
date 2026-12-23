@@ -78,7 +78,9 @@ export function pokerUI({send,draw,freeMouse,getState,focus}){
   }
   let cooling=false
   $('react').onclick=()=>open(emoji)
-  reactions.forEach(([icon,name],id)=>{
+  reactions.forEach((reaction,id)=>{
+    if(!reaction)return
+    const [icon,name]=reaction
     const b=document.createElement('button')
     const glyph=document.createElement('span')
     glyph.textContent=icon
@@ -110,6 +112,7 @@ export function pokerUI({send,draw,freeMouse,getState,focus}){
     }
     if(msg.type==='pose')player.pose=msg.pose
     if(msg.type==='emote'){
+      if(!reactions[msg.id])return
       const who=msg.seat===state.you?'You':player.name
       $('reactionNote').textContent=who+'  '+reactions[msg.id].join('  ')
       clearTimeout(stop)

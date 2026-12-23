@@ -7,7 +7,7 @@ export const gear=['None','Specs','Shades','Cap','Beanie']
 export const fits=['Varsity','Sweater','Tracksuit']
 export const reactions=[
   ['👋','Hey'],['👏','Nice hand'],['😂','LOL'],['♥','Love it'],['🤔','Thinking'],['😎','Cool'],
-  ['🃏','folding material'],['🤐','n** material'],
+  ['🃏','folding material'],null, // Keep retired ID 7 unavailable to older clients.
   ['🙅','fade dat'],['💸','shit whats 5 dollars'],
   ['🙌','liquidated'],['🏆','Thasshowedoit']
 ]
