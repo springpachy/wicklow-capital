@@ -99,7 +99,7 @@ function tableFocus(on){
   setFov()
   draw()
 }
-const poker=pokerUI({send,draw,freeMouse,getState:()=>state,focus:()=>tableFocus(!closeView)})
+const poker=pokerUI({send,draw,freeMouse,takeMouse,getState:()=>state,focus:()=>tableFocus(!closeView)})
 let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
 // Roaming is walking around the house, with the seat at the table kept. Touring
 // is the same before joining, so there is no seat yet.

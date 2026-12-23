@@ -11,7 +11,7 @@ function loadLook(){
 }
 export let look=loadLook()
 
-export function pokerUI({send,draw,freeMouse,getState,focus}){
+export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   const people=cast(draw)
   const editor=$('wardrobe'),emoji=$('reactions'),stats=$('estimate')
   let preview,draft
@@ -78,6 +78,8 @@ export function pokerUI({send,draw,freeMouse,getState,focus}){
   }
   let cooling=false
   $('react').onclick=()=>open(emoji)
+  // Whether an emote was picked or not, the mouse goes back to what it was doing.
+  emoji.addEventListener('close',()=>takeMouse())
   reactions.forEach((reaction,id)=>{
     if(!reaction)return
     const [icon,name]=reaction
