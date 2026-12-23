@@ -1,17 +1,18 @@
 import * as T from 'three'
 import {scene,group,box,ball,cyl,texture} from './model.js'
 import {join} from './sight.js'
-import {seats,tableOrigin,visitDuration} from './layout.js'
+import {seats,tableOrigin,visitDuration,avatarSize,standingHip} from './layout.js'
 import {tones,colors,hairColors,defaultLook} from './social.js'
 
 const ink=0x211e2a, cream=0xffefd2, denim=0x313852
 const pi=Math.PI
 // Use the same hip position and facing for the chair and the start of door duty.
+// The hips sit just far enough forward and high for the hands to rest on the felt.
 export function seatPose(i){
   const [x,z]=seats[i],dx=x-Math.max(-.553,Math.min(.553,x))
   const direction=Math.atan2(dx,z)
-  return {location:new T.Vector3(tableOrigin[0]+x+.266*Math.sin(direction),.594,
-    tableOrigin[1]+z+.266*Math.cos(direction)),direction:direction+pi}
+  return {location:new T.Vector3(tableOrigin[0]+x+.231*Math.sin(direction),.606,
+    tableOrigin[1]+z+.231*Math.cos(direction)),direction:direction+pi}
 }
 // Local +Z faces forward. The hip is the pivot for both poses.
 function figure(parent,look){
@@ -138,10 +139,11 @@ function figure(parent,look){
       arm.rotation.set(-side*step*.75-.94*seated,0,side*.08)
       elbow.rotation.set(-.22-.46*seated,0,-side*.23*seated)
       if(reach && side===-1){
-        // At full reach the palm is 42 cm forward, 26.5 cm below the shoulder.
-        arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.592,reach)
+        // At full reach the palm is 42 cm forward and 17.5 cm below the shoulder
+        // at avatarSize, which puts it on the balcony door's handle.
+        arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.729,reach)
         arm.rotation.z*=1-reach
-        elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-.809,reach)
+        elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-.873,reach)
       }
       if(emote===0 && side===-1){
         arm.rotation.z=side*1.88
@@ -227,8 +229,9 @@ function label(text){
     c.fillText(text,256,65,455)
   })
   const sprite=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false}))
-  sprite.scale.set(.64,.16,1)
-  sprite.position.y=1.13
+  // Keep the text its full size, just above the tallest hat.
+  sprite.scale.set(.64/avatarSize,.16/avatarSize,1)
+  sprite.position.y=1.05+.08/avatarSize
   return sprite
 }
 function removeLabel(o){
@@ -261,6 +264,7 @@ export function cast(draw){
       if(a?.key!==key){
         remove(i)
         const model=figure(scene,look)
+        model.root.scale.setScalar(avatarSize)
         const nameplate=label(p.name)
         model.root.add(nameplate)
         a={model,nameplate,key,phase:0,stride:0}
@@ -300,7 +304,7 @@ export function cast(draw){
       }
       const target=a.target
       if(a.away && !target){root.visible=false;continue}
-      const dest=a.away?new T.Vector3(-target.x,.895,2.8-target.z):a.location
+      const dest=a.away?new T.Vector3(-target.x,standingHip,2.8-target.z):a.location
       const yaw=a.away?target.yaw+pi:a.direction
       const delta=dest.distanceTo(root.position)
       const turn=Math.atan2(Math.sin(yaw-root.rotation.y),Math.cos(yaw-root.rotation.y))

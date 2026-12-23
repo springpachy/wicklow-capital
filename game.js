@@ -1,3 +1,4 @@
+import {beginHand,noteAction,completeHand} from './career.js'
 import {Ledger} from './ledger.js'
 import {shuffle} from './shuffle.js'
 import {pay,options,distribute,evaluate,bestFive,callsAnything} from './rules.js'
@@ -195,6 +196,7 @@ export class Game {
       p.dealt=(p.dealt||0)+1
       if(p.dealt%EARN_HANDS===0)p.extensions=Math.min(EXTENSIONS,p.extensions+1)
     }
+    this.tracking=beginHand(this)
     const lucky=this.active.find(p=>p.npc==='sathvik')
     if(lucky)luckyDraw(this,lucky)
     const aarush=this.active.find(p=>p.npc==='aarush')
@@ -235,6 +237,8 @@ export class Game {
   act(i,type,to) {
     if(i<0 || this.turn!==i)return false
     const p = this.players[i]
+    const before=p.stack
+    const couldRaise=this.tracking?.raises===1 && this.street==='Pre-flop' && this.options(i).raise
     if (type==='fold') {
       p.folded = true
       p.action = 'Fold'
@@ -250,6 +254,7 @@ export class Game {
       this.price = to
       pay(p,raise.charge)
     } else return false
+    noteAction(this,p,type,before-p.stack,couldRaise)
     p.actedAt = this.price
     this.advance(i)
     return true
@@ -316,6 +321,7 @@ export class Game {
     if(showdown)this.winning=awards.map((row,b)=>[...new Set(row.filter(({rank})=>rank===row[0].rank)
       .flatMap(({p})=>bestFive(p.cards,b?this.second:this.board)))])
     this.ledger.record(this)
+    completeHand(this,awards,showdown)
     if(this.zyn===this.dealer)this.zyn=this.next(this.zyn,p=>p.online && p.cards.length,-1)
   }
 

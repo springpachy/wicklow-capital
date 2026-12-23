@@ -1,4 +1,5 @@
-import {pokerUI,look as outfit} from './poker.js'
+import {pokerUI,look as outfit,setProfile} from './poker.js'
+import {careerPanel} from './career.js'
 import {sessionBook} from './book.js'
 import {chips,BUY_IN,money,validAmount} from './stakes.js'
 import * as T from 'three'
@@ -106,7 +107,13 @@ let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=fals
 // is the same before joining, so there is no seat yet.
 let roaming=false, touring=false, seatZoom=1, stepped=0, place3d, awayUntil=0, clockUntil=0
 let room=location.hash.slice(1), name=localStorage.getItem('nickname')||''
+// Pasting a room link into an existing game tab changes only the fragment.
+addEventListener('hashchange',()=>{
+  const code=location.hash.slice(1)
+  if(code!==room && /^[a-f0-9]{24}$/.test(code))location.reload()
+})
 const ledger=sessionBook(send)
+const career=careerPanel({freeMouse,takeMouse,halt})
 const seatKey=code=>'wicklow-seat-'+code
 let token=sessionStorage.getItem(seatKey(room)) || Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
 let buyIn=BUY_IN
@@ -130,10 +137,12 @@ function el(tag,text,cls){
 }
 function place(e,x,y,z){
   const v=new T.Vector3(x,y,z).add(tableArea.position).project(camera)
-  e.hidden=Math.abs(v.x)>1.15 || Math.abs(v.y)>.96 || v.z>1
+  // Something just past the side keeps its label, held at the edge of the screen.
+  e.hidden=Math.abs(v.x)>1.4 || Math.abs(v.y)>.96 || v.z>1
   const pad=e.offsetWidth/2+6
   e.style.left=Math.max(pad,Math.min(innerWidth-pad,(v.x+1)*innerWidth/2))+'px'
-  e.style.top=(1-v.y)*50+'%'
+  // Stay above the player's own name and stack along the bottom.
+  e.style.top=`min(${(1-v.y)*50}%,100% - 108px)`
 }
 // In table view the players sit outside the picture, so their labels keep to its edge.
 function placeClose(e,x,z){
@@ -268,10 +277,13 @@ function render(){
     camera.position.set(narrow?1.94:1.44,2.38,narrow?-1.88:-1.18)
     camera.rotation.set(-.534+pitch,(narrow?2.31:2.46)+yaw,0,'YXZ')
   }else{
+    // Leaning in over the rail. The ends of the table are farther from its middle.
     const end=Math.sin(a)**4
-    const distance=(narrow?1.49:1.52)+end*.22
-    camera.position.set(Math.sin(a)*distance,narrow?1.75:1.725,Math.cos(a)*distance).add(tableArea.position)
-    camera.rotation.set(-(narrow?.604:.468)-end*.108+pitch,a+yaw,0,'YXZ')
+    const distance=narrow?1.22+end*.36:1.1+end*.45
+    // A narrower field of view looks down more, to keep the player's own cards in it.
+    const down=(narrow?.7:.63)+Math.max(0,72-baseFov())*.004
+    camera.position.set(Math.sin(a)*distance,narrow?1.67:1.62,Math.cos(a)*distance).add(tableArea.position)
+    camera.rotation.set(pitch-down,a+yaw,0,'YXZ')
   }
   const now=performance.now()
   const opened=slider.position.x
@@ -1409,6 +1421,7 @@ function modal(title,desc,primary,submit,opts={}){
   $('primary').textContent=primary
   $('link').hidden=!opts.share
   $('link').value=location.href
+  career.prompt(opts.name || opts.login)
   $('nameRow').hidden=!opts.name
   $('name').required=!!opts.name
   $('name').value=name
@@ -1543,6 +1556,8 @@ function connect(){
   }
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)
+    if(g.sessionStats){ledger.stats(g.sessionStats);return}
+    if(g.type==='emote')ledger.refreshStats()
     if(['look','pose','emote'].includes(g.type)){poker.message(g);return}
     if(g.history){ledger.csv(g.history);return}
     if(g.notice){
@@ -1551,7 +1566,7 @@ function connect(){
       return
     }
     if(g.error){
-      modal('Table unavailable',g.error,'Play practice',practice)
+      modal('Table unavailable',g.error,'Play practice',practice,{login:g.login})
       return
     }
     const created=!room && !!g.room
@@ -1562,6 +1577,11 @@ function connect(){
     if(created)invite()
   }
   socket.onclose=e=>{
+    if(e.code===4002 || e.code===4003){
+      $('toast').textContent=e.code===4002?'Signed out. Reload to sign in again.':'Open the configured game address.'
+      $('actions').replaceChildren()
+      return
+    }
     if(e.code===4001){
       $('toast').textContent='Your seat is open in another tab.'
       $('actions').replaceChildren()
@@ -1641,4 +1661,10 @@ function showEffects(g){
     $('opponents').append(row)
   }
 }
-connect()
+career.init().then(profile=>{
+  if(profile){
+    name=profile.nickname||name
+    setProfile(profile)
+  }
+  connect()
+})

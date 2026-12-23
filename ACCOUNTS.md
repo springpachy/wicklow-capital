@@ -1,0 +1,30 @@
+# Player accounts and career stats
+
+Open **Career** in the game header. Guests can keep playing without a Google account. A signed-in player can use the same invite link on another device to recover their seat, stack and avatar. Joining again as the same account replaces the old connection. The private table name is remembered for future games. Sign in before dealing the first hand you want to count.
+
+## Set up Supabase
+
+1. Create a dedicated project. Open its SQL editor and run [the migration](supabase/migrations/202612230001_career.sql) once. It creates three tables and two functions. The app uses a server-only secret key. Anonymous and authenticated browser clients have no direct access to the tables or functions.
+2. In **Authentication → URL Configuration**, allow the exact redirect `http://127.0.0.1:3000/auth/callback` and your production equivalent, for example `https://wicklow-capital.onrender.com/auth/callback`. Set Site URL to the canonical game origin.
+3. In **Authentication → Providers → Google**, copy the Supabase callback address. In [Google Auth Platform](https://console.cloud.google.com/auth/clients) create a web application client. Use the Supabase callback `https://<project-ref>.supabase.co/auth/v1/callback` as the Google authorized redirect URI. Allow the intended users if the Google application is in Testing. Enable Google in Supabase, enter the Google client ID and client secret there and save. See the [provider guide](https://supabase.com/docs/guides/auth/social-login/auth-google).
+4. Copy [.env.example](.env.example) to `.env` if the file does not exist. Set `SUPABASE_URL` to the project URL, `SUPABASE_PUBLISHABLE_KEY` to the full publishable key and `SUPABASE_SECRET_KEY` to the server secret from [API Keys](https://supabase.com/docs/guides/api/api-keys). Keep the secret out of Git, browser code and logs. Use `APP_ORIGIN=http://127.0.0.1:3000` locally. Use the exact hostname, protocol and port without a trailing slash.
+5. Run `npm ci` and `npm start` on Node 22.9 or newer. Open [the local app](http://127.0.0.1:3000) and choose **Career → Sign in with Google**. For guest-only play, leave all three Supabase values unset.
+6. For Render, set the same three Supabase variables in the web service environment and set `APP_ORIGIN` to the public HTTPS origin. Use one server instance per environment. Use separate projects for development and production if real games are running. Avoid redeploying during a hand.
+
+## What gets counted
+
+- Each private room is a session. A signed-in player's results start with their next deal. A guest can play against a signed-in player, but the guest has no career entry. Practice and any hand dealt to a bot or NPC are excluded. Joining a table mid-hand, rebuying and marking someone paid never count as wins or losses.
+- Net uses the server's per-hand stack change in integer cents of play money. The chart shows cumulative net by session, including completed hands in open rooms. Point to a session or use the arrow keys on the chart. The ledger remains the source for settlement. Its totals can differ if the room includes untracked hands.
+- Hold’em VPIP and PFR divide voluntary preflop entries and preflop raises by Hold’em hands. The 3-bet rate divides re-raises by opportunities to re-raise after exactly one preflop raise. BB/100 uses the 20¢ big blind. Aggression is postflop bets and raises divided by calls across both games.
+- Showdown wins include any share won, including a tie or side pot. PLO scoops require winning both boards outright at showdown. Heads-up results use the sign of net change when exactly two players were dealt in.
+- Friends are signed-in accounts you have shared a qualifying hand with. They can see your poker name, all-time net and hand count. Only your own session history and detailed stats appear on your screen. Names are display labels and may repeat across tables.
+
+## Storage and recovery
+
+The Node server owns Google sign-in through Supabase Auth with PKCE. A browser receives an opaque HttpOnly session cookie. Sessions end on sign-out, a server restart or after 12 hours. Sign in again and use the same invite to resume an account seat. Keep guest seat tokens and invite links private.
+
+The database holds one profile per account, a private snapshot per room and per-player results keyed by account, session and hand. Only snapshots contain the deal and seat credentials. They are sensitive and remain in the project until removed. Local backups in `.sessions/` are also private. A signed-in player's Google email is never placed on the table or leaderboard.
+
+The server saves the snapshot and new results together in a database transaction. Repeated submissions are deduplicated. Changes during a write are queued for the next snapshot. A failed write retries after ten seconds. If the host loses its local disk before a pending write succeeds, the last unsynced actions can be lost. Check the save warning and export the session ledger before a restart. Existing local games have no retroactive account history.
+
+Run `npm test` for account and game tests, including migration and privilege checks in a disposable PostgreSQL database using PGlite. To check a live project, use separate browser profiles and two Google accounts. Play a heads-up hand, compare the two nets, reload both career screens, then try a practice hand and confirm the totals remain the same.

@@ -1,3 +1,4 @@
+import {noteEmote} from './session-stats.js'
 import {defaultLook,validLook,reactions} from './public/social.js'
 
 // Presence is transient. Movement and emotes never call update(), save a
@@ -28,6 +29,7 @@ export function presence(ws,msg,send){
     case 'emote':
       if(!p.away && Number.isInteger(msg.id) && reactions[msg.id] && !(now<ws.nextEmote)){
         ws.nextEmote=now+1200
+        noteEmote(g,p.id,msg.id)
         emit({id:msg.id})
       }
       return true

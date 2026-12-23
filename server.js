@@ -1,6 +1,8 @@
+import {sessionReport} from './session-stats.js'
 import {presence,dress} from './presence.js'
 import {watchCameras} from './cameras.js'
-import {save,restore} from './storage.js'
+import {accounts,configure,findSeatAccount} from './accounts.js'
+import {persistence} from './cloud.js'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {randomBytes} from 'node:crypto'
@@ -10,7 +12,8 @@ import {checkVisit,setCutscene,pauseLeft,turnClock,clearTurnClock,extend} from '
 
 import {BUY_IN, validAmount} from './public/stakes.js'
 
-const files = new Map(['avatars.js','social.js','pack.js','poker.wasm','poker.css','poker.js','odds-worker.js',
+const config=configure()
+const files = new Map(['career.js','career.css','avatars.js','social.js','pack.js','poker.wasm','poker.css','poker.js','odds-worker.js',
   'stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','table.js','model.js',
   'house.js','walk.js','sight.js','decor.js','layout.js','effects.js','cat.js','patrol.js','kitchen.js','actors.js'].map(f=>['/'+f,'public/'+f]))
 for (const f of ['three.module.js','three.core.js']) files.set('/'+f,'node_modules/three/build/'+f)
@@ -20,6 +23,7 @@ for (const f of ['dm-sans','cormorant-garamond']) {
 }
 const server = http.createServer(async (req,res)=>{
   const path = req.url.split('?')[0]
+  if(path.startsWith('/auth/') || path.startsWith('/api/'))return auth.route(req,res)
   const file = files.get(path==='/'?'/index.html':path)
   if (!file) return res.writeHead(404).end()
   try {
@@ -32,6 +36,12 @@ const server = http.createServer(async (req,res)=>{
 
 const rooms = new Map()
 const wss = new WebSocketServer({server,maxPayload:1024})
+const storage=persistence(config?.store,(game,notice)=>{
+  for(const p of game.players)if(p?.socket)send(p.socket,{notice})
+})
+const auth=accounts(config,session=>{
+  for(const ws of wss.clients)if(ws.account===session)ws.close(4002,'Sign in again')
+},storage.ready)
 watchCameras(wss)
 function send(ws,data) {
   if (ws?.readyState===WebSocket.OPEN) ws.send(JSON.stringify(data))
@@ -44,7 +54,7 @@ function update(g) {
   checkVisit(g,now)
   const remaining=pauseLeft(g,now)
   const delay=turnClock(g,now)
-  const saved=g.code?save(g):true
+  const saved=g.code?storage.save(g):true
   // Everyone at a private table sees how long a player has left, or when the next hand starts.
   const clock=g.code && delay!==undefined && !g.pending && !g.players[g.turn]?.bot?delay+remaining:undefined
   g.players.forEach((p,i)=>{
@@ -93,13 +103,19 @@ function detach(ws) {
     clearTimeout(g.timer)
     clearTimeout(g.visitTimer)
     clearTurnClock(g)
-    if (g.code && save(g))g.expire=setTimeout(()=>rooms.delete(g.code),60000)
+    if(g.code && storage.save(g)){
+      const expire=()=>{
+        if(storage.busy(g.code))g.expire=setTimeout(expire,60000)
+        else rooms.delete(g.code)
+      }
+      g.expire=setTimeout(expire,60000)
+    }
   }
 }
 
-function join(ws,msg) {
+async function join(ws,msg) {
   const name = String(msg.name||'').trim().slice(0,16) || 'You'
-  const token = String(msg.token||'')
+  let token = String(msg.token||'')
   if (!/^[a-f0-9]{32}$/.test(token)) return
   const buyIn=msg.buyIn===undefined?BUY_IN:msg.buyIn
   if(!validAmount(buyIn))return send(ws,{error:'Enter a positive buy-in in dollars and cents.'})
@@ -110,14 +126,21 @@ function join(ws,msg) {
     g.code = randomBytes(12).toString('hex')
     rooms.set(g.code,g)
   } else {
-    g = rooms.get(msg.room) || restore(msg.room)
+    g=rooms.get(msg.room)
+    if(!g){
+      const restored=await storage.load(msg.room)
+      if(ws.readyState!==WebSocket.OPEN)return
+      g=rooms.get(msg.room)||restored
+    }
     if (!g) return send(ws,{error:'This table has closed. Ask for a fresh link.'})
-    const account=g.ledger.accounts.find(r=>r.token===token)
+    const account=findSeatAccount(g,token,ws.account)
+    if(account===null)return send(ws,{login:true,error:'Sign in with the account that owns this seat.'})
+    if(account)token=account.token
     if(!account && (msg.resume || g.ledger.closed))
       return send(ws,{error:'This seat is unavailable. Check your original table tab.'})
     if(!account && g.ledger.accounts.some(r=>r.name.toLowerCase()===name.toLowerCase()))
       return send(ws,{error:'That name is already on the ledger. Use a different name or return to your original tab.'})
-    seat=g.players.findIndex(p=>p?.token===token)
+    seat=account?g.players.findIndex(p=>p?.id===account.id):-1
     if(seat<0){
       const place=g.openSeat()
       seat=place.seat
@@ -146,13 +169,25 @@ function join(ws,msg) {
     p.socket.close(4001,'Seat resumed')
   }
   ws.pose=undefined
-  dress(p,msg.look)
+  dress(p,ws.account?.profile.look??msg.look)
   Object.assign(p,{online:true,away:msg.resume===true && msg.away===true,socket:ws,token})
   g.ledger.enroll(p)
+  if(ws.account && g.code){
+    g.owners??={}
+    g.owners[p.id]=ws.account.id
+    if(!ws.account.profile.nickname || !msg.resume){
+      auth.update(ws.account,{nickname:p.name,look:p.look})
+    }
+  }
   update(g)
 }
 
-wss.on('connection',ws=>{
+wss.on('connection',(ws,req)=>{
+  if(config && req.headers.origin && req.headers.origin!==config.origin){
+    ws.close(4003,'Check APP_ORIGIN')
+    return
+  }
+  ws.account=auth.current(req)
   ws.alive = true
   ws.on('pong',()=>ws.alive=true)
   ws.on('error',()=>ws.terminate())
@@ -161,11 +196,25 @@ wss.on('connection',ws=>{
     let msg
     try { msg = JSON.parse(data) } catch { return }
     if (!msg || typeof msg!=='object') return
-    if (['practice','create','join'].includes(msg.type)) return join(ws,msg)
+    if(ws.joining || ws.readyState!==WebSocket.OPEN)return
+    if(['practice','create','join'].includes(msg.type)){
+      ws.joining=true
+      return join(ws,msg).catch(()=>send(ws,{error:'Cannot load this table right now. Try again shortly.'}))
+        .finally(()=>{ws.joining=false})
+    }
     const g = ws.game
     if (!g) return
-    if(presence(ws,msg,send))return
+    if(presence(ws,msg,send)){
+      if(msg.type==='look' && msg.look && msg.look===g.players[ws.seat].look){
+        auth.update(ws.account,{look:msg.look})
+      }
+      return
+    }
     const actor=g.players[ws.seat].id
+    if(msg.type==='sessionStats'){
+      send(ws,{sessionStats:sessionReport(g)})
+      return
+    }
     if(msg.type==='history'){
       send(ws,{history:g.ledger.hands})
       return
