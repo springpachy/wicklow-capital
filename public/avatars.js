@@ -116,7 +116,6 @@ function figure(parent,look){
     const lift=emote>=6?Math.min(1,t*4,(2.4-t)*4):0
     const sweep=Math.sin(t*6)
     if(emote===6)head.rotation.x+=lift*(.24+.09*sweep)
-    if(emote===7)head.rotation.y=.26*lift*sweep
     if(emote===8)head.rotation.z=-.18*lift
     if(emote===9)head.rotation.z=.21*lift*sweep
     if(emote===10){
@@ -147,10 +146,6 @@ function figure(parent,look){
         arm.rotation.x-=lift*(.34+.23*sweep)
         elbow.rotation.x+=lift*(.29+.23*sweep)
         elbow.rotation.z-=side*.18*lift
-      }else if(emote===7 && side===-1){ // Cover the mouth.
-        arm.rotation.x-=.25*lift
-        elbow.rotation.x-=1.56*lift
-        elbow.rotation.z-=side*.62*lift
       }else if(emote===8 && side===1){ // Wave it off.
         arm.rotation.x-=.48*lift
         elbow.rotation.x-=.77*lift

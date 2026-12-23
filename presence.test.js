@@ -20,6 +20,7 @@ test('avatars allow only known customization options, and emotes stay at the sen
   dress(p,[0,1,2,3,4,1])
   emit({type:'look',look:[0,2,5,1,-1,8]})
   emit({type:'emote',id:reactions.length})
+  emit({type:'emote',id:7})
   assert.equal(messages.length,0)
   assert.deepEqual(p.look,[0,1,2,3,4,1])
   emit({type:'look',look:[2,3,1,0,0,2]})
@@ -31,11 +32,10 @@ test('avatars allow only known customization options, and emotes stay at the sen
 })
 
 test('each table phrase reaches both players with its own emote ID',()=>{
-  const phrases=['folding material','n** material','fade dat','shit whats 5 dollars','liquidated','Thasshowedoit']
-  for(const phrase of phrases){
+  const phrases=[[6,'folding material'],[8,'fade dat'],[9,'shit whats 5 dollars'],[10,'liquidated'],[11,'Thasshowedoit']]
+  for(const [id,phrase] of phrases){
     const {messages,emit}=session()
-    const id=reactions.findIndex(([,name])=>name===phrase)
-    assert.ok(id>=0)
+    assert.equal(reactions[id][1],phrase)
     emit({type:'emote',id})
     assert.deepEqual(messages,[0,1].map(i=>[i,{type:'emote',seat:0,id}]))
   }

@@ -45,6 +45,7 @@ dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-be
 #reactionList{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
 #reactionList button{grid-column:span 2;margin:0;padding:12px 4px;font-size:13px;white-space:normal;text-wrap:balance}
 #reactionList button:nth-child(n+7){grid-column:span 3}
+#reactionList button:last-child:nth-child(odd){grid-column:1/-1}
 #reactionList span{display:block;font-size:30px;margin-bottom:6px;color:#ee836b}
 @media(max-height:680px){
   #reactionList button{padding-block:7px}

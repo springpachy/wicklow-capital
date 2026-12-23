@@ -8,7 +8,7 @@ Updated December 23, 2026
 
 [PR #9](https://github.com/springpachy/wicklow-capital/pull/9) added avatars, table controls and the Rust engine.
 
-- Players at the same private table can see each other sit, get up and walk. The avatar editor offers skin tones, hairstyles, clothing and accessories. Twelve animated reactions are available while seated.
+- Players at the same private table can see each other sit, get up and walk. The avatar editor offers skin tones, hairstyles, clothing and accessories. Eleven animated reactions are available while seated.
 - Cards stay on the 3D table. The closer table view, adjustable bets and pot presets are available alongside the [keyboard shortcuts](README.md#playing-at-the-table).
 - A shared Rust module handles hand evaluation, legal bets, contributions, side pots, refunds and payouts. A separate browser worker uses the same evaluator to estimate Hold’em wins and double-board Omaha equity from the flop onward.
 - Tested practice and private play locally in Edge, including two browser sessions and eight occupied seats. Verified avatar changes, walking, emotes, hidden cards, betting controls and the mobile layout.
