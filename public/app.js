@@ -1608,8 +1608,8 @@ function connect(){
       $('actions').replaceChildren()
       return
     }
-    if(e.code===4001){
-      $('toast').textContent='Your seat is open in another tab.'
+    if(e.code===4001 || e.code===4004){
+      $('toast').textContent=e.code===4004?'This room has expired.':'Your seat is open in another tab.'
       $('actions').replaceChildren()
       return
     }

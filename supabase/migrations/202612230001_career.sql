@@ -43,6 +43,7 @@ alter table public.wicklow_results enable row level security;
 
 revoke all on public.wicklow_profiles,public.wicklow_rooms,public.wicklow_results from public,anon,authenticated;
 grant select,insert,update on public.wicklow_profiles,public.wicklow_rooms to service_role;
+grant delete on public.wicklow_rooms to service_role;
 grant select,insert on public.wicklow_results to service_role;
 
 -- Persist the room and all newly finished hands together. A delayed retry

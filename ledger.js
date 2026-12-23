@@ -11,7 +11,7 @@ export class Ledger {
     if(p.id!==undefined)return
     p.id=this.accounts.length
     this.accounts.push({id:p.id,name:p.name,token:p.token,npc:p.npc,holdem:0,plo:0,
-      deposits:[],total:0,balance:0,settled:false})
+      deposits:[],total:0,balance:0})
     this.fund(p,p.stack)
   }
 
@@ -57,13 +57,6 @@ export class Ledger {
     this.bank=bank
     this.mode=mode
     this.closed=Date.now()
-    return true
-  }
-
-  mark(actor,id,value){
-    if(!this.closed || (actor!==0 && actor!==this.bank) || !Number.isInteger(id) ||
-       !this.accounts[id] || id===this.bank || typeof value!=='boolean')return false
-    this.accounts[id].settled=value
     return true
   }
 }

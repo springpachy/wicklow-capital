@@ -1,3 +1,4 @@
+import {expired} from './retention.js'
 import {createClient} from '@supabase/supabase-js'
 import {hydrate,restore,save,snapshot} from './storage.js'
 
@@ -17,6 +18,14 @@ export function supabaseStore(url,key){
     edit:(id,values)=>checked(db.from('wicklow_profiles').upsert({user_id:id,...values})),
     career:id=>checked(db.rpc('wicklow_career',{viewer:id})),
     room:async code=>(await checked(db.from('wicklow_rooms').select('snapshot').eq('code',code).maybeSingle()))?.snapshot,
+    expiredRooms:(cutoff,after)=>checked(db.from('wicklow_rooms')
+      .select('code,revision,closed:snapshot->ledger->closed')
+      .gte('snapshot->ledger->closed',1).lte('snapshot->ledger->closed',cutoff)
+      .gt('code',after).order('code').limit(100)),
+    // A room changed since the scan must survive until the next check.
+    deleteRoom:async ({code,revision,closed})=>(await checked(db.from('wicklow_rooms')
+      .delete().eq('code',code).eq('revision',revision)
+      .eq('snapshot->ledger->closed',closed).select('code'))).length>0,
     persist:payload=>checked(db.rpc('wicklow_save',payload))
   }
 }
@@ -56,6 +65,7 @@ export function persistence(store,notify=()=>{}){
       return jobs.size===0
     },
     save(game){
+      if(expired(game))return true
       if(store)game.revision=(game.revision||0)+1
       const local=save(game)
       if(store)queue(game)
@@ -64,10 +74,10 @@ export function persistence(store,notify=()=>{}){
     async load(code){
       if(typeof code!=='string' || !/^[a-f0-9]{24}$/.test(code))return null
       const local=restore(code)
-      if(!store)return local
       // Never overwrite a newer remote room with a stale local copy.
-      const remote=await store.room(code)
-      return remote && (!local || remote.revision>=(local.revision||0))?hydrate(remote):local
+      const remote=await store?.room(code)
+      const game=remote && (!local || remote.revision>=(local.revision||0))?hydrate(remote):local
+      return expired(game)?null:game
     }
   }
 }

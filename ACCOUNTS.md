@@ -13,7 +13,7 @@ Open **Career** in the game header. Guests can keep playing without a Google acc
 
 ## What gets counted
 
-- Each private room is a session. A signed-in player's results start with their next deal. A guest can play against a signed-in player, but the guest has no career entry. Practice and any hand dealt to a bot or NPC are excluded. Joining a table mid-hand, rebuying and marking someone paid never count as wins or losses.
+- Each private room is a session. A signed-in player's results start with their next deal. A guest can play against a signed-in player, but the guest has no career entry. Practice and any hand dealt to a bot or NPC are excluded. Joining a table mid-hand and rebuying never count as wins or losses.
 - Net uses the server's per-hand stack change in integer cents of play money. The chart shows cumulative net by session, including completed hands in open rooms. Point to a session or use the arrow keys on the chart. The ledger remains the source for settlement. Its totals can differ if the room includes untracked hands.
 - Hold’em VPIP and PFR divide voluntary preflop entries and preflop raises by Hold’em hands. The 3-bet rate divides re-raises by opportunities to re-raise after exactly one preflop raise. BB/100 uses the 20¢ big blind. Aggression is postflop bets and raises divided by calls across both games.
 - Showdown wins include any share won, including a tie or side pot. PLO scoops require winning both boards outright at showdown. Heads-up results use the sign of net change when exactly two players were dealt in.
@@ -23,7 +23,11 @@ Open **Career** in the game header. Guests can keep playing without a Google acc
 
 The Node server owns Google sign-in through Supabase Auth with PKCE. A browser receives an opaque HttpOnly session cookie. Sessions end on sign-out, a server restart or after 12 hours. Sign in again and use the same invite to resume an account seat. Keep guest seat tokens and invite links private.
 
-The database holds one profile per account, a private snapshot per room and per-player results keyed by account, session and hand. Only snapshots contain the deal and seat credentials. They are sensitive and remain in the project until removed. Local backups in `.sessions/` are also private. A signed-in player's Google email is never placed on the table or leaderboard.
+The database holds one profile per account, a private snapshot per room and per-player results keyed by account, session and hand. Only snapshots contain the deal and seat credentials. Keep these and the local backups in `.sessions/` private. A signed-in player's Google email is never placed on the table or leaderboard.
+
+**End session** starts a 30-day retention period for the final ledger. The server checks for expired snapshots on startup and at midnight UTC. Cleanup skips open rooms, active writes and local backups containing results that Supabase has yet to confirm. Only room snapshots expire. Player profiles and career history remain. Payments are handled outside the game.
+
+If an older project has custom grants that prevent cleanup, run `grant delete on public.wicklow_rooms to service_role;` once in its SQL editor. The setup SQL already includes this permission.
 
 The server saves the snapshot and new results together in a database transaction. Repeated submissions are deduplicated. Changes during a write are queued for the next snapshot. A failed write retries after ten seconds. If the host loses its local disk before a pending write succeeds, the last unsynced actions can be lost. Check the save warning and export the session ledger before a restart. Existing local games have no retroactive account history.
 

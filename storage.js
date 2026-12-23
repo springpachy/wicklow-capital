@@ -1,8 +1,7 @@
 import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {Game} from './game.js'
 import {Ledger} from './ledger.js'
-
-const folder=new URL('./.sessions/',import.meta.url)
+import {sessions as folder} from './retention.js'
 
 // Save the exact hand as well as the balance sheet so a restart never
 // treats a half-played pot as settled. These files are outside the web root.
@@ -24,6 +23,8 @@ export function hydrate(data){
   game.ledger=Object.assign(new Ledger(),data.ledger)
   // A reopened table waits for someone to deal.
   if(!game.playing)game.auto=false
+  // Drop manual payment flags from older room snapshots.
+  for(const row of game.ledger.accounts)delete row.settled
   return game
 }
 
