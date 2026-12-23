@@ -494,11 +494,11 @@ function freeMouse(){
   document.exitPointerLock()
 }
 const keyed=(...pairs)=>pairs.map((text,i)=>el(i%2?'span':'kbd',text))
-// A short note on the mouse and the keys, at the table.
+// A short note on the keys that have no button at the table. Buttons show their own.
 function lookHint(){
   const on=aiming()
   $('lookHint').hidden=roaming || touch.matches || !state
-  $('lookHint').replaceChildren(...on?keyed('Q','cursor','M','menu','T','emotes','B','table','G','effects'):keyed('Q','look','C','seats','T','emotes','B','table','G','effects'))
+  $('lookHint').replaceChildren(...keyed('Q',on?'cursor':'look','C','seats'))
 }
 function walkHint(){
   $('walkHint').hidden=false
