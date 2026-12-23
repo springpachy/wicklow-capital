@@ -99,7 +99,7 @@ function tableFocus(on){
   setFov()
   draw()
 }
-const poker=pokerUI({send,draw,freeMouse,getState:()=>state,focus:()=>tableFocus(!closeView)})
+const poker=pokerUI({send,draw,freeMouse,takeMouse,getState:()=>state,focus:()=>tableFocus(!closeView)})
 let state, yaw=0, pitch=0, zoom=1, drag, press, frame, socket, audio, muted=false
 // Roaming is walking around the house, with the seat at the table kept. Touring
 // is the same before joining, so there is no seat yet.
@@ -403,6 +403,7 @@ function center(){
     changeView(false)
     yaw=look[0];pitch=look[1]
   }else changeView(false)
+  takeMouse()
 }
 
 // Walking around the house. The poker room itself is only for sitting: its
@@ -676,7 +677,15 @@ addEventListener('keydown',e=>{
 // meant for something else can't act.
 const shortcuts=new Map()
 let turnAt=0, armed
-function label(button,text){button.replaceChildren(text,...button.key?[el('kbd',button.key)]:[])}
+// A button with a widest text keeps room for it, so other amounts don't resize it.
+// Digits differ in width, so that text is tried with each one.
+function label(button,text){
+  if(button.widest){
+    text=el('span',text,'steady')
+    text.dataset.widest=Array.from('0123456789',n=>button.widest.replace(/\d/g,n)).join('\n')
+  }
+  button.replaceChildren(text,...button.key?[el('kbd',button.key)]:[])
+}
 function disarm(){
   if(!armed)return
   clearTimeout(armed.timer)
@@ -1085,6 +1094,7 @@ function controls(g){
       const button=action(verb,()=>{
         if(raise.hidden){
           raise.hidden=false
+          button.widest=verb+' '+money(max)
           // The same buttons now confirm or cancel, each with a key of its own.
           for(const [b,to,text] of [[button,'Enter',verb+' '+money(min)],[check,'X','Cancel']]){
             shortcuts.delete(b.key);b.key=to;shortcuts.set(to,b);label(b,text)
@@ -1414,6 +1424,7 @@ $('openEffects').onclick=()=>{
   panel.showModal()
 }
 $('closeEffects').onclick=()=>panel.close()
+panel.addEventListener('close',()=>takeMouse())
 function watch(which){
   panel.close()
   overview=true

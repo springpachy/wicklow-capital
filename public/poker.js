@@ -11,7 +11,7 @@ function loadLook(){
 }
 export let look=loadLook()
 
-export function pokerUI({send,draw,freeMouse,getState,focus}){
+export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   const people=cast(draw)
   const editor=$('wardrobe'),emoji=$('reactions'),stats=$('estimate')
   let preview,draft
@@ -22,6 +22,8 @@ export function pokerUI({send,draw,freeMouse,getState,focus}){
   for(const panel of [editor,emoji,stats]){
     panel.querySelector('.dismiss').onclick=()=>panel.close()
     panel.onclick=e=>{if(e.target===panel)panel.close()}
+    // However it was closed, the mouse goes back to what it was doing.
+    panel.addEventListener('close',()=>takeMouse())
   }
   let current=look
   function updateLook(){

@@ -10,6 +10,8 @@ body:not(.roaming) footer{bottom:max(18px,3vh);gap:12px}
 #controls.turn #status{font-size:14px;text-align:center}
 #actions{gap:6px}
 #actions button{height:45px;font-size:15px;min-width:85px}
+.steady{display:inline-grid;justify-items:center}
+.steady:after{content:attr(data-widest);white-space:pre;height:0;overflow:hidden;visibility:hidden}
 #actions button:not(.gold){background:#ffffff0b}
 #controls.turn #actions button:first-child{color:#feb8a5;background:#451e232e}
 #tools{display:flex;align-items:center;gap:2px;border-radius:35px;pointer-events:auto;position:absolute;bottom:0;left:50%;transform:translateX(-50%);padding:4px}
