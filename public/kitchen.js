@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {group,box,cyl,ring,ball,material,basic,pi,texture,plane} from './model.js'
 import {matthew,limb} from './actors.js'
+import {avatarSize} from './layout.js'
 import {house,places} from './room.js'
 import {solids} from './house.js'
 import {join} from './sight.js'
@@ -47,7 +48,9 @@ export function buildKitchen(){
   // existing stone counter, in the gap between the two stools.
   const stage=group(house,counterX,0,-4.085)
   solids.push([counterX-.385,counterX+.385,-4.29,-3.85])
-  const pose=matthew(stage)
+  const cook=group(stage)
+  cook.scale.setScalar(avatarSize)
+  const pose=matthew(cook)
   const steel=material(0xd7d4cd,{metalness:.34,roughness:.23})
   const black=0x17191d,hot=basic(0xff481b)
   const top=group(stage,0,1.06,.59)
@@ -114,7 +117,8 @@ export function buildKitchen(){
   stage.traverse(o=>o.castShadow=false)
   join(top,[flying,eggs])
   join(eggs)
-  const hand=V(),tip=V(),grip=V(.392,1.184,.335)
+  // The hands meet the cookware, so scale their targets back up for the cook.
+  const hand=V(),wrist=V(),tip=V(),grip=V(.392,1.184,.335).divideScalar(avatarSize)
   return (t,glance)=>{
     stage.visible=places.Kitchen.visible || places['Dining and living room'].visible
     if(!stage.visible)return
@@ -125,7 +129,7 @@ export function buildKitchen(){
     const sweep=Math.sin(t*3.8)*(1-lift)
     hand.set(-.266+sweep*.06,1.326+.12*push,.315)
     tip.set(-.21+sweep*.031,1.177+push*.13,.509)
-    pose(t,hand,grip,lift,glance)
+    pose(t,wrist.copy(hand).divideScalar(avatarSize),grip,lift,glance)
     tool(hand,tip)
     blade.position.copy(tip)
     blade.rotation.x=.217-push*.27
