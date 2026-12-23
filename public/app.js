@@ -256,7 +256,6 @@ function render(){
     const down=(narrow?.7:.63)+Math.max(0,72-baseFov())*.004
     camera.position.set(Math.sin(a)*distance,narrow?1.67:1.62,Math.cos(a)*distance).add(tableArea.position)
     camera.rotation.set(pitch-down,a+yaw,0,'YXZ')
-
   }
   const now=performance.now()
   const opened=slider.position.x
