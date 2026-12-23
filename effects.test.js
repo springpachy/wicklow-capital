@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Game,player,botAction,luckyDraw,practice,omaha} from './game.js'
-import {checkVisit,pauseLeft,nearestPlayer,turnClock} from './effects.js'
+import {checkVisit,setCutscene,pauseLeft,nearestPlayer,turnClock} from './effects.js'
 import {findWin} from './aarush.js'
 
 function headsUp(npc){
@@ -52,6 +52,29 @@ test('the cat waits for someone at the table and ignores a closer walker or NPC'
   g.players[0].away=false
   checkVisit(g,200)
   assert.deepEqual(g.cat,{started:200,seat:0,name:'Host'})
+})
+
+test('turning the cutscene off cancels the visit for the table until someone turns it back on',()=>{
+  const g=practice('Host')
+  checkVisit(g,100)
+  const due=g.catDue
+  assert.ok(setCutscene(g,false))
+  assert.equal(setCutscene(g,false),false)
+  assert.equal(setCutscene(g,'yes'),false)
+  checkVisit(g,due)
+  checkVisit(g,due,true)
+  assert.equal(g.cat,undefined)
+  assert.equal(g.catDue,undefined)
+  assert.equal(pauseLeft(g,due),0)
+  const saved=JSON.parse(JSON.stringify(g))
+  checkVisit(saved,due)
+  assert.equal(saved.cat,undefined)
+  assert.ok(setCutscene(g,true))
+  checkVisit(g,due)
+  assert.equal(g.cat,undefined)
+  assert.ok(g.catDue>=due+45000 && g.catDue<due+120000)
+  checkVisit(g,g.catDue)
+  assert.equal(g.cat.seat,0)
 })
 
 test('walking and disconnection deadlines pause with the cat and survive seat reservations',()=>{

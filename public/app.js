@@ -1275,7 +1275,7 @@ function practice(bomb=false,npcs=[]){
   room=''
   history.replaceState(null,'',location.pathname)
   dialog.close()
-  send('practice',{token,name:'You',buyIn,bomb:bomb===true,npcs})
+  send('practice',{token,name:'You',buyIn,bomb:bomb===true,npcs,catOff:!state?.room && !!state?.catOff})
 }
 $('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{
@@ -1429,6 +1429,7 @@ $('catView').onclick=()=>{
   if(state.cat)watch('cat')
   else {panel.close();send('visit')}
 }
+$('cutscene').onclick=()=>send('cutscene',{on:!!state.catOff})
 function showEffects(g){
   $('openEffects').hidden=false
   const active=g.players.filter(p=>p?.npc)
@@ -1438,10 +1439,15 @@ function showEffects(g){
   const pledge=active.find(p=>p.npc==='steven')?.pledges?.at(-1)
   status.textContent='✦ Harmful · '+active.map(p=>p.name).join(' · ')
   if(pledge)status.append(el('div','Steven put down his '+pledge.item.toLowerCase()+' · '+money(pledge.amount)))
-  $('catView').hidden=!g.cat && (!!g.room || !!g.ledger.closed)
+  $('catView').hidden=!g.cat && (!!g.room || !!g.ledger.closed || g.catOff)
   $('catView').textContent=g.cat?'Follow':'Preview'
   $('catView').disabled=!g.cat && roaming
-  $('catHint').textContent=g.cat?'Exploring the house.':roaming?'Take a seat to let the cat in.':'The closest player opens the balcony door. Play pauses for 15 seconds.'
+  $('catHint').textContent=g.cat?'Exploring the house.':g.catOff?'Staying outside while the cutscene is off.':roaming?'Take a seat to let the cat in.':'The closest player opens the balcony door. Play pauses for 15 seconds.'
+  // A private table gets one visit, so the setting has nothing left to change after it.
+  $('cutsceneRow').hidden=!!g.ledger.closed || !!g.room && !!g.cat
+  $('cutscene').textContent=g.catOff?'Turn on':'Turn off'
+  $('cutscene').setAttribute('aria-label',$('cutscene').textContent+' the cat cutscene')
+  $('cutsceneHint').textContent=(g.catOff?'Off':'On')+(g.room?' for everyone. Any player can change it.':'. New practice hands keep this setting.')
   const restart=!g.room && g.turn>=0
   const available=g.players.some((p,i)=>!p && !g.players.some(q=>q?.moving===i))
   const locked=g.ledger.closed || g.ledger.viewer!==0 || (g.room && g.turn>=0)

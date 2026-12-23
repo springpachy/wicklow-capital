@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises'
 import {randomBytes} from 'node:crypto'
 import {WebSocketServer, WebSocket} from 'ws'
 import {Game, player, practice, botAction} from './game.js'
-import {checkVisit,pauseLeft,turnClock,clearTurnClock} from './effects.js'
+import {checkVisit,setCutscene,pauseLeft,turnClock,clearTurnClock} from './effects.js'
 
 import {BUY_IN, validAmount} from './public/stakes.js'
 
@@ -49,7 +49,7 @@ function update(g) {
     if(!p?.socket)return
     p.socket.seat=i
     const awayMs=i===g.turn && p.away && delay!==undefined?delay+remaining:undefined
-    send(p.socket,{...g.view(i),room:g.code || '',saved,cat:g.cat,now,awayMs})
+    send(p.socket,{...g.view(i),room:g.code || '',saved,cat:g.cat,catOff:!!g.catOff,now,awayMs})
   })
   // The visit owns the timer until the original deadline, even after a join.
   if(remaining){
@@ -123,6 +123,7 @@ function join(ws,msg) {
     }
     rooms.set(g.code,g)
   }
+  if(msg.type==='practice' && msg.catOff===true)setCutscene(g,false)
   detach(ws)
   clearTimeout(g.expire)
   ws.game = g
@@ -180,6 +181,10 @@ wss.on('connection',ws=>{
       return
     }
     if(g.ledger.closed)return
+    if(msg.type==='cutscene'){
+      if(setCutscene(g,msg.on))update(g)
+      return
+    }
     if(msg.type==='seat'){
       if(g.move(ws.seat,msg.to))update(g)
       else send(ws,{notice:'That seat is no longer open.'})
