@@ -11,7 +11,7 @@ const pi=Math.PI
 export function seatPose(i){
   const [x,z]=seats[i],dx=x-Math.max(-.553,Math.min(.553,x))
   const direction=Math.atan2(dx,z)
-  return {location:new T.Vector3(tableOrigin[0]+x+.231*Math.sin(direction),.606,
+  return {location:new T.Vector3(tableOrigin[0]+x+.231*Math.sin(direction),.597,
     tableOrigin[1]+z+.231*Math.cos(direction)),direction:direction+pi}
 }
 // Local +Z faces forward. The hip is the pivot for both poses.
@@ -26,31 +26,31 @@ function figure(parent,look){
     parts.push(part)
   }
   // Soft square face, ears, highlights, brows and a curved smile.
-  box(head,skin,0,0,0,.352,.364,.317,.142)
+  box(head,skin,0,0,0,.34,.36,.317,.13)
   for(const s of [-1,1]){
-    ball(head,skin,.173*s,-.012,0,.037,.051,.032)
+    ball(head,skin,.168*s,-.012,0,.031,.047,.026)
     ball(head,ink,.073*s,.001,.158,.016,.023,.009)
     ball(head,0xffffff,.073*s-.004,.009,.167,.004)
     box(head,hair,s*.073,.05,.157,.052,.012,.01,.005).rotation.z=-s*.11
   }
   ball(head,skin,0,-.031,.162,.019,.017,.022)
-  for(let i=-3;i<=3;i++)ball(head,0x632e29,i*.01,-.078+.001*i*i,.153,.009,.005,.005)
+  for(let i=-3;i<=3;i++)ball(head,0x632e29,i*.01,-.078+.001*i*i,.156,.009,.005,.005)
   if(cut!==4){
-    ball(head,hair,0,.135,-.013,.19,.103,.182)
-    box(head,hair,0,.066,-.088,.369,.248,.176,.076)
+    ball(head,hair,0,.135,-.013,.187,.095,.18)
+    box(head,hair,0,.066,-.082,.36,.24,.17,.066)
     for(const side of [-1,1]){
-      box(head,hair,side*.163,.069,.006,.044,.144,.175,.02)
-      if(cut===2)ball(head,hair,side*.16,-.065,-.083,.08,.24,.119)
+      box(head,hair,side*.158,.069,.006,.044,.144,.175,.02)
+      if(cut===2)ball(head,hair,side*.156,-.06,-.083,.06,.225,.098)
     }
     if(cut===0 || cut===2){
-      ball(head,hair,-.057,.133,.102,.134,.063,.076).rotation.z=.27
-      ball(head,hair,.108,.119,.097,.075,.051,.063).rotation.z=-.48
+      ball(head,hair,-.057,.137,.104,.124,.047,.062).rotation.z=.27
+      ball(head,hair,.108,.123,.099,.07,.041,.053).rotation.z=-.48
     }
     if(cut===1)for(let i=0;i<10;i++){
       const a=i*pi/5
-      ball(head,hair,.146*Math.sin(a),.153+.017*Math.cos(3*a),.129*Math.cos(a),.071,.073,.07)
+      ball(head,hair,.146*Math.sin(a),.153+.017*Math.cos(3*a),.129*Math.cos(a),.059,.061,.058)
     }
-    if(cut===3 && hat<3)ball(head,hair,0,.233,-.095,.096,.092,.103)
+    if(cut===3 && hat<3)ball(head,hair,0,.235,-.09,.08,.074,.083)
   }
   if(hat===1 || hat===2){
     for(const side of [-1,1]){
@@ -67,48 +67,48 @@ function figure(parent,look){
     box(head,ink,0,.012,.177,.052,.011,.012)
   }
   if(hat===3 || hat===4){
-    ball(head,shirt,0,.16,0,.219,hat===3?.134:.181,.206)
+    ball(head,shirt,0,.16,0,.219,hat===3?.124:.17,.206)
     cyl(head,hat===3?shirt:trim,0,.125,0,.222,.06)
     if(hat===3)ball(head,shirt,0,.105,.175,.2,.018,.132)
-    else ball(head,trim,0,.342,0,.047)
+    else ball(head,trim,0,.335,0,.039)
     box(head,trim,0,.181,.207,.046,.044,.009).rotation.z=.785
   }
   bake(head)
-  cyl(body,skin,0,.479,0,.09,.136)
-  box(body,shirt,0,.24,0,.438,.528,.294,.116)
-  cyl(body,trim,0,.481,0,.127,.043,.114)
-  cyl(body,shirt,0,.5,0,.11,.024)
+  cyl(body,skin,0,.479,0,.08,.136)
+  box(body,shirt,0,.24,0,.41,.52,.25,.075)
+  cyl(body,trim,0,.481,0,.115,.043,.102)
+  cyl(body,shirt,0,.5,0,.098,.024)
   if(fit===0){
-    box(body,trim,0,.231,.146,.012,.396,.009)
-    for(let i=0;i<4;i++)ball(body,ink,.002,.111+i*.085,.153,.007)
-    box(body,trim,-.099,.338,.146,.06,.06,.009).rotation.z=.785
+    box(body,trim,0,.231,.124,.012,.396,.009)
+    for(let i=0;i<4;i++)ball(body,ink,.002,.111+i*.085,.131,.007)
+    box(body,trim,-.099,.338,.124,.06,.06,.009).rotation.z=.785
   }else if(fit===1){
-    for(const y of [.18,.253])box(body,trim,0,y,.012,.444,.043,.274,.021)
+    for(const y of [.18,.253])box(body,trim,0,y,0,.416,.043,.256,.021)
   }else{
-    for(const s of [-1,1])box(body,trim,s*.087,.34,.142,.18,.032,.014).rotation.z=.37*s
+    for(const s of [-1,1])box(body,trim,s*.087,.34,.12,.18,.032,.014).rotation.z=.37*s
   }
   bake(body,[head])
   for(const side of [-1,1]){
     const arm=group(body,side*.235,.395,0)
     const elbow=group(arm,0,-.263,0)
     const sleeve=fit===0?trim:shirt
-    cyl(arm,sleeve,0,-.135,0,.073,.27,.09)
-    ball(arm,sleeve,0,0,0,.09)
-    if(fit===2)cyl(arm,trim,0,-.136,0,.084,.032)
-    ball(elbow,sleeve,0,0,0,.073)
-    cyl(elbow,sleeve,0,-.112,0,.054,.223,.073)
-    cyl(elbow,shirt,0,-.213,0,.058,.038)
-    ball(elbow,skin,0,-.277,0,.06,.078,.053)
-    ball(elbow,skin,-side*.045,-.259,.028,.027,.044,.023)
+    cyl(arm,sleeve,0,-.135,0,.062,.27,.076)
+    ball(arm,sleeve,0,0,0,.076)
+    if(fit===2)cyl(arm,trim,0,-.136,0,.072,.032)
+    ball(elbow,sleeve,0,0,0,.062)
+    cyl(elbow,sleeve,0,-.112,0,.047,.223,.062)
+    cyl(elbow,shirt,0,-.213,0,.051,.038)
+    ball(elbow,skin,0,-.277,0,.05,.074,.042)
+    ball(elbow,skin,-side*.038,-.259,.022,.021,.041,.018)
     bake(elbow);bake(arm,[elbow])
     arms.push({side,arm,elbow})
     const leg=group(root,side*.109,0,0),knee=group(leg,0,-.409,0)
-    cyl(leg,denim,0,-.201,0,.088,.41,.108)
-    ball(leg,denim,0,0,0,.109)
-    ball(knee,denim,0,0,0,.089)
-    cyl(knee,denim,0,-.198,0,.066,.398,.089)
-    box(knee,cream,0,-.42,.048,.159,.126,.277,.05)
-    box(knee,shirt,0,-.446,.05,.161,.032,.28,.015)
+    cyl(leg,denim,0,-.201,0,.077,.41,.096)
+    ball(leg,denim,0,0,0,.096)
+    ball(knee,denim,0,0,0,.078)
+    cyl(knee,denim,0,-.198,0,.058,.398,.078)
+    box(knee,cream,0,-.42,.048,.148,.118,.272,.036)
+    box(knee,shirt,0,-.446,.05,.15,.032,.275,.015)
     bake(knee);bake(leg,[knee])
     legs.push({side,leg,knee})
   }
