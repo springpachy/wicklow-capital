@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dress,presence} from './presence.js'
+import {reactions} from './public/social.js'
 import {Game,player} from './game.js'
 
 function session(){
@@ -18,7 +19,7 @@ test('avatars allow only known customization options, and emotes stay at the sen
   const p=g.players[0]
   dress(p,[0,1,2,3,4,1])
   emit({type:'look',look:[0,2,5,1,-1,8]})
-  emit({type:'emote',id:6})
+  emit({type:'emote',id:reactions.length})
   assert.equal(messages.length,0)
   assert.deepEqual(p.look,[0,1,2,3,4,1])
   emit({type:'look',look:[2,3,1,0,0,2]})
@@ -27,6 +28,17 @@ test('avatars allow only known customization options, and emotes stay at the sen
   emit({type:'emote',id:1,seat:1})
   emit({type:'emote',id:2})
   assert.deepEqual(messages,[0,1].map(i=>[i,{type:'emote',seat:0,id:1}]))
+})
+
+test('each table phrase reaches both players with its own emote ID',()=>{
+  const phrases=['folding material','n** material','fade dat','shit whats 5 dollars','liquidated','Thasshowedoit']
+  for(const phrase of phrases){
+    const {messages,emit}=session()
+    const id=reactions.findIndex(([,name])=>name===phrase)
+    assert.ok(id>=0)
+    emit({type:'emote',id})
+    assert.deepEqual(messages,[0,1].map(i=>[i,{type:'emote',seat:0,id}]))
+  }
 })
 
 test('walk updates require an away player and transfer only finite, bounded pose fields',()=>{

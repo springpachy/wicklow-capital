@@ -119,6 +119,18 @@ function figure(parent,look){
     if(emote===2)head.rotation.x=-.22+.11*beat
     if(emote===4)head.rotation.z=.18
     if(emote===5)head.rotation.x=.2*wave
+    // Ease table gestures in and out over the 2.4-second caption.
+    const lift=emote>=6?Math.min(1,t*4,(2.4-t)*4):0
+    const sweep=Math.sin(t*6)
+    if(emote===6)head.rotation.x+=lift*(.24+.09*sweep)
+    if(emote===7)head.rotation.y=.26*lift*sweep
+    if(emote===8)head.rotation.z=-.18*lift
+    if(emote===9)head.rotation.z=.21*lift*sweep
+    if(emote===10){
+      body.rotation.x-=lift*(.15+.06*sweep)
+      head.rotation.x-=lift*(.13+.09*sweep)
+    }
+    if(emote===11)head.rotation.x-=lift*(.17+.12*sweep)
     for(const {side,leg,knee} of legs){
       leg.rotation.x=side*step-1.54*seated
       knee.rotation.x=.12+Math.max(0,-side*step)*.6+1.43*seated
@@ -144,6 +156,31 @@ function figure(parent,look){
       }else if(emote===4 && side===1){
         arm.rotation.x=-.95
         elbow.rotation.set(-1.98,0,-.62)
+      }else if(emote===6){ // Push both cards away.
+        arm.rotation.x-=lift*(.34+.23*sweep)
+        elbow.rotation.x+=lift*(.29+.23*sweep)
+        elbow.rotation.z-=side*.18*lift
+      }else if(emote===7 && side===-1){ // Cover the mouth.
+        arm.rotation.x-=.25*lift
+        elbow.rotation.x-=1.56*lift
+        elbow.rotation.z-=side*.62*lift
+      }else if(emote===8 && side===1){ // Wave it off.
+        arm.rotation.x-=.48*lift
+        elbow.rotation.x-=.77*lift
+        elbow.rotation.z+=lift*(.19+.74*sweep)
+      }else if(emote===9){ // Shrug with both hands up.
+        arm.rotation.z+=side*lift*(.8+.13*sweep)
+        elbow.rotation.x-=1.23*lift
+        elbow.rotation.z+=side*.6*lift
+      }else if(emote===10){ // Throw both arms up and cheer.
+        arm.rotation.x+=.78*lift
+        arm.rotation.z+=side*lift*(2.09+.32*sweep)
+        elbow.rotation.x+=.38*lift
+        elbow.rotation.z+=side*lift*(1.08-.18*sweep)
+      }else if(emote===11 && side===-1){ // Pump one fist above the shoulder.
+        arm.rotation.x-=lift*(1.15+.43*sweep)
+        arm.rotation.z+=side*.52*lift
+        elbow.rotation.x-=lift*(.62-.29*sweep)
       }
     }
   }

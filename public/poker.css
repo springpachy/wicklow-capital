@@ -22,7 +22,7 @@ body:not(.roaming) footer{bottom:max(18px,3vh);gap:12px}
 .tag{font-size:13px;border-radius:12px;text-align:center;gap:0;padding:5px 11px;line-height:1.16}
 .tag small{color:#efcf94}
 .closeView :is(#labels,#boardReadout,#crosshair,#lookHint){display:none}
-#reactionNote:not(:empty){position:fixed;top:20%;left:50%;transform:translateX(-50%);pointer-events:none;color:#271b17;background:#fff3d9;border-radius:30px;padding:10px 22px;box-shadow:0 8px 22px #0003;white-space:nowrap}
+#reactionNote:not(:empty){position:fixed;top:20%;left:50%;transform:translateX(-50%);pointer-events:none;color:#271b17;background:#fff3d9;border-radius:30px;padding:10px 22px;box-shadow:0 8px 22px #0003;max-width:94vw;width:max-content;text-align:center;overflow-wrap:anywhere}
 #raiseBox{bottom:calc(100% + 6px);width:100%;min-width:300px;flex-wrap:wrap;gap:6px;background:#15141df7}
 #sizes{display:flex;width:100%;gap:6px}
 #sizes:not(:has(button:not([hidden]))){display:none}
@@ -42,9 +42,14 @@ dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-be
 #choices button[aria-pressed=true]{border-color:var(--gold);background:#58432a}
 #choices .swatch{background:var(--color);border-radius:40px;width:28px;min-height:28px;flex:none}
 #choices .swatch[aria-pressed=true]{background:var(--color);box-shadow:0 0 0 2px #15141d,0 0 0 4px var(--gold)}
-#reactionList{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-#reactionList button{margin:0;padding:14px 2px;font-size:13px}
+#reactionList{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+#reactionList button{grid-column:span 2;margin:0;padding:12px 4px;font-size:13px;white-space:normal;text-wrap:balance}
+#reactionList button:nth-child(n+7){grid-column:span 3}
 #reactionList span{display:block;font-size:30px;margin-bottom:6px;color:#ee836b}
+@media(max-height:680px){
+  #reactionList button{padding-block:7px}
+  #reactionList span{font-size:25px;margin-bottom:3px}
+}
 #oddsRows{display:grid;gap:6px}
 #oddsRows div{display:flex;justify-content:space-between;padding:9px 12px;border-radius:9px;background:#ffffff09}
 #oddsRows b{color:#a0efcd;font-variant-numeric:tabular-nums}

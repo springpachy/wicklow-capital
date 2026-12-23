@@ -6,7 +6,10 @@ export const styles=['Crop','Curls','Long','Bun','Shaved']
 export const gear=['None','Specs','Shades','Cap','Beanie']
 export const fits=['Varsity','Sweater','Tracksuit']
 export const reactions=[
-  ['👋','Hey'],['👏','Nice hand'],['😂','LOL'],['♥','Love it'],['🤔','Thinking'],['😎','Cool']
+  ['👋','Hey'],['👏','Nice hand'],['😂','LOL'],['♥','Love it'],['🤔','Thinking'],['😎','Cool'],
+  ['🃏','folding material'],['🤐','n** material'],
+  ['🙅','fade dat'],['💸','shit whats 5 dollars'],
+  ['🙌','liquidated'],['🏆','Thasshowedoit']
 ]
 export function validLook(a){
   return Array.isArray(a) && a.length===6 &&
