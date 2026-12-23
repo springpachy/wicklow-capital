@@ -35,13 +35,14 @@ function face(code){
     c.fillStyle='hd'.includes(code[1])?'#c22635':'#14182b'
     const suit='♠♥♣♦'['shcd'.indexOf(code[1])]
     c.textAlign='center'
+    // Large indices remain legible at the far end and from either long rail.
     for(let i=0;i<2;i++){
-      c.font='bold 88px Arial'
-      c.fillText(code[0]==='T'?'10':code[0],42,78,73)
-      c.font='66px Georgia';c.fillText(suit,42,136)
+      c.font='bold 114px Arial'
+      c.fillText(code[0]==='T'?'10':code[0],73,102,117)
+      c.font='96px Georgia';c.fillText(suit,190,95)
       c.translate(w,h);c.rotate(pi)
     }
-    c.font='155px Georgia';c.fillText(suit,128,226)
+    c.font='144px Georgia';c.fillText(suit,128,228)
   }):back
   const m=basic(0xffffff,{map})
   faces.set(code,m)
@@ -293,6 +294,24 @@ function pokerCase(){
   shadow(set,0,.001,0,.48,.66)
 }
 
+// Private cards sit on the rail in world space, visible only to their owner.
+const pocket=group(tableArea),fan=group(pocket,0,.865,0),own=[]
+gameParts.push(pocket)
+fan.rotation.x=.48
+for(let n=2;n<=4;n+=2){
+  const groupCards=group(fan)
+  own.push({groupCards,show:Array.from({length:n},(_,j)=>{
+    const offset=j-(n-1)/2
+    return card(groupCards,offset*.112,.007*Math.abs(offset),.126,-offset*.07,j*.003)
+  })})
+}
+export function pocketAt(seat){
+  const a=angle(seats[seat])
+  const d=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a))
+  const r=d>.001 && .521*s/d<=straight?.521/d:
+    straight*s+Math.sqrt(Math.max(0,.521**2-(straight*d)**2))
+  return new T.Vector3(Math.sin(a)*r,0,Math.cos(a)*r)
+}
 const board=[],double=[],pot=group(center,0,0,-.184)
 const updatePot=chipRack(pot,-.069,0)
 export function buildTable(){
@@ -348,6 +367,13 @@ function cupHolder(x,z,withDrink){
 }
 
 export function syncTable(g){
+  const me=g.players[g.you]
+  pocket.position.copy(pocketAt(g.you))
+  pocket.rotation.y=angle(seats[g.you])
+  for(const {groupCards,show} of own){
+    groupCards.visible=!me.folded && me.cards.length===show.length
+    show.forEach((set,j)=>set(groupCards.visible?me.cards[j]:undefined))
+  }
   const bomb=!!g.trigger
   guidesSingle.visible=!bomb
   guidesDouble.visible=bomb

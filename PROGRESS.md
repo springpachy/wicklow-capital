@@ -1,8 +1,17 @@
 # Wicklow Capital progress
 
-Updated December 22, 2026
+Updated December 23, 2026
 
 [Wicklow Capital is live on Render](https://wicklow-capital.onrender.com/) for practice and private sessions with two to eight friends. It also runs locally. See the [README](README.md) for setup, house rules and banker instructions.
+
+## Poker feature branch
+
+[Poker avatars and odds](https://github.com/springpachy/wicklow-capital/tree/feature/poker-avatars-and-odds) is ready for review. These changes have been checked locally and are awaiting a pull request.
+
+- Players at the same private table can see each other sit, get up and walk. The avatar editor offers skin tones, hairstyles, clothing and accessories. Six animated reactions are available while seated.
+- Cards stay on the 3D table. The closer table view, adjustable bets and pot presets are available alongside the [keyboard shortcuts](README.md#playing-at-the-table).
+- A shared Rust module handles hand evaluation, legal bets, contributions, side pots, refunds and payouts. A separate browser worker uses the same evaluator to estimate Hold’em wins and double-board Omaha equity from the flop onward.
+- Tested practice and private play locally in Edge, including two browser sessions and eight occupied seats. Verified avatar changes, walking, emotes, hidden cards, betting controls and the mobile layout.
 
 ## Room and table
 
@@ -34,7 +43,7 @@ Updated December 22, 2026
 
 ## Local verification
 
-- All 10 Node tests passed, covering betting, private cards, blinds, both bomb-pot triggers, Omaha selection, pot limits, side pots, rebuys, seat reuse, ledger reconciliation and closing permissions.
+- All 33 Node tests passed, including Rust hand comparisons, simulated odds, avatar and movement checks, betting, private cards, blinds, both bomb-pot triggers, Omaha selection, pot limits, side pots, rebuys, seat reuse, ledger reconciliation and closing permissions.
 - Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
 - Checked settlement preview, a separate banker, shared paid status, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session and the saved payment status from disk.
 

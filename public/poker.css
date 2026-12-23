@@ -1,0 +1,83 @@
+/* Poker controls stay near the bottom edge. All cards live in the scene. */
+body:not(.roaming) footer{bottom:max(18px,3vh);gap:12px}
+#tools,#player,#controls,.tag{background:#11121bef;border:1px solid #f5e0c22e;box-shadow:0 4px 20px #0c091722;backdrop-filter:blur(12px)}
+#player{display:flex;align-items:center;gap:14px;border-radius:18px;padding:12px 18px;position:relative}
+#who{font-size:14px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.balance{font:600 17px DM;font-variant-numeric:tabular-nums;gap:9px;color:var(--gold)}
+.chip{width:15px;height:15px;border-width:2px}
+#controls{border-radius:19px;padding:9px}
+#status{margin:1px 6px 5px;font-size:14px;text-shadow:none;max-width:480px;max-height:94px;overflow:auto;pointer-events:auto}
+#controls.turn #status{font-size:14px;text-align:center}
+#actions{gap:6px}
+#actions button{height:45px;font-size:15px;min-width:85px}
+#actions button:not(.gold){background:#ffffff0b}
+#controls.turn #actions button:first-child{color:#feb8a5;background:#451e232e}
+#tools{display:flex;align-items:center;gap:2px;border-radius:35px;pointer-events:auto;position:absolute;bottom:0;left:50%;transform:translateX(-50%);padding:4px}
+#tools button{border:0;background:transparent;border-radius:30px;width:42px;padding:0;display:grid;place-items:center}
+#tools button:hover,#tools button[aria-pressed=true]{background:#ffffff1f;color:var(--gold)}
+#tools #odds{width:auto;padding:0 16px;background:#263f38;color:#a0efcd;font-size:14px;letter-spacing:.1px}
+#profile span{background:var(--cloth);height:31px;width:31px;border-radius:50%;position:relative;overflow:hidden}
+#profile span:before,#profile span:after{position:absolute;content:'';background:var(--tone);left:7px;top:4px;width:17px;height:20px;border-radius:42%;box-shadow:inset 0 6px var(--hair)}
+#profile span:after{width:3px;height:3px;left:11px;top:14px;background:#201b23;box-shadow:6px 0 #201b23}
+.tag{font-size:13px;border-radius:12px;text-align:center;gap:0;padding:5px 11px;line-height:1.16}
+.tag small{color:#efcf94}
+.closeView :is(#labels,#boardReadout,#crosshair,#lookHint){display:none}
+#reactionNote:not(:empty){position:fixed;top:20%;left:50%;transform:translateX(-50%);pointer-events:none;color:#271b17;background:#fff3d9;border-radius:30px;padding:10px 22px;box-shadow:0 8px 22px #0003;white-space:nowrap}
+#raiseBox{bottom:calc(100% + 6px);width:100%;min-width:300px;flex-wrap:wrap;gap:6px;background:#15141df7}
+#sizes{display:flex;width:100%;gap:6px}
+#sizes:not(:has(button:not([hidden]))){display:none}
+#sizes button{flex:1;min-height:34px;padding:0 8px;font-size:13px;color:var(--gold)}
+#amount{flex:1}
+#raiseBox #size{width:75px;padding:8px}
+#raiseBox #all{padding:0 10px}
+dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-behavior:contain}
+.pokerPanel section{padding:20px}
+.pokerPanel h1{font-size:30px;margin:0 0 14px}
+.pokerPanel .dismiss{position:absolute;right:12px;top:6px;margin:0;width:40px;border:none;background:none;padding:0;font-size:24px}
+#mirror{width:100%;height:clamp(108px,24vh,210px);object-fit:contain;background:radial-gradient(ellipse at center,#605264,#2b2836 80%);border-radius:16px}
+#choices>div{display:flex;align-items:center;gap:8px;margin:10px 0}
+#choices span{width:67px;text-align:left;font-size:13px;color:var(--gold);flex-shrink:0}
+#choices>div>div{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+#choices button{font-size:12px;margin:0;min-height:34px;padding:0 8px;flex:1;width:auto}
+#choices button[aria-pressed=true]{border-color:var(--gold);background:#58432a}
+#choices .swatch{background:var(--color);border-radius:40px;width:28px;min-height:28px;flex:none}
+#choices .swatch[aria-pressed=true]{background:var(--color);box-shadow:0 0 0 2px #15141d,0 0 0 4px var(--gold)}
+#reactionList{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+#reactionList button{margin:0;padding:14px 2px;font-size:13px}
+#reactionList span{display:block;font-size:30px;margin-bottom:6px;color:#ee836b}
+#oddsRows{display:grid;gap:6px}
+#oddsRows div{display:flex;justify-content:space-between;padding:9px 12px;border-radius:9px;background:#ffffff09}
+#oddsRows b{color:#a0efcd;font-variant-numeric:tabular-nums}
+#oddsText{font-size:13px;margin-bottom:0;text-align:left}
+@media(max-width:1120px){
+  #tools{left:0;bottom:61px;transform:none}
+  #player{padding:11px}
+  #moving{margin-bottom:68px}
+}
+@media(max-width:700px) and (orientation:portrait){
+  body:not(.roaming) footer{bottom:max(9px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;gap:6px}
+  #player{position:relative;bottom:auto;left:auto;padding:7px 10px;gap:2px;display:grid;justify-content:start;min-width:0;height:51px;border-radius:14px}
+  #who{font-size:11px;max-width:100%;overflow-wrap:normal}
+  .balance{font-size:14px}
+  .chip{width:12px;height:12px}
+  #tools{position:static}
+  #tools button{min-height:40px;width:36px}
+  #tools #odds{font-size:12px;padding:0 10px}
+  #controls{grid-column:1/-1;max-width:none;padding:5px;border-radius:14px}
+  #actions button{font-size:14px;min-width:0;padding:0 4px}
+  #status{background:none;margin:0 4px 3px;padding:2px;font-size:13px}
+  #raiseBox{bottom:calc(100% + 65px);min-width:0}
+  #moving{margin-bottom:5px;z-index:2}
+  .tag{font-size:11px;padding:4px 6px}
+  .tag small{font-size:10px}
+  #lookHint{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+  body:not(.roaming) footer{bottom:7px}
+  #tools{bottom:46px}
+  #player,#controls{padding:5px 9px}
+  #tools button,#actions button{min-height:32px;height:32px;min-width:32px;font-size:12px}
+  #status,#controls.turn #status{font-size:11px;max-height:42px}
+  .tag{font-size:11px}
+  #lookHint{display:none}
+}

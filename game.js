@@ -1,20 +1,9 @@
 import {Ledger} from './ledger.js'
 import {shuffle} from './shuffle.js'
-import solver from 'pokersolver'
+import {pay,options,distribute} from './rules.js'
+export {evaluate as omaha} from './rules.js'
 
 import { BUY_IN, SMALL, BIG, ANTE, money, validAmount } from './public/stakes.js'
-
-function combinations(cards,n) {
-  if(!n) return [[]]
-  return cards.flatMap((c,i)=>combinations(cards.slice(i+1),n-1).map(rest=>[c,...rest]))
-}
-
-export function omaha(cards,board) {
-  const triples=combinations(board,3)
-  const hands=combinations(cards,2).flatMap(pair=>
-    triples.map(triple=>solver.Hand.solve([...pair,...triple])))
-  return solver.Hand.winners(hands)[0]
-}
 
 export const seats = 8
 export const player = (name, bot = false, stack = BUY_IN) => ({
@@ -124,7 +113,7 @@ export class Game {
         cards:ready(p)?this.deck.splice(-1*(this.bomb?4:2)):[]})
     }
     if(this.bomb){
-      for(const p of this.active)this.pay(p,ANTE)
+      for(const p of this.active)pay(p,ANTE)
       this.reveal()
       this.advance(this.dealer)
       return true
@@ -132,46 +121,33 @@ export class Game {
     const seated=p=>p.cards.length
     const small = this.active.length===2 ? this.dealer : this.next(this.dealer, seated)
     const big = this.next(small, seated)
-    this.pay(this.players[small],SMALL)
-    this.pay(this.players[big],BIG)
+    pay(this.players[small],SMALL)
+    pay(this.players[big],BIG)
     this.advance(big)
     return true
   }
 
-  pay(p,amount) {
-    amount = Math.min(amount,p.stack)
-    p.bet += amount
-    p.paid += amount
-    p.stack -= amount
-  }
-
   options(i) {
-    if (i < 0 || this.turn !== i) return null
-    const p = this.players[i]
-    const call = this.price-p.bet
-    // Pot-limit maximum is the call plus the pot after calling, expressed as a street total.
-    const max = Math.min(p.stack+p.bet,this.bomb ? this.price+this.pot+call : Infinity)
-    const min = this.price+this.increment
-    const reopen = p.actedAt===null || this.price-p.actedAt>=this.increment
-    return { call:Math.min(p.stack,call), min:Math.min(max,min), max,
-      raise:reopen && max>this.price && this.active.some(q=>q!==p && q.stack+q.bet>this.price) }
+    return i>=0 && this.turn===i ? options(this,this.players[i]) : null
   }
 
   act(i,type,to) {
-    const opt = this.options(i)
-    if (!opt) return false
+    if(i<0 || this.turn!==i)return false
     const p = this.players[i]
     if (type==='fold') {
       p.folded = true
       p.action = 'Fold'
     } else if (type==='call') {
-      this.pay(p,opt.call)
+      const opt=this.options(i)
+      pay(p,opt.call)
       p.action = opt.call ? 'Call' : 'Check'
-    } else if (type==='raise' && opt.raise && Number.isInteger(to) && to>=opt.min && to<=opt.max) {
+    } else if (type==='raise' && Number.isSafeInteger(to) && to>0) {
+      const raise=options(this,p,to)
+      if(!raise)return false
       p.action = this.price ? 'Raise' : 'Bet'
-      this.increment = Math.max(this.increment,to-this.price)
+      this.increment = raise.increment
       this.price = to
-      this.pay(p,to-p.bet)
+      pay(p,raise.charge)
     } else return false
     p.actedAt = this.price
     this.advance(i)
@@ -213,40 +189,10 @@ export class Game {
     const live=this.active
     const showdown=live.length>1
     this.street=showdown?'Showdown':'Hand over'
-    const boards=this.bomb && showdown?[this.board,this.second]:[this.board]
-    const scores=boards.map(row=>new Map(live.map(p=>[p,!showdown?null:
-      this.bomb?omaha(p.cards,row):solver.Hand.solve([...row,...p.cards])])))
-    const awards=boards.map(()=>new Map())
-    const order=Array.from({length:seats},(_,i)=>this.players[(this.dealer+i+1)%seats]).filter(Boolean)
-    const levels=[...new Set(order.map(p=>p.paid))].sort((a,b)=>a-b)
-    let prev=0
-    for(const level of levels){
-      if(!level)continue
-      const contributors=order.filter(p=>p.paid>=level)
-      const amount=(level-prev)*contributors.length
-      prev=level
-      const eligible=contributors.filter(p=>live.includes(p))
-      if(!eligible.length || contributors.length===1){
-        for(const p of contributors)p.stack+=amount/contributors.length
-        continue
-      }
-      // Split each side pot independently. Board A gets the odd cent,
-      // then any remainder goes clockwise from the dealer among tied winners.
-      scores.forEach((hands,b)=>{
-        const part=Math.floor(amount/boards.length)+Number(b<amount%boards.length)
-        const best=showdown?solver.Hand.winners(eligible.map(p=>hands.get(p))):[null]
-        const winners=eligible.filter(p=>best.includes(hands.get(p)))
-        winners.forEach((p,i)=>{
-          const share=Math.floor(part/winners.length)+Number(i<part%winners.length)
-          p.stack+=share
-          if(share)awards[b].set(p,(awards[b].get(p)||0)+share)
-        })
-      })
-    }
+    const awards=distribute(this,showdown)
     this.result=awards.map((row,b)=>(awards.length>1?(b?'B · ':'A · '):'')+
-      [...row].map(([p,n])=>p.name+' wins '+money(n)+(showdown?' · '+scores[b].get(p).name:'')).join(', ')
+      row.map(({player,amount,hand})=>player+' wins '+money(amount)+(hand?' · '+hand:'')).join(', ')
     ).join('\n')
-    for(const p of order)p.paid=p.bet=0
     this.ledger.record(this)
     if(this.zyn===this.dealer)this.zyn=this.next(this.zyn,p=>p.online && p.cards.length,-1)
   }
@@ -255,7 +201,7 @@ export class Game {
     const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger}=this
     return {you,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
       players:this.players.map((p,i)=>p && ({
-        name:p.name,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,moving:p.moving,away:!!p.away,
+        name:p.name,look:p.look,pose:p.away?p.socket?.pose:undefined,stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,moving:p.moving,away:!!p.away,
         cards:i===you || (street==='Showdown' && !p.folded) ? p.cards : p.cards.map(()=>null)
       }))}
   }
