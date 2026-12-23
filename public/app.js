@@ -129,10 +129,12 @@ function el(tag,text,cls){
 }
 function place(e,x,y,z){
   const v=new T.Vector3(x,y,z).add(tableArea.position).project(camera)
-  e.hidden=Math.abs(v.x)>1.15 || Math.abs(v.y)>.96 || v.z>1
+  // Something just past the side keeps its label, held at the edge of the screen.
+  e.hidden=Math.abs(v.x)>1.4 || Math.abs(v.y)>.96 || v.z>1
   const pad=e.offsetWidth/2+6
   e.style.left=Math.max(pad,Math.min(innerWidth-pad,(v.x+1)*innerWidth/2))+'px'
-  e.style.top=(1-v.y)*50+'%'
+  // Stay above the player's own name and stack along the bottom.
+  e.style.top=`min(${(1-v.y)*50}%,100% - 108px)`
 }
 // Where the camera sits around the table, as an angle. Eases between seats after a move.
 function seatAngle(){
@@ -247,10 +249,14 @@ function render(){
     camera.position.set(narrow?1.94:1.44,2.38,narrow?-1.88:-1.18)
     camera.rotation.set(-.534+pitch,(narrow?2.31:2.46)+yaw,0,'YXZ')
   }else{
+    // Leaning in over the rail. The ends of the table are farther from its middle.
     const end=Math.sin(a)**4
-    const distance=(narrow?1.49:1.52)+end*.22
-    camera.position.set(Math.sin(a)*distance,narrow?1.75:1.725,Math.cos(a)*distance).add(tableArea.position)
-    camera.rotation.set(-(narrow?.604:.468)-end*.108+pitch,a+yaw,0,'YXZ')
+    const distance=narrow?1.22+end*.36:1.1+end*.45
+    // A narrower field of view looks down more, to keep the player's own cards in it.
+    const down=(narrow?.7:.63)+Math.max(0,72-baseFov())*.004
+    camera.position.set(Math.sin(a)*distance,narrow?1.67:1.62,Math.cos(a)*distance).add(tableArea.position)
+    camera.rotation.set(pitch-down,a+yaw,0,'YXZ')
+
   }
   const now=performance.now()
   const opened=slider.position.x
