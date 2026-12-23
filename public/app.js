@@ -5,9 +5,12 @@ import * as T from 'three'
 import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
 import {closetDoor,closetOpening,closetOpen} from './house.js'
-import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn} from './room.js'
-import {buildTable,syncTable,seats,angle,gameParts,pocketAt} from './table.js'
+import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn,slider} from './room.js'
+import {buildTable,syncTable,angle,gameParts,pocketAt} from './table.js'
 import {DEN,roomsInView,inPart,join} from './sight.js'
+import {seats,opponents} from './layout.js'
+import {roomEffects} from './effects.js'
+import {cookware} from './kitchen.js'
 
 const $=id=>document.getElementById(id)
 const canvas=$('view')
@@ -32,7 +35,7 @@ for(const room of [den,...Object.values(places)]){
 }
 // Join everything that stays still, wall by wall, so views to one side stay cheap.
 {
-  const door=kitchenDoorway.parent,keep=[outdoors,laundryHinge,flames,...gameParts]
+  const door=kitchenDoorway.parent,keep=[outdoors,laundryHinge,flames,slider,...gameParts]
   join(laundryHinge);join(door);join(outdoors);join(divider,[door]);join(places.Kitchen)
   const groups=den.children.filter(o=>o.isGroup)
   for(const o of groups)join(o,keep)
@@ -42,9 +45,10 @@ for(const room of [den,...Object.values(places)]){
 let seen=new Map()
 const farRooms=['Bathroom',"Maxwell's Man Cave"]
 function drawOnlySeen(){
-  seen=roomsInView(camera,roaming?place3d:DEN)
+  const from=effects.cameraRoom ?? (roaming?place3d:DEN)
+  seen=roomsInView(camera,from)
   // The painted trees stand where the far rooms are, so only one of them shows.
-  const far=farRooms.some(name=>seen.has(name)),atHome=!roaming || place3d==='Kitchen' || place3d===undefined
+  const far=farRooms.some(name=>seen.has(name)),atHome=from===DEN || from==='Kitchen' || from===undefined
   outdoors.visible=seen.has(DEN) && (atHome || !far)
   if(outdoors.visible)for(const name of farRooms)seen.delete(name)
   for(const name in places)places[name].visible=seen.has(name)
@@ -82,8 +86,10 @@ function rehearse(group,groups){
   drawOnlySeen()
   renderer.render(scene,camera)
 }
+const effects=roomEffects()
+let kitchenAudio
 
-let overview=false, glide, closeView=false
+let overview=false, glide, closeView=false, pledge
 function tableFocus(on){
   closeView=on
   $('focusTable').setAttribute('aria-pressed',on)
@@ -227,7 +233,7 @@ function render(){
   if(!still.matches)burn(performance.now()/1000%3600)
   const a=seatAngle()
   const narrow=innerWidth/innerHeight<1
-  if(roaming)walkOn()
+  if(roaming && !effects.paused && !effects.watching)walkOn()
   if(roaming){
     camera.position.set(-walker.x,walker.eye,2.8-walker.z)
     camera.rotation.set(pitch,yaw,0,'YXZ')
@@ -246,11 +252,21 @@ function render(){
     camera.position.set(Math.sin(a)*distance,narrow?1.75:1.725,Math.cos(a)*distance).add(tableArea.position)
     camera.rotation.set(-(narrow?.604:.468)-end*.108+pitch,a+yaw,0,'YXZ')
   }
-  if(poker.animate(camera,overview,still.matches))draw()
+  const now=performance.now()
+  const opened=slider.position.x
+  const viewing=effects.animate(camera,now)
+  const moved=slider.position.x
+  if(moved!==opened){
+    if(opened===0 || opened===1)doorMoves(moved<opened,true)
+    if(moved===0 || moved===1)doorLands(moved===0,5)
+  }
+  if(poker.animate(camera,overview || viewing,still.matches,effects.doorDuty,pledge))draw()
   camera.updateMatrixWorld()
   drawOnlySeen()
+  effects.cook(now/1000)
   renderer.render(scene,camera)
   warm()
+  if(viewing)return
   aim()
   if(roaming){
     showDoorway()
@@ -281,12 +297,22 @@ let savedFov=Number(localStorage.getItem('fov'))
 const baseFov=()=>validFov(savedFov)?savedFov:camera.aspect<1?82:Math.max(72,Math.min(82,110/camera.aspect))
 function setFov(){
   // End seats have more rail to frame. Keep the camera below the ceiling.
-  if(closeView){
+  if(effects.paused || effects.watching)camera.fov=camera.aspect<1?70:58
+  else if(closeView){
     const reach=pocketAt(state.you).length()-.521
     camera.fov=Math.max(48+reach*44,2*Math.atan(.684/(1.65*camera.aspect))*180/Math.PI)
   }else camera.fov=baseFov()*zoom
   camera.updateProjectionMatrix()
 }
+// Leave an idle table still when both animated subjects are out of view.
+const frustum=new T.Frustum(),projection=new T.Matrix4()
+const kitchenBounds=new T.Box3(new T.Vector3(-.94,.9,6),new T.Vector3(.68,2.14,7.15))
+setInterval(()=>{
+  if(document.hidden)return
+  frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  if(effects.inView(frustum,seen) || ['Kitchen','Dining and living room'].some(name=>
+    seen.has(name) && inPart(kitchenBounds,camera,seen.get(name))))draw()
+},1000/24)
 function resize(){
   camera.aspect=innerWidth/innerHeight
   setFov()
@@ -297,6 +323,7 @@ function resize(){
 addEventListener('resize',resize)
 resize()
 canvas.onpointerdown=e=>{
+  if(effects.paused || effects.watching)return
   if(closeView){tableFocus(false);return}
   if(aiming()){press=[e.clientX,e.clientY];return}
   canvas.setPointerCapture(e.pointerId)
@@ -304,6 +331,7 @@ canvas.onpointerdown=e=>{
   press=[e.clientX,e.clientY]
 }
 canvas.onpointermove=e=>{
+  if(effects.paused || effects.watching)return
   if(aiming())return
   if(!drag){
     if(following && roaming && e.pointerType==='mouse')follow(e)
@@ -325,6 +353,7 @@ canvas.onpointermove=e=>{
   draw()
 }
 canvas.onpointerup=e=>{
+  if(effects.paused || effects.watching)return
   const click=press && e.button===0,at=aiming()?middle():e
   // Someone dragging with the mouse wants to look around, so it takes over from there.
   const dragged=!press && drag && e.button===0 && e.pointerType==='mouse'
@@ -344,8 +373,8 @@ $('doorway').onpointerleave=e=>{if(e.relatedTarget!==canvas)pointAtDoorway(false
 // arrives as ctrl+wheel with small deltas.
 canvas.addEventListener('wheel',e=>{
   e.preventDefault()
+  if(!e.deltaY || effects.paused || effects.watching)return
   if(closeView)tableFocus(false)
-  if(!e.deltaY)return
   const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1)
   const step=Math.max(-120,Math.min(120,pixels))*(e.ctrlKey?.01:.001)
   const base=baseFov()
@@ -356,7 +385,9 @@ canvas.addEventListener('wheel',e=>{
   draw()
 },{passive:false})
 function changeView(wide){
+  effects.follow('')
   if(closeView)tableFocus(false)
+  else setFov()
   overview=wide
   lastSlap=null
   yaw=pitch=0
@@ -365,7 +396,14 @@ function changeView(wide){
   $('reset').hidden=!wide
   draw()
 }
-function center(){changeView(false)}
+function center(){
+  if(effects.paused)return
+  if(roaming && effects.watching){
+    const look=[yaw,pitch]
+    changeView(false)
+    yaw=look[0];pitch=look[1]
+  }else changeView(false)
+}
 
 // Walking around the house. The poker room itself is only for sitting: its
 // doorway, or the Return to seat button, puts the player back in their chair.
@@ -384,6 +422,7 @@ let mouseLook=false, letGo=false
 let mouseSpeed=Number(localStorage.getItem('mouseSpeed'))
 if(!(mouseSpeed>=25 && mouseSpeed<=300))mouseSpeed=100
 function takeMouse(asked){
+  if(effects.paused || effects.watching)return
   if(asked===true)mouseLook=true
   if(!mouseLook || !(roaming || state) || touch.matches || aiming() || !canvas.requestPointerLock || document.querySelector('dialog[open]'))return
   // Older browsers return nothing here and only report a refusal as an event.
@@ -399,7 +438,7 @@ const keyed=(...pairs)=>pairs.map((text,i)=>el(i%2?'span':'kbd',text))
 function lookHint(){
   const on=aiming()
   $('lookHint').hidden=roaming || touch.matches || !state
-  $('lookHint').replaceChildren(...on?keyed('Q','cursor','M','menu','T','emotes','B','table'):keyed('Q','look','C','seats','T','emotes','B','table'))
+  $('lookHint').replaceChildren(...on?keyed('Q','cursor','M','menu','T','emotes','B','table','G','effects'):keyed('Q','look','C','seats','T','emotes','B','table','G','effects'))
 }
 function walkHint(){
   $('walkHint').hidden=false
@@ -411,7 +450,7 @@ function walkHint(){
 document.addEventListener('pointerlockchange',()=>{
   const on=aiming()
   // It can arrive after the player already sat down or opened a menu.
-  if(on && (!(roaming || state) || document.querySelector('dialog[open]'))){freeMouse();return}
+  if(on && (effects.paused || effects.watching || !(roaming || state) || document.querySelector('dialog[open]'))){freeMouse();return}
   if(on){
     hadMouse=true;following=false;edge=0
     // A button left in focus would also answer to the keys.
@@ -598,6 +637,11 @@ $('pick').onclick=openSeats
 const typing=e=>e.target.closest?.('input,select,textarea')
 addEventListener('keydown',e=>{
   if(e.ctrlKey || e.metaKey || e.altKey)return
+  if(effects.paused)return
+  if(effects.watching){
+    if(['KeyZ','Escape'].includes(e.code)){e.preventDefault();center()}
+    return
+  }
   const map=$('seatMap').open
   if(e.code==='KeyC' && map && !e.repeat){e.preventDefault();$('seatMap').close();return}
   if(document.querySelector('dialog[open]'))return
@@ -607,6 +651,7 @@ addEventListener('keydown',e=>{
     if(e.target!==$('amount') || /^(Arrow|Digit|Numpad)/.test(e.code))return
   }
   if(!e.repeat){
+    if(e.code==='KeyG' && state){$('openEffects').click();return}
     if(e.code==='KeyQ'){
       if(aiming()){mouseLook=false;freeMouse()}
       else takeMouse(true)
@@ -796,7 +841,7 @@ $('reset').onclick=center
 let mix, hiss, slam
 // Each kind of sound has its own level from 0 to 100, kept on this device. At 50
 // it plays as designed.
-const levels={fire:50,door:50,chime:50}, channels={}
+const levels={fire:50,door:50,chime:50,kitchen:50}, channels={}
 for(const kind in levels){
   const saved=localStorage.getItem('volume-'+kind)
   if(saved!==null && saved>=0 && saved<=100)levels[kind]=+saved
@@ -862,6 +907,8 @@ function wakeSound(){
     level.gain.setValueAtTime(0,audio.currentTime)
     level.gain.linearRampToValueAtTime(.12,audio.currentTime+1.5)
     fire.connect(level).connect(channels.fire);fire.start()
+    kitchenAudio=cookware(audio,channels.kitchen)
+    ambience()
     setVolume()
   }
   if(audio.state!=='running')audio.resume()
@@ -871,13 +918,21 @@ function setLevel(kind){
   const gain=channels[kind]?.gain
   if(!gain)return
   gain.cancelScheduledValues(audio.currentTime)
-  // Only the fire is mid-sound when its level moves, so only it needs a fade.
-  if(kind==='fire')gain.setTargetAtTime(loudness(kind),audio.currentTime,.03)
+  if(kind==='fire' || kind==='kitchen')gain.setTargetAtTime(loudness(kind),audio.currentTime,.03)
   else gain.setValueAtTime(loudness(kind),audio.currentTime)
 }
 addEventListener('blur',()=>{focused=false;setLevel('fire')})
 addEventListener('focus',()=>{focused=true;setLevel('fire')})
-document.addEventListener('visibilitychange',()=>setLevel('fire'))
+function ambience(){
+  if(!kitchenAudio)return
+  // Sound carries through the serving window and fades farther down the hall.
+  const from=effects.cameraRoom ?? (roaming?place3d:DEN)
+  const volume=from==='Kitchen' || from==='Dining and living room'?.46:
+    from===DEN?.13:from==='Front hall' || from==='Office'?.09:.025
+  kitchenAudio(focused && !document.hidden && !muted?volume:0)
+}
+setInterval(ambience,200)
+document.addEventListener('visibilitychange',()=>{setLevel('fire');ambience()})
 // A burst of filtered noise that slides from one pitch to another.
 function brush(out,at,length,type,from,to,size,q=1){
   const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),level=audio.createGain()
@@ -946,6 +1001,7 @@ function chime(){
 for(const type of ['pointerdown','pointerup','keydown'])addEventListener(type,wakeSound,true)
 function mute(on){
   muted=on
+  ambience()
   setVolume()
   $('muteAll').textContent=muted?'Turn sound on':'Mute all sounds'
   $('sound').ariaLabel=muted?'Enable sound':'Mute sound'
@@ -998,6 +1054,7 @@ function controls(g){
   $('controls').classList.toggle('turn',!g.ledger.closed && g.turn===g.you)
   const raise=$('raiseBox')
   raise.hidden=true
+  if(effects.paused)return
   if(g.ledger.closed){
     $('status').textContent='Session closed'
     action('Final ledger',openLedger,true,'Enter')
@@ -1005,7 +1062,7 @@ function controls(g){
   }
   const online=g.players.filter(p=>p?.online).length
   const me=g.players[g.you]
-  const funded=g.players.filter(p=>p?.online && !p.away && (p.stack || (!g.room && p!==me))).length
+  const funded=g.players.filter(p=>p?.online && !p.away && (p.stack || p.npc || (!g.room && p!==me))).length
   const busted=!me.stack && (g.turn<0 || !me.cards.length)
   let status=g.street+'  ·  '
   if(g.turn<0){
@@ -1080,6 +1137,8 @@ function showShuffle(g){
   $('shuffleDetail').textContent=cams.length
     ? locations.join(' · ')+'. Each hand gets fresh random picks, even when the images repeat.'
     : 'The server uses fresh random picks to shuffle all 52 cards. Recent webcam snapshots from around the world are mixed in when available.'
+  if(g.players.some(p=>['sathvik','aarush'].includes(p?.npc)))
+    $('shuffleDetail').textContent+=' Harmful effects can change cards after the shuffle.'
   $('frameHash').textContent=cams.length?'Frame fingerprint · '+source.fingerprint:''
 }
 
@@ -1090,12 +1149,27 @@ function show(g){
     setRoaming(false)
     center()
   }
-  if(g.turn===g.you && (state?.turn!==g.you || state.street!==g.street || state.number!==g.number))turnAt=performance.now()
-  if(g.turn===g.you && state?.turn!==g.you)chime()
+  const wasPaused=effects.paused
+  const newTurn=g.turn===g.you && (state?.turn!==g.you || state.street!==g.street || state.number!==g.number)
+  if(effects.watching && (newTurn || g.ledger.closed || !state?.cat && g.cat))center()
+  effects.update(g)
+  if(effects.paused && !wasPaused){
+    halt()
+    freeMouse()
+    edge=0
+    drag=press=null
+    pointAtDoorway(false)
+  }
+  if(wasPaused!==effects.paused)setFov()
+  if(!effects.paused && (newTurn || wasPaused && g.turn===g.you)){
+    turnAt=performance.now()
+    chime()
+  }
   if(!roaming && state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     glide={from:seatAngle(),start:performance.now()}
   }
   state=g
+  showEffects(g)
   if(closeView)setFov()
   poker.sync(g)
   awayUntil=g.awayMs===undefined?0:performance.now()+g.awayMs
@@ -1131,8 +1205,7 @@ function show(g){
     let desc=!p.online?'Away':p.away?'In the house':pretty(p.stack)
     if(p.folded) desc='Folded'
     else if(p.bet) desc+=' · '+money(p.bet)+' in'
-    const detail=el('div',p.name)
-
+    const detail=el('div',p.name+(p.npc?' ✦':''))
     markers(g,i,detail)
     detail.append(el('small',desc))
     tag.append(detail)
@@ -1140,7 +1213,7 @@ function show(g){
     $('labels').append(tag)
   })
   controls(g)
-  syncTable(g)
+  pledge=syncTable(g)
   renderer.shadowMap.needsUpdate=true
   draw()
 }
@@ -1198,11 +1271,11 @@ function rebuy(){
     dialog.close()
   },{buy:true})
 }
-function practice(bomb=false){
+function practice(bomb=false,npcs=[]){
   room=''
   history.replaceState(null,'',location.pathname)
   dialog.close()
-  send('practice',{token,name:'You',buyIn,bomb:bomb===true})
+  send('practice',{token,name:'You',buyIn,bomb:bomb===true,npcs})
 }
 $('close').onclick=()=>dialog.close()
 dialog.onclose=()=>{
@@ -1227,7 +1300,8 @@ function openLedger(){halt();freeMouse();ledger.open()}
 $('openBook').onclick=openLedger
 $('book').addEventListener('close',()=>takeMouse())
 function freshPractice(bomb){
-  modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against three computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb)},{buy:true})
+  const npcs=room || !state?[]:state.players.filter(p=>p?.npc).map(p=>p.npc)
+  modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against '+(3+npcs.length)+' computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb,npcs)},{buy:true})
 }
 $('bombPractice').onclick=()=>freshPractice(true)
 $('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'Center view',()=>{
@@ -1295,7 +1369,7 @@ function connect(){
     poker.resetWalk()
     $('toast').textContent=''
     if(!room) practice()
-    else if(sessionStorage.getItem(seatKey(room)))send('join',{room,name,token,buyIn,resume:true})
+    else if(sessionStorage.getItem(seatKey(room)))send('join',{room,name,token,buyIn,resume:true,away:roaming})
     else if(!touring)joinTable()
     // Someone who lost the connection while walking around is still walking.
     if(roaming && state)send('away',{away:true})
@@ -1307,6 +1381,7 @@ function connect(){
     if(g.notice){
       $('toast').textContent=g.notice
       setTimeout(()=>{if($('toast').textContent===g.notice)$('toast').textContent=''},5000)
+      if(panel.open){showEffects(state);$('npcHint').textContent=g.notice}
       return
     }
     if(g.error){
@@ -1329,6 +1404,68 @@ function connect(){
     $('toast').textContent='Reconnecting…'
     $('actions').replaceChildren()
     setTimeout(connect,1600)
+  }
+}
+const panel=$('effects')
+$('openEffects').onclick=()=>{
+  if(!state || effects.paused)return
+  halt()
+  freeMouse()
+  panel.showModal()
+}
+$('closeEffects').onclick=()=>panel.close()
+function watch(which){
+  panel.close()
+  overview=true
+  document.body.classList.add('overview')
+  $('reset').hidden=false
+  $('reset').replaceChildren(roaming?'Back to the house':'Return to seat',el('kbd','Z'))
+  effects.follow(which)
+  setFov()
+  draw()
+}
+$('kitchen').onclick=()=>watch('kitchen')
+$('catView').onclick=()=>{
+  if(state.cat)watch('cat')
+  else {panel.close();send('visit')}
+}
+function showEffects(g){
+  $('openEffects').hidden=false
+  const active=g.players.filter(p=>p?.npc)
+  const ids=active.map(p=>p.npc)
+  const status=$('effectStatus')
+  status.hidden=!active.length
+  const pledge=active.find(p=>p.npc==='steven')?.pledges?.at(-1)
+  status.textContent='✦ Harmful · '+active.map(p=>p.name).join(' · ')
+  if(pledge)status.append(el('div','Steven put down his '+pledge.item.toLowerCase()+' · '+money(pledge.amount)))
+  $('catView').hidden=!g.cat && (!!g.room || !!g.ledger.closed)
+  $('catView').textContent=g.cat?'Follow':'Preview'
+  $('catView').disabled=!g.cat && roaming
+  $('catHint').textContent=g.cat?'Exploring the house.':roaming?'Take a seat to let the cat in.':'The closest player opens the balcony door. Play pauses for 15 seconds.'
+  const restart=!g.room && g.turn>=0
+  const available=g.players.some((p,i)=>!p && !g.players.some(q=>q?.moving===i))
+  const locked=g.ledger.closed || g.ledger.viewer!==0 || (g.room && g.turn>=0)
+  $('npcHint').textContent=g.ledger.closed?'Session closed.':restart?
+    'Adding or removing an NPC restarts this practice session.':
+    'Only the host can change these seats between hands. NPCs use play credit and can change the deal.'
+  $('opponents').replaceChildren()
+  for(const {id,name,rule} of opponents){
+    const row=el('div',undefined,'effect'),text=el('div',name)
+    const on=ids.includes(id)
+    text.append(el('small',rule))
+    const button=el('button',on?'Remove':'Add',on?'active':'')
+    button.disabled=!!locked || (!on && !available)
+    button.setAttribute('aria-label',button.textContent+' '+name)
+    button.onclick=()=>{
+      button.disabled=true
+      if(restart){
+        setRoaming(false)
+        practice(!!g.trigger,on?ids.filter(k=>k!==id):ids.concat(id))
+      }
+      else send('npc',{npc:id})
+    }
+    row.append(text,button)
+    $('opponents').append(row)
   }
 }
 connect()

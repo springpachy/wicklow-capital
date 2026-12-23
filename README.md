@@ -23,12 +23,32 @@ Use Node 22 or newer. From this folder, run `npm ci` and then `npm start`. Open 
 - Blinds stay at 10¢ / 20¢. The cream chips are worth 10¢, pink 25¢, blue $1 and purple $5. Stack totals include leftover cents and the display caps each physical pile at 20 chips. Raise amounts are totals for the current round.
 - Refresh the original tab to reconnect. After closing the tab, reopen the invite in the same browser profile and choose **Resume last seat**. A disconnected player checks or folds after 15 seconds on their turn when other players remain connected.
 
+## Room effects
+
+Press **G** or click the sparkle button in the top bar to open **Effects**. Press **Z** to leave a camera view and return to your seat or your spot in the house.
+
+### Harmless
+
+- **Matthew** flips steaks beside four unseasoned eggs at the kitchen pass-through. Walk over or choose **Watch** for a close-up. The sizzling and clatter get louder as you enter the kitchen. Adjust **Matthew’s kitchen** under **Settings → Audio**.
+- **The Wicklow cat** arrives once per session, 45–120 seconds after the first deal or when play next resumes. The nearest connected human at the table gets up to slide the balcony door open. Everyone sees that player’s avatar during the 15-second pause, then the same turn resumes. In practice, choose **Preview** while seated to start the visit immediately. Once play resumes, choose **Follow** to see the cat stop for a look at Matthew’s steaks and explore the house.
+
+### Harmful
+
+Private tables start with no harmful NPCs. Only the host can add or remove them between hands. In practice, changing NPCs during a hand starts a fresh practice session. Each NPC takes one of the eight seats.
+
+The table identifies active NPCs. They use play credit and deliberately change the odds. Their accounts stay in the ledger if you remove them. Adding them back restores their balances.
+
+- **Sathvik** chooses the strongest of ten Hold’em hands or the best combined result from six Omaha hands against the upcoming boards. He uses his own cards and the undealt remainder. Other hands and board cards stay in place.
+- **Steven** checks or calls every bet. When short, he puts down a watch, car or other valuable for exactly the missing amount. The ledger and CSV list the item as play credit.
+- **Aarush Tippa** starts with low cards, usually 4–5 offsuit in Hold’em. On his turn he looks for a way to beat every live opponent with the remaining deck. He checks or calls and arranges those future cards, or folds if he can only tie or lose. In Omaha he tries to win both boards, then settles for one if necessary. He can change the future board that Sathvik picked his hand against. Exposed cards and other players’ hands stay fixed.
+
 ## Playing at the table
 
 Your cards sit face up on your own rail. Other players see their backs until a showdown. Folded cards stay private. Use the controls along the bottom of the screen or these shortcuts.
 
 | Key | Action |
 | --- | --- |
+| G | Open room effects. |
 | P | Preview your avatar and save skin tone, outfit, hair, color and accessories on this device. |
 | T | Send one of eleven animated table reactions. |
 | B | Switch between your seat and a closer view of the actual felt. |
@@ -40,7 +60,7 @@ When betting, choose half, three quarters or the full pot, or enter a total. Pre
 
 The browser runs 5,000 simulated deals each time the visible boards or number of active opponents changes. Hold’em shows the chance of an outright win. Double-board Omaha shows expected pot share, with a breakdown for winning each board, tying and scooping both. Every simulation deals unseen cards without replacement, using the same opponent hands on both boards. Each Omaha hand must use exactly two of its own cards and three community cards.
 
-These are estimates against random opponents who all reach showdown. The calculation skips betting ranges, fold probability, side pots and odd cents. It uses only your hand, the public boards and the number of live hands. It has no access to the actual deck or other private cards.
+These are estimates against random opponents who all reach showdown. The calculation skips harmful NPC effects, betting ranges, fold probability, side pots and odd cents. It uses only your hand, the public boards and the number of live hands. It has no access to the actual deck or other private cards.
 
 ### Rust engine
 
@@ -49,6 +69,8 @@ These are estimates against random opponents who all reach showdown. The calcula
 The compiled module is included so a normal install and Render deployment only need Node. After changing the Rust source, install the target with `rustup target add wasm32-unknown-unknown`, run `npm run build:poker`, then `npm test`. Commit the updated module with its source.
 
 ## How the shuffle works
+
+These steps describe the initial shuffle. When enabled, Sathvik and Aarush apply their effects afterward.
 
 ```mermaid
 flowchart TD
@@ -120,6 +142,6 @@ Open the deployed HTTPS URL before creating the room, then share the invite link
 
 ## Room references
 
-Keep the original photos and videos in the ignored `media/` directory. The server only serves specific client files and dependencies. The game draws its own materials, card art and furniture and runs without the reference files.
+Keep the original photos and videos in the ignored `media/` and `catfiles/` directories. The server only serves specific client files and dependencies. The game draws its own materials, cat, card art and furniture and runs without the reference files.
 
 The far wall faces the entry, with the ladder shelf to the right of the fireplace. To its left, the TV is mounted on the wall and turned toward the table, above a bookcase that sits flat against the wall. A still ceiling fan hangs near the middle of the room. Behind the couch, an open white door on the side wall leads to a small laundry room with a red back door. Click the white door to close or open it. The closet door in Matthew's room slides the same way. The door and the fire have sounds, made in code like the turn chime, and the sound button mutes them all. The Audio tab of Settings, in the table menu, has a volume slider for each and the same mute, remembered on that device. The fire goes quiet whenever another tab, window or app is in use. The kitchen doorway shows the refrigerator, a white cabinet, a counter with stools, and the dining room and hall beyond. The rest of the house is in [house.js](public/house.js), with the small household items in [decor.js](public/decor.js), and walking is in [walk.js](public/walk.js). Only rooms that can be seen through the doorways are drawn, which [sight.js](public/sight.js) works out for every picture, so a new opening between rooms has to be listed there. Adjust furniture in [room.js](public/room.js), seating and felt in [table.js](public/table.js), and viewing angles in [app.js](public/app.js). Dimensions are estimates from the two photos and videos. The L-shaped couch faces the fireplace and seats three along the long rail. Its leg runs up the side wall and holds the seat at that end of the table. A low armrest follows the wall halfway down the leg, and the rest has no back. The fireplace is white-painted brick with a brass surround and glass doors, and a fire burns behind them. The flames hold still for anyone whose device is set to reduce motion. The bookcase under the TV has glass doors and is filled with books and a few flat items. A wooden bench with a dark blue woven top stands along the side wall past the leg and holds the open chip case, with room for a chair between it and the table. The near right corner, past the sliding doors, holds a framed comic-style print, a floor lamp with a side reading light and a lattice-back armchair. Community cards stay in the same printed spaces from every seat.

@@ -8,10 +8,8 @@ import {chips,counts,ANTE} from './stakes.js'
 const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
-// Seats 7, 0 and 1 share the couch and seat 2 is on its leg. The two ends point at the side wall and window.
-// Seats 3 and 5 sit toward the table's corners, clear of seat 4 by the fireplace.
-// Seat 2 sits a little to its own right of the table's end, on the middle of its cushion.
-export const seats=[[0,.58],[-.68,.56],[-1.14,.2],[-.84,-.52],[0,-.58],[.78,-.527],[1.14,0],[.68,.56]]
+import {seats} from './layout.js'
+import {collateral} from './actors.js'
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
 const spots=[]
@@ -346,7 +344,7 @@ export function buildTable(){
     const cards=[card(place,-.043,0,.079,.13),card(place,.033,0,.079,-.12,.009)]
     const four=Array.from({length:4},(_,j)=>card(place,(j-1.5)*.038,0,.07,.13-j*.086,.004+j*.003))
     const stack=chipRack(place,.123,i===2 || i===6?-.051:-.027)
-    spots.push({cards,four,stack,dealer:marker(place,false),zyn:marker(place,true)})
+    spots.push({cards,four,stack,pledge:collateral(place),dealer:marker(place,false),zyn:marker(place,true)})
   })
 }
 
@@ -367,6 +365,7 @@ function cupHolder(x,z,withDrink){
 }
 
 export function syncTable(g){
+  let toss
   const me=g.players[g.you]
   pocket.position.copy(pocketAt(g.you))
   pocket.rotation.y=angle(seats[g.you])
@@ -382,8 +381,10 @@ export function syncTable(g){
   pot.position.z=bomb?-.22:-.184
   const dealt=g.players.filter(p=>p?.cards.length).length
   updatePot(bomb && g.pot===dealt*ANTE?[0,dealt*2,0,0]:counts(g.pot))
-  spots.forEach(({cards,four,stack,dealer,zyn},i)=>{
+  spots.forEach(({cards,four,stack,pledge,dealer,zyn},i)=>{
     const p=g.players[i]
+    const animation=pledge(p?.pledges,g.number,i)
+    if(animation)toss=animation
     stack(counts(p?.stack||0))
     dealer.visible=i===g.dealer
     zyn.visible=i===g.zyn
@@ -399,4 +400,5 @@ export function syncTable(g){
     const hand=p && !p.folded && i!==g.you?p.cards:[]
     for(const set of [cards,four])set.forEach((show,j)=>show(hand.length===set.length?hand[j]:undefined))
   })
+  return toss
 }

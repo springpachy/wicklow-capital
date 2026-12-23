@@ -11,11 +11,11 @@ export function save(game){
     mkdirSync(folder,{recursive:true,mode:0o700})
     const file=new URL(game.code+'.json',folder)
     const tmp=new URL(game.code+'.tmp',folder)
-    const {timer,expire,...snapshot}=game
+    const {timer,visitTimer,expire,...snapshot}=game
     snapshot.players=game.players.map(p=>{
       if(!p)return null
       const {socket,...data}=p
-      return {...data,online:false}
+      return {...data,online:!!p.bot}
     })
     writeFileSync(tmp,JSON.stringify(snapshot),{mode:0o600})
     renameSync(tmp,file)

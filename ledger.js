@@ -10,14 +10,14 @@ export class Ledger {
   enroll(p){
     if(p.id!==undefined)return
     p.id=this.accounts.length
-    this.accounts.push({id:p.id,name:p.name,token:p.token,holdem:0,plo:0,
+    this.accounts.push({id:p.id,name:p.name,token:p.token,npc:p.npc,holdem:0,plo:0,
       deposits:[],total:0,balance:0,settled:false})
     this.fund(p,p.stack)
   }
 
-  fund(p,amount){
+  fund(p,amount,item){
     const row=this.accounts[p.id]
-    row.deposits.push({amount,time:Date.now()})
+    row.deposits.push({amount,time:Date.now(),item})
     row.total+=amount
     row.balance+=amount
   }
@@ -53,7 +53,7 @@ export class Ledger {
 
   close(game,actor,bank,mode){
     if(actor!==0 || game.playing || this.closed || !Number.isInteger(bank) ||
-      !this.accounts[bank] || !['prepaid','net'].includes(mode) || !this.report(game,actor).balanced)return false
+      !this.accounts[bank] || this.accounts[bank].npc || !['prepaid','net'].includes(mode) || !this.report(game,actor).balanced)return false
     this.bank=bank
     this.mode=mode
     this.closed=Date.now()

@@ -247,3 +247,54 @@ button kbd{margin:0 0 0 8px;padding:1px 6px;font-size:11px;border-color:currentC
 @media(max-height:510px){#lookHint{top:52px;font-size:11px}}
 @media(max-width:700px) and (orientation:portrait){#reset{top:calc(13.4% + 62px)}}
 @media(max-height:510px){#reset{top:76px;min-height:34px;font-size:13px}}
+#openEffects{width:auto;padding:0 16px;display:flex;gap:8px;border-radius:26px}
+#openEffects svg{color:var(--gold)}
+#effects{width:min(445px,94vw);text-align:left;max-height:92dvh;padding:23px}
+#effects h1{margin:0}
+#effects h2{font:13px DM;letter-spacing:2px;text-transform:uppercase;color:#9ed7bd;margin:20px 0 9px}
+#effects h2:nth-of-type(2),#effectStatus,.effect button.active{color:#ffa588}
+#effects #closeEffects{position:absolute;top:4px;right:9px;width:42px;border:0;background:none;font-size:24px;padding:0}
+.effect{display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid #fff2;padding:12px 0}
+.effect button{margin:0;width:86px;min-height:38px;flex-shrink:0;padding:0 6px;color:var(--gold);font-size:14px}
+.effect button:disabled{opacity:.55;cursor:default}
+.effect small,#npcHint{display:block;color:#ccc7c6;font-size:13px;line-height:1.4;margin:4px 0 0}
+#npcHint{margin-bottom:10px}
+#effectStatus{position:fixed;left:3%;top:calc(3.6% + 65px);font-size:12px;background:var(--glass);border:1px solid #ffa58855;border-radius:12px;padding:6px 10px;max-width:32vw;pointer-events:none}
+#effectStatus div{color:#fff3de;margin-top:3px}
+.visiting :is(header,footer,#pot,#labels,#reset,#boardReadout,#toast,#effectStatus,#lookHint),.overview #effectStatus,.roaming #effectStatus{display:none}
+:is(.overview,.visiting) :is(#walk,#stick,#runHint,#doorway,#crosshair,#reactionNote){display:none}
+#oddsEffects{color:#ffa588;font-size:14px}
+body:has(#effectStatus:not([hidden])) #lookHint{display:none}
+body:has(#effectStatus:not([hidden])):not(.overview) #reset{top:calc(3.6% + 135px)}
+#sceneNote{position:fixed;top:4%;left:50%;transform:translateX(-50%);background:var(--glass);border:1px solid #f0c77c55;border-radius:17px;padding:11px 22px;text-align:center;width:max-content;max-width:92vw;pointer-events:none;overflow:hidden}
+#sceneTitle{font:27px/1.1 Wicklow,Georgia;color:var(--gold)}
+#sceneDetail,#sceneTime{display:block;font-size:13px;margin-top:5px}
+#sceneTime{color:var(--gold);font-variant-numeric:tabular-nums}
+#sceneTime:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--gold);transform-origin:left;transform:scaleX(var(--left))}
+@media(max-width:990px){
+  #openEffects span{display:none}
+  #openEffects{width:44px;padding:0;justify-content:center}
+}
+@media(max-width:700px){
+  #openEffects{width:36px}
+  .brand .logo{display:none}
+  #effectStatus{font-size:10px;max-width:79%;top:68px;padding:4px 7px}
+  #effectStatus div{display:inline;margin-left:6px}
+  #effectStatus:not([hidden])~#boardReadout:not(:empty){top:16%}
+}
+@media(max-width:430px){
+  nav button,#openEffects,#invite,nav #openBook{width:30px;min-height:32px;height:32px}
+  nav{gap:3px}
+  .brand{font-size:18px}
+  .sub{font-size:9px}
+}
+@media(max-height:520px){
+  #sceneNote{top:2%;padding:6px 12px}
+  #sceneTitle{font-size:18px}
+  #sceneDetail,#sceneTime{font-size:11px;margin-top:2px}
+  #effectStatus{top:14%;font-size:10px}
+}
+@media(max-width:370px){
+  nav button,#openEffects,#invite,nav #openBook{width:27px}
+  nav{gap:2px}
+}

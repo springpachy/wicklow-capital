@@ -133,6 +133,7 @@ export function pokerUI({send,draw,freeMouse,getState,focus}){
       last=''
       return
     }
+    $('oddsEffects').hidden=!g.players.some(p=>p?.npc==='sathvik' || p?.npc==='aarush')
     // Never send opponent cards, room state, tokens or the remaining deck.
     const data={cards:me.cards,board:g.board,second:g.second,players}
     const key=JSON.stringify([g.room,g.number,data])

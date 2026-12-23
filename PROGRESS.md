@@ -19,6 +19,11 @@ Updated December 23, 2026
 - Modeled the navy folding table with its padded rail, silver cup holders, cream spade pattern, queens, printed card spaces and fold seam. The room includes the wall-mounted TV, bookcase, shelf, ceiling fan, staggered floorboards, paneling, wall pictures, cushions and throw. The right wall has a pair of sliding glass doors onto a wooden balcony with guardrails, stairs down to the left and autumn trees beyond, with curtains that start open.
 - Each player has a seat perspective. Drag to look around, center the view or inspect the room from the back corner. Dimensions are estimates. Reference media stays local.
 
+## Room effects
+
+- Press G for Effects. Under Harmless, watch Matthew cook at the kitchen pass-through or follow the Wicklow cat around the house. The nearest seated human’s avatar lets the cat in during a shared 15-second pause. Kitchen sounds have their own volume control.
+- The Harmful group lets the host add Sathvik, Steven and Aarush Tippa. These optional opponents can change the deal or fund calls with valuables. See [room effects](README.md#room-effects) for the rules.
+
 ## Gameplay
 
 - The local Fisher–Yates shuffle mixes snapshots from up to six cameras in Hawaii, Hong Kong, Finland and New Zealand with fresh server randomness in Hold’em and PLO. Each hand uses a fresh AES-256-CTR stream and rejection sampling for the 51 swaps. The table menu identifies each hand’s image sources. The shuffle also works offline. See [how the shuffle works](README.md#how-the-shuffle-works).
@@ -43,7 +48,8 @@ Updated December 23, 2026
 
 ## Local verification
 
-- All 35 Node tests passed, including Rust hand comparisons, simulated odds, avatar, emote and movement checks, betting, private cards, blinds, both bomb-pot triggers, Omaha selection, pot limits, side pots, rebuys, seat reuse, ledger reconciliation and closing permissions.
+- All 49 Node tests passed, covering Rust hand rankings and odds, shared avatars, emotes and movement, shuffling, pause timing, NPCs, payouts and ledger reconciliation.
+- Checked the Effects menu, kitchen audio and mute, cat entrance, follow camera, watch and car in Edge. Two local WebSocket clients shared a timed pause across a reconnect and continued the same turn.
 - Checked the eight seat views and mobile layouts in Edge. Played a private Hold’em hand and a PLO hand with separate $5.25 and $10.80 buy-ins. The final balances totaled $16.05.
 - Checked settlement preview, a separate banker, shared paid status, CSV entries for both games, copying payouts, refreshing and resuming in another tab. A separate Node process recovered a balanced session and the saved payment status from disk.
 

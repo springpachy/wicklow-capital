@@ -1,12 +1,18 @@
 import * as T from 'three'
 import {scene,group,box,ball,cyl,texture} from './model.js'
 import {join} from './sight.js'
-import {seats,angle} from './table.js'
-import {tableArea} from './room.js'
+import {seats,tableOrigin,visitDuration} from './layout.js'
 import {tones,colors,hairColors,defaultLook} from './social.js'
 
 const ink=0x211e2a, cream=0xffefd2, denim=0x313852
 const pi=Math.PI
+// Use the same hip position and facing for the chair and the start of door duty.
+export function seatPose(i){
+  const [x,z]=seats[i],dx=x-Math.max(-.553,Math.min(.553,x))
+  const direction=Math.atan2(dx,z)
+  return {location:new T.Vector3(tableOrigin[0]+x+.266*Math.sin(direction),.594,
+    tableOrigin[1]+z+.266*Math.cos(direction)),direction:direction+pi}
+}
 // Local +Z faces forward. The hip is the pivot for both poses.
 function figure(parent,look){
   const [tone,jersey,dye,cut,hat,fit]=look
@@ -105,10 +111,11 @@ function figure(parent,look){
     bake(knee);bake(leg,[knee])
     legs.push({side,leg,knee})
   }
-  function pose(standing,step,emote=-1,t=0){
+  function pose(standing=0,step,emote=-1,t=0,reach=0){
     const beat=Math.sin(t*16),wave=Math.sin(t*11)
-    head.rotation.set(standing?0:.11,0,0)
-    body.rotation.x=standing?0:.065
+    const seated=1-standing
+    head.rotation.set(seated*.11+.47*reach,0,0)
+    body.rotation.x=seated*.065
     if(emote===2)head.rotation.x=-.22+.11*beat
     if(emote===4)head.rotation.z=.18
     if(emote===5)head.rotation.x=.2*wave
@@ -124,12 +131,18 @@ function figure(parent,look){
     }
     if(emote===11)head.rotation.x-=lift*(.17+.12*sweep)
     for(const {side,leg,knee} of legs){
-      leg.rotation.x=standing?side*step:-1.54
-      knee.rotation.x=standing?.12+Math.max(0,-side*step)*.6:1.55
+      leg.rotation.x=side*step-1.54*seated
+      knee.rotation.x=.12+Math.max(0,-side*step)*.6+1.43*seated
     }
     for(const {side,arm,elbow} of arms){
-      arm.rotation.set(standing?-side*step*.75:-.94,0,side*.08)
-      elbow.rotation.set(standing?-.22:-.68,0,standing?0:-side*.23)
+      arm.rotation.set(-side*step*.75-.94*seated,0,side*.08)
+      elbow.rotation.set(-.22-.46*seated,0,-side*.23*seated)
+      if(reach && side===-1){
+        // At full reach the palm is 42 cm forward, 26.5 cm below the shoulder.
+        arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.592,reach)
+        arm.rotation.z*=1-reach
+        elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-.809,reach)
+      }
       if(emote===0 && side===-1){
         arm.rotation.z=side*1.88
         elbow.rotation.set(-.14,0,side*(1.05+.39*wave))
@@ -166,7 +179,19 @@ function figure(parent,look){
       }
     }
   }
-  return {root,pose,dispose(){
+  function putDown(pledge,t){
+    const {arm,elbow}=arms[1]
+    const smooth=T.MathUtils.smoothstep
+    const pocket=smooth(t,0,.25)-smooth(t,.26,.58)
+    const forward=smooth(t,.27,.58)-smooth(t,.62,1)
+    arm.rotation.x+=.94*pocket-.42*forward
+    arm.rotation.z+=.33*pocket
+    elbow.rotation.x+=.38*pocket-.21*forward
+    head.rotation.y=.48*pocket
+    head.rotation.x+=.45*pocket+.18*forward
+    pledge.place(t,elbow)
+  }
+  return {root,pose,putDown,dispose(){
     root.removeFromParent()
     for(const part of parts)for(const child of part.children)if(child.isMesh)child.geometry.dispose()
   }}
@@ -228,7 +253,8 @@ export function cast(draw){
     room=g.room
     you=g.you
     g.players.forEach((p,i)=>{
-      if(!p?.online){remove(i);return}
+      const opening=g.cat?.seat===i && g.now-g.cat.started<visitDuration
+      if(!p || !p.online && !opening){remove(i);return}
       const look=p.look||defaultLook(p.name)
       const key=JSON.stringify([p.name,look])
       let a=actors.get(i)
@@ -240,10 +266,7 @@ export function cast(draw){
         a={model,nameplate,key,phase:0,stride:0}
         actors.set(i,a)
       }
-      const [x,z]=seats[i],dx=x-Math.max(-.553,Math.min(.553,x))
-      const direction=angle([dx,z])
-      a.location=new T.Vector3(x+.266*Math.sin(direction),.594,z+.266*Math.cos(direction)).add(tableArea.position)
-      a.direction=direction+pi
+      Object.assign(a,seatPose(i))
       if(a.away!==p.away || !p.away)a.snap=true
       a.away=p.away
       a.target=p.pose
@@ -259,12 +282,22 @@ export function cast(draw){
     }
     draw()
   }
-  function animate(camera,overview,reduced){
+  function animate(camera,overview,reduced,doorDuty,pledge){
     const now=performance.now(),dt=Math.min(.08,(now-previous)/1000)
     previous=now
     let moving=false
     for(const [i,a] of actors){
       const {root,pose}=a.model
+      if(doorDuty?.seat===i){
+        const {position,yaw,rise,step,reach}=doorDuty
+        root.visible=true
+        root.position.copy(position)
+        root.rotation.y=yaw
+        a.nameplate.visible=false
+        a.snap=true
+        pose(rise,step,-1,0,reach)
+        continue
+      }
       const target=a.target
       if(a.away && !target){root.visible=false;continue}
       const dest=a.away?new T.Vector3(-target.x,.895,2.8-target.z):a.location
@@ -286,6 +319,11 @@ export function cast(draw){
       if(elapsed>2.4)a.emote=-1
       if(a.emote>=0 && !reduced)moving=true
       pose(a.away,reduced?0:Math.sin(a.phase)*a.stride*.49,reduced?-1:a.emote,elapsed)
+      if(pledge?.seat===i){
+        const t=reduced?1:Math.min(1,(now-pledge.started)/1100)
+        a.model.putDown(pledge,t)
+        if(t<1)moving=true
+      }
     }
     return moving
   }

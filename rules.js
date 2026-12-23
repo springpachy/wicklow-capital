@@ -18,11 +18,15 @@ export function pay(p,amount){
   p.stack-=paid
 }
 
+export const callsAnything=p=>p.npc==='steven'
+
 // Copy out each result before another synchronous call can use the instance.
 export function options(game,p,target=0){
   const opponents=game.active.filter(q=>q!==p)
-  const facing=Math.max(0,...opponents.map(q=>q.stack+q.bet))
-  const args=[p.stack,p.bet,game.price,game.increment,game.pot,p.actedAt??-1,facing]
+  // Steven can cover a bet even with no chips left. He can only check/call.
+  const facing=callsAnything(p)?0:Math.max(0,...opponents.map(q=>callsAnything(q)?game.price+1:q.stack+q.bet))
+  const stack=callsAnything(p)?Math.max(p.stack,game.price-p.bet):p.stack
+  const args=[stack,p.bet,game.price,game.increment,game.pot,p.actedAt??-1,facing]
   const legal=core.quote(...args.map(BigInt),+game.bomb,BigInt(target))
   const get=i=>Number(core.quoted(i))
   if(target)return legal?{charge:get(7),increment:get(8)}:null

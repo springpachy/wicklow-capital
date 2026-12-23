@@ -2,6 +2,7 @@
 import {pi,scene as world,group,texture,grain,material,mesh,box,cyl,ball,ring,plane,basic,shadow,glow,light,timber} from './model.js'
 import {buildHouse,kitchenEnd} from './house.js'
 import {slab} from './decor.js'
+import {tableOrigin} from './layout.js'
 
 // The poker room, and the house behind its entry wall. They are apart so that
 // either can be left out of a picture when it can't be seen (see sight.js). The
@@ -483,7 +484,9 @@ function curtain(p,cloth,x,width){
     mesh(p,new T.TorusGeometry(.021,.0035,6,20),metal,at,2.305,.135).rotation.y=pi/2
   }
 }
+export const slider=group(den)
 function slidingDoors(p){
+  p.add(slider)
   const [half,top]=doorway
   const white=material(0xeeebe2,{roughness:.5})
   balcony(p)
@@ -495,7 +498,7 @@ function slidingDoors(p){
   const width=half+.02,bottom=.045,height=top-bottom-.012,stile=.085
   const glass=basic(0xf4fbff,{transparent:true,opacity:.07,depthWrite:false})
   for(const s of [-1,1]){
-    const door=group(p,s*(half-width/2-.02),bottom,s<0?-.022:-.07)
+    const door=group(s<0?slider:p,s*(half-width/2-.02),bottom,s<0?-.022:-.07)
     for(const e of [-1,1])box(door,white,e*(width-stile)/2,height/2,0,stile,height,.04,.006)
     box(door,white,0,.065,0,width-stile,.13,.038)
     box(door,white,0,height-.045,0,width-stile,.09,.038)
@@ -704,7 +707,7 @@ function readingCorner(p){
 }
 // The sofa floats in front of the kitchen doorway. The passage behind it
 // connects the kitchen to the laundry doorway on the panelled side wall.
-export const tableArea=group(scene,-.38,0,.14)
+export const tableArea=group(scene,tableOrigin[0],0,tableOrigin[1])
 function couch(){
   const sofa=group(tableArea,-.19,0,1.155)
   sofa.rotation.y=pi
@@ -958,11 +961,6 @@ function kitchen(p){
   const counter=material(0xffffff,{map:stone,roughness:.22})
   box(p,counter,.125,1.04,back+.02,1.78,.04,.68,.006)
   stool(p,-.32,back+.42);stool(p,.5,back+.44)
-  // A dark openwork bowl sits on the counter.
-  const bowl=material(0x2b1d17,{side:T.DoubleSide,roughness:.5})
-  mesh(p,new T.CylinderGeometry(.13,.085,.075,24,1,true),bowl,.2,1.099,back-.02)
-  cyl(p,bowl,.2,1.066,back-.02,.085,.008)
-  ring(p,bowl,.2,1.137,back-.02,.13,.007)
   // The white cabinet with a butcher-block top stands beside the pass-through.
   const island=group(p,-1.06,0,back+.42)
   box(island,honey,0,.045,0,.5,.09,.76)
