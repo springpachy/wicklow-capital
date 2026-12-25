@@ -63,7 +63,7 @@ body:not(.closeView) :is(.tag.own,.emote){display:none}
 .closeView .tag .did{position:absolute;left:50%;top:calc(100% - 4px);translate:-50%;padding:4px 13px 5px;border-radius:20px;border:2px solid #11121b;box-shadow:0 4px 12px #0007;
   background:#454a63;color:#fff;font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
 .closeView .tag .did.called{background:#1f7a5c}
-.closeView .tag .did:is(.bet,.raised){background:#f0932b;color:#21140a}
+.closeView .tag .did:is(.bet,.raised){background:#ffb45e;color:#21140a}
 .closeView .tag .did.all{background:#7a3ff0}
 .closeView .tag .did.folded{background:#211f29;color:#ff5f52}
 .closeView .tag .did.won{background:var(--gold);color:#271b17}
