@@ -194,7 +194,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #prefTabs{display:flex;gap:4px;margin-bottom:16px;padding:4px;border:1px solid #fff3d525;border-radius:14px}
 #prefTabs button{flex:1;min-height:40px;margin:0;border:0;border-radius:10px;background:none}
 #prefTabs [aria-selected=true]{background:#fff3d51f;color:var(--gold)}
-#dialog.audioOpen :is(#primary,#bombPractice,#sitOut,#switchSeat,#corner,#other){display:none}
+#dialog.audioOpen :is(#primary,#bombPractice,#sitOut,#corner,#other){display:none}
 #audioPrefs .pref{margin-bottom:12px}
 #muteAll{min-height:40px;margin:0 0 14px;font-size:13px}
 /* Walking around the house */

@@ -688,7 +688,6 @@ function walkNote(){
 }
 setInterval(()=>{if(roaming && awayUntil)walkNote()},500)
 $('roam').onclick=getUp
-$('getUp').onclick=()=>{dialog.close();getUp()}
 $('sit').onclick=sitDown
 $('enter').onclick=()=>roaming?sitDown():getUp()
 function openSeats(){
@@ -1446,14 +1445,12 @@ function modal(title,desc,primary,submit,opts={}){
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
   $('corner').hidden=!menu || roaming
-  $('getUp').hidden=!menu || roaming || !state || !!state.ledger.closed
   $('sitOut').hidden=!menu || roaming || !state?.room || !!state.ledger.closed
   $('tour').hidden=!opts.tour
   $('prefs').hidden=!menu
   $('primary').hidden=!primary
   openTab($('viewTab'))
   showFov()
-  $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
   $('bombPractice').hidden=!menu || !!room
   $('buyRow').hidden=!opts.buy
   $('buy').disabled=!opts.buy
@@ -1563,10 +1560,6 @@ function seatPlan(){
   $('seatHint').textContent=!open?'Every other seat is taken right now.':roaming?
     turn<0?'Sit in your own seat, or tap an open one to take it.':'Sit in your own seat. If you tap an open one, you move there when the next hand is dealt.':
     turn<0?'Tap an open seat to move there now.':'Tap an open seat. You will move when the next hand is dealt.'
-}
-$('switchSeat').onclick=()=>{
-  dialog.close()
-  openSeats()
 }
 $('seatClose').onclick=()=>$('seatMap').close()
 $('stay').onclick=()=>send('seat',{to:state.you})
