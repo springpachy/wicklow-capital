@@ -872,8 +872,8 @@ function openTab(tab){
   }
   const audioOpen=tab===$('audioTab')
   $('dialog').classList.toggle('audioOpen',audioOpen)
-  // Otherwise Enter on a slider would press the hidden Center view button.
-  $('primary').disabled=audioOpen
+  // Otherwise Enter on a slider would press a button that isn't showing.
+  $('primary').disabled=audioOpen || $('primary').hidden
 }
 for(const tab of prefTabs){
   tab.onclick=()=>openTab(tab)
@@ -920,7 +920,7 @@ $('fovReset').onclick=()=>{
 $('corner').onclick=()=>{dialog.close();changeView(true)}
 $('reset').onclick=center
 // Every sound is made in code. They all pass through one volume control, so the
-// sound button mutes them together.
+// menu's mute button silences them together.
 let mix, hiss, slam
 // Each kind of sound has its own level from 0 to 100, kept on this device. At 50
 // it plays as designed.
@@ -1087,10 +1087,8 @@ function mute(on){
   ambience()
   setVolume()
   $('muteAll').textContent=muted?'Turn sound on':'Mute all sounds'
-  $('sound').ariaLabel=muted?'Enable sound':'Mute sound'
-  $('waves').setAttribute('d',muted?'M16 10l5 5m0-5-5 5':'M16 8q4 4 0 8M19 5q7 7 0 14')
 }
-$('sound').onclick=$('muteAll').onclick=()=>{
+$('muteAll').onclick=()=>{
   mute(!muted)
   chime()
 }
@@ -1193,7 +1191,11 @@ function tick(){
 }
 setInterval(tick,250)
 $('extend').onclick=()=>{$('extend').blur();send('extend')}
-$('sitOut').onclick=()=>{$('sitOut').blur();send('sitOut',{on:!state.players[state.you].sitOut})}
+$('sitOut').onclick=()=>{
+  dialog.close()
+  send('sitOut',{on:!state.players[state.you].sitOut})
+}
+$('keepPlaying').onclick=()=>send('sitOut',{on:false})
 function timing(g){
   const me=g.players[g.you],mine=g.turn===g.you
   const show=!!g.room && !g.ledger.closed && !effects.paused
@@ -1201,10 +1203,11 @@ function timing(g){
   $('extend').hidden=!show || !mine
   $('extend').disabled=!left
   $('extend').replaceChildren(left?'+30s · '+left+' left':'No extensions left',...left?[el('kbd','H')]:[])
-  $('sitOut').hidden=!show || mine || me.sitOut && !(inHand(g) && me.cards.length)
-  $('sitOut').setAttribute('aria-pressed',!!me.sitOut)
+  $('sitOut').textContent=me.sitOut?'Play the next hand':'Sit out next hand'
+  // Once the hand is over, the I'm back button takes the note's place.
+  $('resting').hidden=!show || !me.sitOut || !(inHand(g) && me.cards.length)
   $('left').hidden=!show || !mine
-  $('timing').hidden=$('extend').hidden && $('sitOut').hidden
+  $('timing').hidden=$('extend').hidden
 }
 // The turn whose controls are showing. An update from someone else, such as a new
 // arrival, must not close a bet the player is still sizing.
@@ -1444,8 +1447,10 @@ function modal(title,desc,primary,submit,opts={}){
   $('shuffleInfo').open=false
   $('corner').hidden=!menu || roaming
   $('getUp').hidden=!menu || roaming || !state || !!state.ledger.closed
+  $('sitOut').hidden=!menu || roaming || !state?.room || !!state.ledger.closed
   $('tour').hidden=!opts.tour
   $('prefs').hidden=!menu
+  $('primary').hidden=!primary
   openTab($('viewTab'))
   showFov()
   $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
@@ -1522,10 +1527,9 @@ function freshPractice(bomb){
   modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against '+(3+npcs.length)+' computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb,npcs)},{buy:true})
 }
 $('bombPractice').onclick=()=>freshPractice(true)
-$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'Center view',()=>{
+$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'',()=>{
   dialog.close()
-  if(roaming)sitDown()
-  else center()
+  sitDown()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
 function seatPlan(){
   const {players,you}=state,turn=inHand(state)?0:-1

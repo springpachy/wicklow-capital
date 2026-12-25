@@ -146,8 +146,9 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #shuffleDetail{color:#d6cfd1;margin-bottom:10px}
 #frameHash:not(:empty){display:block;font-size:12px;margin-bottom:12px;user-select:text;overflow-wrap:anywhere}
 
-#moving{position:absolute;bottom:100%;left:0;display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:4px 4px 4px 14px;border:1px solid #fbe1b833;border-radius:30px;background:#100e17ed;font-size:13px;white-space:nowrap}
-#moving button{min-height:32px;padding:0 13px;border-radius:30px;color:var(--gold)}
+#nextHand{position:absolute;bottom:100%;left:0;display:grid;justify-items:start;gap:6px;margin-bottom:10px}
+#nextHand>div:not([hidden]){display:flex;align-items:center;gap:10px;padding:4px 4px 4px 14px;border:1px solid #fbe1b833;border-radius:30px;background:#100e17ed;font-size:13px;white-space:nowrap}
+#nextHand button{min-height:32px;padding:0 13px;border-radius:30px;color:var(--gold)}
 #seatMap{width:min(560px,96vw);padding:26px 18px}
 #seatMap p{margin:0}
 #seatClose{position:absolute;right:10px;top:2px;width:44px;padding:0;border:0;margin:0;font-size:25px;background:none}
@@ -168,7 +169,7 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #seatPlan .mine{background:#4b3d2a;border-color:var(--gold)}
 #seatPlan .next{border-color:var(--gold)}
 @media(max-width:700px) and (orientation:portrait){
-  #moving{margin-bottom:50px}
+  #nextHand{margin-bottom:50px}
 }
 @media(max-width:600px){
   #seatPlan{--table:156px;--end:125px;--side:69px;--corner-x:81px;--corner-y:64px}
@@ -193,9 +194,9 @@ label{text-align:left;display:block;margin:20px auto 8px}
 #prefTabs{display:flex;gap:4px;margin-bottom:16px;padding:4px;border:1px solid #fff3d525;border-radius:14px}
 #prefTabs button{flex:1;min-height:40px;margin:0;border:0;border-radius:10px;background:none}
 #prefTabs [aria-selected=true]{background:#fff3d51f;color:var(--gold)}
-#dialog.audioOpen :is(#primary,#bombPractice,#switchSeat,#corner,#other){display:none}
+#dialog.audioOpen :is(#primary,#bombPractice,#sitOut,#switchSeat,#corner,#other){display:none}
 #audioPrefs .pref{margin-bottom:12px}
-#muteAll{min-height:40px;margin-top:0;font-size:13px}
+#muteAll{min-height:40px;margin:0 0 14px;font-size:13px}
 /* Walking around the house */
 .roaming :is(#labels,#pot,footer,#boardReadout){display:none}
 #fade{position:fixed;inset:0;background:#0b0810;opacity:0;pointer-events:none;z-index:3}
