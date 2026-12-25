@@ -627,7 +627,7 @@ function corridor(p){
     ...hallPaint,floor:'honey',lamp:[-4.6,2.25,-4.15],lampPower:.95,ambientPower:.5,
     edges:[-8.2,-1.2,-4.7,-3.63],
     holes:{e:[{from:-4.7,to:-3.63,top:2.6,bare:true}],
-      s:[{from:-4.85,to:-4.11,top:2.03,deep:.14},{from:-7.95,to:-7.2,top:2.03,deep:.14}],
+      s:[{from:-4.64,to:-3.9,top:2.03,deep:.14},{from:-7.95,to:-7.2,top:2.03,deep:.14}],
       n:[{from:-7.3,to:-6.55,top:2.03,deep:.13}],w:[{from:-4.55,to:-3.8,top:2.03,deep:.13}]}})
   // A closet door by the front hall, and a linen closet past the bathroom.
   shutDoor(r,'n',-2.93,.76)
@@ -642,16 +642,16 @@ function corridor(p){
   box(wall,r.c(0xe9e8e1),-4.35,1.45,.012,.1,.085,.024);box(wall,r.c(0xb9c0b8),-4.35,1.462,.025,.05,.026,.002)
   // A night light, switches, a door chime, a smoke alarm and an air return.
   outlet(wall,r.c,-4.75,.5);box(wall,r.c(0xf6f3ea),-4.75,.53,.03,.045,.075,.045,.01)
-  lightSwitch(wall,r.c,-6.36);lightSwitch(near,r.c,3.94);lightSwitch(r.on('w',-4.65),r.c,0)
+  lightSwitch(wall,r.c,-6.36);lightSwitch(near,r.c,3.73);lightSwitch(r.on('w',-4.65),r.c,0)
   box(wall,r.c(0xf0eee6),-6.2,2.2,.025,.17,.12,.05,.01)
   cyl(r.g,r.c(0xefede6),-5.35,2.585,-4.16,.075,.03,.065);cyl(r.g,r.c(0xc9c6bd),-5.35,2.568,-4.16,.03,.006)
   wallGrille(near,r.c,5.76,2.33,.56,.3)
   return r
 }
 function bathroom(p){
-  const r=new Room(p,'Bathroom',[-5.7,-3.95,-3.49,-.3],{
-    wall:0xb0babd,ceiling:0xe6e8e8,floor:'gray',along:true,lamp:[-5.3,2.1,-2.5],lampColor:0xfff0dc,lampPower:1,ambientPower:.55,
-    holes:{n:[{from:-4.85,to:-4.11,top:2.03}]}})
+  const r=new Room(p,'Bathroom',[-5.57,-3.82,-3.49,-.3],{
+    wall:0xb0babd,ceiling:0xe6e8e8,floor:'gray',along:true,lamp:[-5.17,2.1,-2.5],lampColor:0xfff0dc,lampPower:1,ambientPower:.55,
+    holes:{n:[{from:-4.64,to:-3.9,top:2.03}]}})
   const white=r.c(0xf3f3f0),steel=r.c(0xaaa69e)
   // Going in, the vanity is along the right wall: two sinks side by side under
   // one long mirror. The toilet comes next, and the tub fills the far end.
@@ -677,7 +677,7 @@ function bathroom(p){
   bottle(v,r.c,.63,.857,.16,0xd8c88e,.2,.032);box(v,white,.612,1.055,.16,.05,.014,.016)
   cyl(v,r.c(0xdfe4e4),-.63,.9,.13,.03,.09)
   outlet(v,r.c,.655,1.12)
-  const side=r.on('n',-5.39)
+  const side=r.on('n',-5.26)
   cyl(side,steel,0,1.42,.025,.02,.05).rotation.x=pi/2
   tube(side,steel,Array.from({length:17},(_,i)=>[Math.sin(i*pi/8)*.075,1.345+Math.cos(i*pi/8)*.075,.045]),.005,40)
   const terry=texture(128,256,(c,w,h)=>{c.fillStyle='#f3f1ea';c.fillRect(0,0,w,h);for(let x=0;x<w;x+=11){c.fillStyle='#d9d6cc';c.fillRect(x,0,3,h)}grain(c,w,h,26)})
@@ -693,11 +693,11 @@ function bathroom(p){
   box(v,r.c(0xb3b1a8),0,1.5,.015,1.36,.86,.03);box(v,r.c(0xe4e2da),0,1.5,.0285,1.25,.75,.004);plane(v,r.image(reflection),0,1.5,.031,1.22,.72)
   box(v,steel,0,2.05,.05,.7,.05,.05)
   for(const x of [-.25,0,.25]){cyl(v,r.c(0x8b867e),x,2.05,.085,.022,.05).rotation.x=pi/2;cyl(v,basic(0xfff4e0),x,2.0,.12,.05,.1,.04);glow(v,x,2.02,.12,.45,0xfff0d0,.35)}
-  block(-5.42,-2.55,.56,1.44)
+  block(-5.29,-2.55,.56,1.44)
   const t=r.on('w',-1.45)
   box(t,white,0,.58,.11,.42,.36,.18,.03);box(t,white,0,.775,.11,.44,.03,.2,.01);box(t,steel,-.15,.7,.205,.06,.014,.014)
   box(t,white,0,.2,.3,.2,.4,.34,.05);ball(t,white,0,.34,.42,.19,.1,.25);ball(t,r.c(0xe7e7e3),0,.42,.42,.19,.018,.25)
-  block(-5.38,-1.45,.64,.44);contact(t,0,.35,.8,.9)
+  block(-5.25,-1.45,.64,.44);contact(t,0,.35,.8,.9)
   const [x0,x1,,z1]=r.bounds,cx=(x0+x1)/2,wide=x1-x0,front=z1-.74
   box(r.g,white,cx,.27,front,wide,.54,.07);box(r.g,white,cx,.2,z1-.37,wide,.02,.72);box(r.g,white,cx,.28,z1-.02,wide,.56,.04)
   for(const x of [x0+.04,x1-.04])box(r.g,white,x,.28,z1-.37,.08,.55,.74)
@@ -741,7 +741,7 @@ function bathroom(p){
   cyl(r.g,steel,x0+.3,.214,z1-.37,.028,.008)
   solids.push([x0,x1,front-.04,z1])
   const mat=texture(256,170,(c,w,h)=>{c.fillStyle='#74808f';c.fillRect(0,0,w,h);for(let i=0;i<1500;i++){c.fillStyle=['#93a0ae88','#56626f88','#8391a088'][i%3];c.fillRect(Math.random()*w,Math.random()*h,2+Math.random()*4,4+Math.random()*7)}grain(c,w,h,40)})
-  slab(r.g,r.c(0x6c7785),-4.47,.011,-1.4,.85,.018,.55,.05);plane(r.g,r.image(mat),-4.47,.0205,-1.4,.83,.53,true)
+  slab(r.g,r.c(0x6c7785),-4.34,.011,-1.4,.85,.018,.55,.05);plane(r.g,r.image(mat),-4.34,.0205,-1.4,.83,.53,true)
   // The towel bar has come off the wall. Its left bracket is still up, two screw
   // holes show where the other was, and the bar lies along the baseboard.
   const bar=r.on('e',-2.0)
@@ -751,8 +751,8 @@ function bathroom(p){
   for(const y of [1.274,1.306])cyl(bar,r.c(0x2d2b29),.25,y,.0028,.0045,.002,.0045,10).rotation.x=pi/2
   const fallen=group(bar,.03,.0115,.04);fallen.rotation.y=.035
   cyl(fallen,r.c(0xc6c2ba),0,0,0,.011,.5).rotation.z=pi/2
-  box(r.g,r.c(0xf2f1ec),-4.75,2.59,-1.55,.3,.025,.3,.01);for(let i=-4;i<=4;i++)box(r.g,r.c(0xa9a8a2),-4.75+i*.027,2.576,-1.55,.007,.003,.22)
-  leaf(r,-4.12,-3.46,-pi*.48,{wide:.7,style:'flat'})
+  box(r.g,r.c(0xf2f1ec),-4.62,2.59,-1.55,.3,.025,.3,.01);for(let i=-4;i<=4;i++)box(r.g,r.c(0xa9a8a2),-4.62+i*.027,2.576,-1.55,.007,.003,.22)
+  leaf(r,-3.91,-3.46,-pi*.53,{wide:.7,style:'flat'})
   return r
 }
 function blueRoom(p){

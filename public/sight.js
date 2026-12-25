@@ -13,7 +13,7 @@ const openings=[
   ['Front hall','Dining and living room',-1,-.8,0,2.3,-5.98,-4.22],
   ['Dining and living room','Office',1.57,3.03,0,2.18,-3.68,-3.44],
   ['Front hall','Bedroom hallway',-2.5,-2.3,0,2.62,-4.76,-3.6],
-  ['Bedroom hallway','Bathroom',-4.93,-4.03,0,2.13,-3.68,-3.44],
+  ['Bedroom hallway','Bathroom',-4.72,-3.82,0,2.13,-3.68,-3.44],
   ['Bedroom hallway',"Maxwell's Man Cave",-8.03,-7.12,0,2.13,-3.68,-3.44],
   ['Bedroom hallway',"Matthew's Gooning Room",-7.38,-6.47,0,2.13,-4.88,-4.64],
   ['Bedroom hallway',"Tri Bu Le's Room",-8.38,-8.12,0,2.13,-4.63,-3.72],
