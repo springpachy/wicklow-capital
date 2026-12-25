@@ -56,7 +56,7 @@ Your cards sit face up on your own rail. Other players see their backs until a s
 | Key | Action |
 | --- | --- |
 | G | Open room effects. |
-| P | Preview your avatar and save skin tone, outfit, hair, color and accessories on this device. |
+| P | Preview your avatar and save its face, hair, clothes and extras on this device. **Surprise me** picks a random look. |
 | T | Send one of eleven animated table reactions. |
 | B | Switch between your seat and table view, which shows the cards and chips from above without the avatars. Emotes appear beside names. |
 | O | In practice, view the odds breakdown from the flop onward while your hand is live. |

@@ -1,11 +1,11 @@
 import {cast,portrait} from './avatars.js'
-import {tones,colors,hairColors,styles,gear,fits,reactions,validLook} from './social.js'
+import {tones,colors,hairColors,options,reactions,validLook,fullLook} from './social.js'
 
 const $=id=>document.getElementById(id)
 function loadLook(){
   try{
     const saved=JSON.parse(localStorage.getItem('wicklow-look'))
-    if(validLook(saved))return saved
+    if(validLook(saved))return fullLook(saved)
   }catch{}
   return undefined
 }
@@ -13,7 +13,7 @@ export let look=loadLook()
 let signedIn=false
 export function setProfile(profile){
   signedIn=true
-  if(validLook(profile.look))look=profile.look
+  if(validLook(profile.look))look=fullLook(profile.look)
 }
 
 export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
@@ -38,43 +38,82 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
     $('profile').style.setProperty('--hair',hairColors[current[2]])
   }
   updateLook()
-  const sets=[
-    ['Skin',tones,['Ivory','Peach','Amber','Chestnut','Umber','Espresso']],
-    ['Shirt',colors,['Teal','Coral','Cobalt','Honey','Plum','Navy','Rose','Oat']],
-    ['Hair color',hairColors,['Black','Brown','Auburn','Blond','Silver','Violet']],
-    ['Hair',styles],['Extra',gear],['Outfit',fits]
+  const shades=['Teal','Coral','Cobalt','Honey','Plum','Navy','Rose','Oat','Black','White','Crimson','Forest','Sky','Orange']
+  // The editor shows one part at a time. Each has its place in the options, then
+  // either names for its colors or how to frame its pictures.
+  const tabs=[
+    ['Face',[
+      ['Skin',0,['Ivory','Peach','Amber','Chestnut','Umber','Espresso','Golden','Ebony']],
+      ['Mouth',8,null,[.6,.2]],['Facial hair',7,null,[.6,.24]]
+    ]],
+    ['Hair',[
+      ['Style',3,null,[.72,.36]],
+      ['Color',2,['Black','Brown','Auburn','Blond','Silver','Violet','Platinum','Pink','Blue','Green']]
+    ]],
+    ['Clothes',[
+      ['Outfit',5,null,[.22,.37]],['Color',1,shades],['Trim',9,['Auto',...shades]],
+      ['Pants',10,['Denim','Black','Khaki','Gray','Burgundy','Cream','Olive']],
+      ['Shoes',11,['Cream','Black','Red','Brown','Blue','Gold']]
+    ]],
+    ['Extras',[['Hat',6,null,[.73,.37]],['Glasses',4,null,[.65,.24]],['Accessory',12,null,[.55,.4]]]]
   ]
-  function paint(){
-    preview??=portrait($('mirror'))
-    preview(draft)
-    Array.from($('choices').children).forEach((group,i)=>{
-      Array.from(group.querySelectorAll('button')).forEach((b,j)=>b.setAttribute('aria-pressed',j===draft[i]))
-    })
+  let tab=0,part=0
+  const press=(buttons,i)=>Array.from(buttons).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+  function button(parent,text,click){
+    const b=document.createElement('button')
+    b.textContent=text
+    b.onclick=click
+    parent.append(b)
+    return b
   }
-  sets.forEach(([name,values,names],i)=>{
-    const row=document.createElement('div')
-    const title=document.createElement('span')
-    title.textContent=name
-    row.append(title)
-    const choices=document.createElement('div')
-    values.forEach((value,j)=>{
-      const b=document.createElement('button')
+  function paint(){
+    preview.show(draft,tabs[tab][0]==='Clothes')
+    press($('choices').children,draft[tabs[tab][1][part][1]])
+  }
+  function show(i,j=0){
+    tab=i;part=j
+    const parts=tabs[i][1],[name,at,names,frame]=parts[j]
+    press($('lookTabs').children,i)
+    $('lookParts').replaceChildren()
+    parts.forEach(([title],k)=>button($('lookParts'),title,()=>{
+      show(tab,k)
+      $('lookParts').children[k].focus()
+    }))
+    press($('lookParts').children,j)
+    const list=$('choices'),pictures=[]
+    list.replaceChildren()
+    list.scrollTop=0
+    list.ariaLabel=name
+    list.className=names?'swatches':''
+    options[at].forEach((value,k)=>{
+      const b=button(list,names?'':value,()=>{draft[at]=k;paint()})
       if(names){
-        b.className='swatch'
-        b.style.setProperty('--color',value)
-        b.title=names[j]
-        b.ariaLabel=name+' · '+names[j]
-      }else b.textContent=value
-      b.onclick=()=>{draft[i]=j;paint()}
-      choices.append(b)
+        b.title=b.ariaLabel=names[k]
+        if(value)b.style.setProperty('--color',value)
+        else b.textContent=names[k]
+        return
+      }
+      const picture=document.createElement('canvas')
+      picture.width=picture.height=168
+      b.prepend(picture)
+      const look=draft.with(at,k)
+      // A hat would hide most of the hair being chosen.
+      pictures.push([at===3?look.with(6,0):look,picture])
     })
-    row.append(choices)
-    $('choices').append(row)
-  })
+    preview??=portrait($('mirror'))
+    paint()
+    preview.tiles(pictures,frame??undefined)
+  }
+  tabs.forEach(([title],i)=>button($('lookTabs'),title,()=>show(i)))
+  $('randomLook').onclick=()=>{
+    draft=options.map(list=>Math.floor(Math.random()*list.length))
+    show(tab,part)
+  }
+  addEventListener('resize',()=>{if(editor.open)paint()})
   $('profile').onclick=()=>{
     draft=current.slice()
     open(editor)
-    paint()
+    show(0)
   }
   $('saveLook').onclick=()=>{
     current=look=draft.slice()
@@ -186,7 +225,7 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
   function sync(g){
     const mine=g.players[g.you].look
     if(validLook(mine)){
-      current=mine
+      current=fullLook(mine)
       updateLook()
     }
     people.sync(g)
