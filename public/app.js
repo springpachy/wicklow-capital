@@ -153,11 +153,14 @@ function placeClose(e,x,z){
   // The far middle seat's label goes on the side without its chips.
   else if(!x)x=facing(state.you)*(e.querySelector('.marker')?.3:.21)
   // A narrow window has no room beside the table, so the end players' go above the board.
-  else if(innerWidth<=700 && Math.abs(x)>1)z=-facing(state.you)*.31
+  else if(innerWidth<=700 && Math.abs(x)>1)z=-facing(state.you)*.24
   // The corners past the far players' cards and chips are free.
   else if(z*facing(state.you)<-.3)x=Math.sign(x)
   const v=new T.Vector3(x,.8,z).add(tableArea.position).project(camera)
-  const across=e.offsetWidth/2+8,down=e.offsetHeight/2+8
+  // The last action hangs below the label, and may be wider.
+  const act=e.querySelector('.did')
+  const across=Math.max(e.offsetWidth,act?.offsetWidth||0)/2+8,down=e.offsetHeight/2+8
+  const hang=act?act.offsetTop+act.offsetHeight-e.offsetHeight:0
   const x2=Math.max(across,Math.min(innerWidth-across,(v.x+1)*innerWidth/2))
   // Stay below the top bar and above the player's own controls.
   const wide=innerWidth>700
@@ -165,7 +168,7 @@ function placeClose(e,x,z){
   const top=!wide?64:free?0:80,y=(1-v.y)*innerHeight/2
   e.hidden=false
   e.style.left=x2+'px'
-  e.style.top=Math.max(top+down,Math.min(innerHeight-$('controls').parentElement.offsetHeight-40-down,y))+'px'
+  e.style.top=Math.max(top+down,Math.min(innerHeight-$('controls').parentElement.offsetHeight-40-down-hang,y))+'px'
 }
 // Table view hides the players, so their emotes show beside their names instead.
 const emoting=new Map()
@@ -1158,6 +1161,8 @@ function notice(text){
   $('toast').textContent=text
   setTimeout(()=>{if($('toast').textContent===text)$('toast').textContent=''},5000)
 }
+// The action on each seat's label, to tell when it changes.
+const shownActions=new Map()
 // What a player last did in this betting round, in words.
 function lastAction(p,g){
   if(p.won)return 'Won '+money(p.won)
@@ -1407,8 +1412,14 @@ function show(g){
     const detail=el('div',own?'You':p.name+(p.npc?' ✦':''))
     markers(g,i,detail)
     detail.append(el('small',desc))
-    if(did)detail.append(el('small',did,'did'+(did.startsWith('All in')?' allIn':'')))
     if(i===g.turn && clockUntil)detail.append(el('small','','left'))
+    if(did){
+      // Table view colors each kind of action, and pops it when it changes.
+      const act=el('small',did,'did '+did.split(' ')[0].toLowerCase())
+      if(shownActions.get(i)!==did)act.classList.add('fresh')
+      detail.append(act)
+    }
+    shownActions.set(i,did)
     tag.append(detail)
     wearEmote(tag,i)
     tags.push([i,tag])
