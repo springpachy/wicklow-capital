@@ -49,6 +49,8 @@ body:not(.roaming) footer{bottom:max(18px,3vh);gap:12px}
 #timing button{min-height:32px;padding:0 12px;font-size:13px;background:#ffffff0b}
 #timing button:disabled{opacity:.55;cursor:default}
 #controls button[aria-pressed=true]{background:#58432a!important;border-color:var(--gold);color:var(--gold)!important}
+/* Table view keeps the top bar to what a hand needs. */
+.closeView nav :is(#openCareer,#openEffects,#openBook,#roam){display:none}
 /* Table view has no avatars, so the labels say more. */
 body:not(.closeView) :is(.tag.own,.emote){display:none}
 .closeView :is(#boardReadout,#crosshair,#lookHint,#reactionNote){display:none}
@@ -108,7 +110,7 @@ dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-be
 @media(max-width:1300px){
   #tools{left:0;bottom:61px;transform:none}
   #player{padding:11px}
-  #moving{margin-bottom:68px}
+  #nextHand{margin-bottom:68px}
 }
 @media(max-width:700px) and (orientation:portrait){
   body:not(.roaming) footer{bottom:max(9px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto;gap:6px}
@@ -123,7 +125,7 @@ dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-be
   #actions button{font-size:14px;min-width:0;padding:0 4px}
   #status{background:none;margin:0 4px 3px;padding:2px;font-size:13px}
   #raiseBox{bottom:calc(100% + 65px);min-width:0}
-  #moving{margin-bottom:5px;z-index:2}
+  #nextHand{margin-bottom:5px;z-index:2}
   .tag{font-size:11px;padding:4px 6px}
   .tag small{font-size:10px}
   .closeView .tag .did{font-size:12px;padding:2px 8px 3px}

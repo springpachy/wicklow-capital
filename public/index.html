@@ -25,7 +25,6 @@
     <button id="openBook" aria-label="Session ledger" title="Session ledger"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h4"/></svg><span>Ledger</span></button>
     <button id="roam" aria-label="Walk around the house" title="Walk around the house"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8M10 20v-6h4v6"/></svg></button>
     <button id="invite"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2q0-5 7-5t7 5v2M20 7v7m-3-3.5h6"/></svg>Invite friends</button>
-    <button id="sound" aria-label="Mute sound" title="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
     <button id="settings" aria-label="Table menu" title="Table menu (M)"><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></svg><kbd>M</kbd></button>
   </nav>
 </header>
@@ -49,7 +48,10 @@
 <div id="pot" hidden></div>
 <footer>
   <div id="player">
-    <div id="moving" role="status" hidden>Moving next hand<button type="button" id="stay">Cancel</button></div>
+    <div id="nextHand" role="status">
+      <div id="moving" hidden>Moving next hand<button type="button" id="stay">Cancel</button></div>
+      <div id="resting" hidden>Sitting out next hand<button type="button" id="keepPlaying">Cancel</button></div>
+    </div>
     <div id="who">You</div>
     <div class="balance"><span class="chip"></span><span id="stack"></span></div>
   </div>
@@ -65,7 +67,6 @@
     <div id="timing" hidden>
       <span id="left"></span>
       <button id="extend" title="Use a time extension (H)" hidden></button>
-      <button id="sitOut" aria-pressed="false" hidden>Sit out next hand</button>
     </div>
     <div id="raiseBox" hidden>
       <div id="sizes"><button>½ pot</button><button>¾ pot</button><button>Pot</button></div>
@@ -147,6 +148,7 @@
         </div>
       </div>
       <div id="audioPrefs" role="tabpanel" aria-labelledby="audioTab" hidden>
+        <button type="button" id="muteAll">Mute all sounds</button>
         <div class="pref">
           <label for="kitchenVolume">Matthew’s kitchen</label><output id="kitchenLevel" for="kitchenVolume"></output>
           <input id="kitchenVolume" type="range" min="0" max="100" step="1">
@@ -163,7 +165,6 @@
           <label for="chimeVolume">Your-turn chime</label><output id="chimeLevel" for="chimeVolume"></output>
           <input id="chimeVolume" type="range" min="0" max="100" step="1">
         </div>
-        <button type="button" id="muteAll">Mute all sounds</button>
       </div>
     </section>
     <label id="buyRow">Buy-in in play dollars<input id="buy" type="number" min="0.01" step="0.01" inputmode="decimal" value="20" required></label>
@@ -171,6 +172,7 @@
     <button class="gold" id="primary"></button>
     <button type="button" id="bombPractice" hidden>Practice a PLO bomb pot</button>
     <button type="button" id="tour" hidden>Look around the house first</button>
+    <button type="button" id="sitOut" hidden>Sit out next hand</button>
     <button type="button" id="getUp" hidden>Walk around the house</button>
     <button type="button" id="switchSeat" hidden>Switch seat<kbd>C</kbd></button>
     <button type="button" id="corner" hidden>View from back corner</button>
