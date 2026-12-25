@@ -1451,6 +1451,8 @@ function modal(title,desc,primary,submit,opts={}){
   $('primary').hidden=!primary
   openTab($('viewTab'))
   showFov()
+  // Keyboards have C for this. Phones have no quicker way.
+  $('switchSeat').hidden=!menu || !touch.matches || !state || !!state.ledger.closed
   $('bombPractice').hidden=!menu || !!room
   $('buyRow').hidden=!opts.buy
   $('buy').disabled=!opts.buy
@@ -1560,6 +1562,10 @@ function seatPlan(){
   $('seatHint').textContent=!open?'Every other seat is taken right now.':roaming?
     turn<0?'Sit in your own seat, or tap an open one to take it.':'Sit in your own seat. If you tap an open one, you move there when the next hand is dealt.':
     turn<0?'Tap an open seat to move there now.':'Tap an open seat. You will move when the next hand is dealt.'
+}
+$('switchSeat').onclick=()=>{
+  dialog.close()
+  openSeats()
 }
 $('seatClose').onclick=()=>$('seatMap').close()
 $('stay').onclick=()=>send('seat',{to:state.you})
