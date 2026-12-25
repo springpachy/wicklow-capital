@@ -82,28 +82,50 @@ body:not(.closeView) :is(.tag.own,.emote){display:none}
 #amount{flex:1}
 #raiseBox #size{width:75px;padding:8px}
 #raiseBox #all{padding:0 10px}
-dialog#wardrobe{width:min(460px,95vw)}
 dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-behavior:contain}
 .pokerPanel section{padding:20px}
 .pokerPanel h1{font-size:30px;margin:0 0 14px}
 .pokerPanel .dismiss{position:absolute;right:12px;top:6px;margin:0;width:40px;border:none;background:none;padding:0;font-size:24px}
-#mirror{width:100%;height:clamp(108px,24vh,210px);object-fit:contain;background:radial-gradient(ellipse at center,#605264,#2b2836 80%);border-radius:16px}
-#lookTabs,#lookEnd{display:flex;gap:6px;margin-top:10px}
-#lookTabs button,#lookEnd button{margin:0;flex:1;width:auto}
-#lookTabs button{min-height:36px;padding:0 6px;font-size:14px}
-#lookTabs button[aria-pressed=true]{border-color:var(--gold);background:#58432a;color:var(--gold)}
-/* Every tab takes up the same space, so the panel keeps its size. */
-#choices{display:grid}
-#choices>div{grid-area:1/1}
-#choices>.off{visibility:hidden}
-#choices>div>div{display:flex;align-items:center;gap:8px;margin:10px 0}
-#choices span{width:67px;text-align:left;font-size:13px;color:var(--gold);flex-shrink:0}
-#choices>div>div>div{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:1}
-#choices button:has(+.swatch):not(.swatch){flex:none}
-#choices button{font-size:12px;margin:0;min-height:34px;padding:0 8px;flex:1;width:auto}
-#choices button[aria-pressed=true]{border-color:var(--gold);background:#58432a}
-#choices .swatch{background:var(--color);border-radius:40px;width:28px;min-height:28px;flex:none}
-#choices .swatch[aria-pressed=true]{background:var(--color);box-shadow:0 0 0 2px #15141d,0 0 0 4px var(--gold)}
+/* The avatar editor shows one part at a time. Only the choices scroll, so Save stays in reach. */
+dialog#wardrobe{width:min(420px,95vw);overflow:hidden}
+#wardrobe section{display:flex;flex-direction:column;box-sizing:border-box;height:min(720px,92dvh)}
+#wardrobe h1{font-size:26px;margin:0 0 12px}
+#wardrobe :is(#lookTabs,#lookParts,#choices,#lookEnd) button{margin:0}
+#lookTabs button,#lookParts button,#lookEnd button{width:auto}
+#mirror{display:block;width:100%;height:clamp(110px,24dvh,210px);flex-shrink:0;background:radial-gradient(ellipse at center,#605264,#2b2836 80%);border-radius:16px}
+#lookTabs{display:flex;margin-top:12px;border-bottom:1px solid #ffffff1c;flex-shrink:0}
+#lookTabs button{flex:1;min-height:42px;padding:0;font-size:15px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:#b9b1b8}
+#lookTabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#lookParts{display:flex;justify-content:center;gap:2px;margin:10px 0;flex-shrink:0}
+#lookParts button{min-height:34px;padding:0 12px;font-size:13px;border:0;border-radius:20px;background:none;color:#b9b1b8}
+#lookParts button[aria-pressed=true]{background:#ffffff17;color:#fff9eb}
+#choices{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));grid-auto-rows:max-content;gap:8px;align-content:start;padding:3px;scrollbar-width:thin}
+#choices button{min-height:0;padding:0 0 8px;font-size:12px;font-weight:400;line-height:1.2;border:2px solid transparent;border-radius:14px;background:#ffffff0a;color:#d6cfd1}
+#choices canvas{display:block;width:100%;aspect-ratio:1;margin-bottom:5px;border-radius:12px}
+#choices button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#choices.swatches{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:14px 8px;justify-items:center;padding-top:10px}
+#choices.swatches button{width:46px;height:46px;padding:0;border:1px solid #ffffff2e;border-radius:50%;background:var(--color,#ffffff0a)}
+#choices.swatches button[aria-pressed=true]{box-shadow:0 0 0 3px #18161f,0 0 0 5px var(--gold)}
+#lookEnd{display:flex;gap:8px;padding-top:14px;flex-shrink:0}
+#lookEnd button{flex:1}
+#randomLook{border-color:transparent;background:none}
+@media(min-width:800px),(max-height:520px) and (min-width:600px){
+  dialog#wardrobe{width:min(800px,95vw)}
+  #wardrobe section{display:grid;grid-template:auto auto auto 1fr auto/minmax(0,5fr) minmax(0,7fr);column-gap:24px;height:min(642px,92dvh)}
+  #wardrobe h1{grid-column:1/-1}
+  #mirror{grid-area:2/1/6/2;height:100%;min-height:0}
+  #lookTabs,#lookParts,#choices,#lookEnd{grid-column:2}
+  #lookTabs{margin-top:0}
+  #choices:not(.swatches){grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+}
+@media(max-height:520px){
+  #wardrobe section{padding:10px 16px}
+  #wardrobe h1{font-size:20px;margin-bottom:4px}
+  #lookTabs button{min-height:32px}
+  #lookParts{margin:4px 0}
+  #lookParts button{min-height:28px}
+  #lookEnd{padding-top:6px}
+}
 #reactionList{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
 #reactionList button{grid-column:span 2;margin:0;padding:12px 4px;font-size:13px;white-space:normal;text-wrap:balance}
 #reactionList button:nth-child(n+7){grid-column:span 3}

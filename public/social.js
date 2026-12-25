@@ -6,7 +6,7 @@ export const hairColors=['#261c21','#663a2a','#b55330','#e6b866','#ced1d7','#634
 export const styles=['Crop','Curls','Long','Bun','Shaved','Afro','Ponytail','Locs','Mohawk','Quiff','Bob']
 export const glasses=['None','Specs','Shades','Square','Aviators']
 export const fits=['Varsity','Sweater','Tracksuit','Hoodie','Suit','T-shirt','Aloha']
-export const hats=['None','Cap','Beanie','Backwards cap','Visor','Cowboy','Fedora','Bucket','Crown']
+export const hats=['None','Cap','Beanie','Snapback','Visor','Cowboy','Fedora','Bucket','Crown']
 export const beards=['None','Stubble','Mustache','Goatee','Full beard']
 export const mouths=['Smile','Poker face','Smirk','Grin']
 // The first trim picks a color that suits the shirt.

@@ -350,26 +350,58 @@ function figure(parent,look){
 }
 
 // A separate small scene keeps the dressing room independent of table lighting.
+// It draws out of sight and copies each picture to where it belongs.
 export function portrait(canvas){
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-  renderer.setSize(800,640,false)
-  const stage=new T.Scene(),camera=new T.OrthographicCamera(-1,1,.8,-.8,.01,10)
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+  const size=new T.Vector2()
+  let queue=[],frame=0
+  const stage=new T.Scene(),camera=new T.OrthographicCamera()
   const key=new T.DirectionalLight(0xfff0d6,2.1)
   key.position.set(2,4,3)
   stage.add(key,new T.HemisphereLight(0xfff8ee,0xd1c9fc,1.9))
-  let model
-  // Clothes show the whole figure standing. Everything else is closer up.
-  return (look,whole)=>{
-    const y=whole?.07:.612
-    camera.zoom=whole?.78:1.83
+  // Draws a look with its middle at height y, at least wide by high from there to each edge.
+  function draw(onto,look,y,wide,high,turn){
+    const {width,height}=onto
+    renderer.getSize(size)
+    if(size.x!==width || size.y!==height)renderer.setSize(width,height,false)
+    const aspect=width/height,tall=Math.max(high,wide/aspect)
+    Object.assign(camera,{left:-tall*aspect,right:tall*aspect,top:tall,bottom:-tall,near:.01,far:10})
     camera.position.set(0,y+.075,3)
     camera.lookAt(0,y,0)
     camera.updateProjectionMatrix()
-    model?.dispose()
-    model=figure(stage,look)
-    model.pose(whole?1:0,0)
-    model.root.rotation.y=whole?.3:.15
+    const model=figure(stage,look)
+    model.pose(1,0)
+    model.root.rotation.y=turn
     renderer.render(stage,camera)
+    model.dispose()
+    const c=onto.getContext('2d')
+    c.clearRect(0,0,width,height)
+    c.drawImage(renderer.domElement,0,0)
+  }
+  function next(){
+    frame=0
+    const job=queue.shift()
+    if(!job)return
+    job()
+    frame=requestAnimationFrame(next)
+  }
+  return {
+    // Clothes show the whole figure. Everything else is closer up.
+    show(look,whole){
+      const sharp=Math.min(2,devicePixelRatio)
+      const width=Math.round(canvas.clientWidth*sharp),height=Math.round(canvas.clientHeight*sharp)
+      if(!width || !height)return
+      canvas.width=width;canvas.height=height
+      if(whole)draw(canvas,look,.07,.42,1.02,.3)
+      // A tall frame shows more below the head, not more space above it.
+      else draw(canvas,look,Math.min(.63,1.07-.4*height/width),.4,.44,.15)
+    },
+    // Small pictures of one part, each [look, canvas], framed as [y, size]. One
+    // is drawn per frame, so opening a part never stalls the page.
+    tiles(pictures,[y,size]=[]){
+      queue=pictures.map(([look,tile])=>()=>draw(tile,look,y,size,size,.15))
+      if(!frame)frame=requestAnimationFrame(next)
+    }
   }
 }
 
