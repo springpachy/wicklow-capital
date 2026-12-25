@@ -688,7 +688,6 @@ function walkNote(){
 }
 setInterval(()=>{if(roaming && awayUntil)walkNote()},500)
 $('roam').onclick=getUp
-$('getUp').onclick=()=>{dialog.close();getUp()}
 $('sit').onclick=sitDown
 $('enter').onclick=()=>roaming?sitDown():getUp()
 function openSeats(){
@@ -1446,14 +1445,14 @@ function modal(title,desc,primary,submit,opts={}){
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
   $('corner').hidden=!menu || roaming
-  $('getUp').hidden=!menu || roaming || !state || !!state.ledger.closed
   $('sitOut').hidden=!menu || roaming || !state?.room || !!state.ledger.closed
   $('tour').hidden=!opts.tour
   $('prefs').hidden=!menu
   $('primary').hidden=!primary
   openTab($('viewTab'))
   showFov()
-  $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
+  // Keyboards have C for this. Phones have no quicker way.
+  $('switchSeat').hidden=!menu || !touch.matches || !state || !!state.ledger.closed
   $('bombPractice').hidden=!menu || !!room
   $('buyRow').hidden=!opts.buy
   $('buy').disabled=!opts.buy
