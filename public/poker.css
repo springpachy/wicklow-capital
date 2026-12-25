@@ -55,8 +55,22 @@ body:not(.closeView) :is(.tag.own,.emote){display:none}
 .closeView .tag.playing{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 22px #ffcd8588}
 /* The player's own cards sit at the bottom, so nothing darkens them. */
 .closeView #shade{background:linear-gradient(#080611bd,transparent 20%)}
-.closeView .tag.folded{opacity:.5}
-.closeView .did.allIn{background:var(--gold);color:#271b17;border-radius:6px;padding:1px 6px;margin-top:2px}
+.closeView .tag.folded{opacity:1}
+.closeView .tag.folded>div{color:#8f8890}
+.closeView .tag.folded small:not(.did){color:#8f7d62}
+/* The last action hangs below the label in its own pill, colored by kind. Only folds are red. */
+.closeView .tag>div:first-child{max-width:none;overflow:visible}
+.closeView .tag .did{position:absolute;left:50%;top:calc(100% - 4px);translate:-50%;padding:4px 13px 5px;border-radius:20px;border:2px solid #11121b;box-shadow:0 4px 12px #0007;
+  background:#454a63;color:#fff;font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.closeView .tag .did.called{background:#1f7a5c}
+.closeView .tag .did:is(.bet,.raised){background:#ffb45e;color:#21140a}
+.closeView .tag .did.all{background:#7a3ff0}
+.closeView .tag .did.folded{background:#211f29;color:#ff5f52}
+.closeView .tag .did.won{background:var(--gold);color:#271b17}
+.closeView .tag .did:is(.small,.big){background:#2f3040;color:#d9d3dc;font-size:13px;font-weight:600}
+.closeView .tag .did.fresh{animation:acted .35s ease-out}
+@keyframes acted{from{scale:1.22}}
+@media(prefers-reduced-motion:reduce){.closeView .tag .did.fresh{animation:none}}
 .emote{position:absolute;right:-24px;top:-17px;font-size:20px;line-height:32px;min-width:32px;padding:0 4px;text-align:center;color:#271b17;background:#fff3d9;border-radius:20px;box-shadow:0 4px 12px #0005}
 #reactionNote:not(:empty){position:fixed;top:20%;left:50%;transform:translateX(-50%);pointer-events:none;color:#271b17;background:#fff3d9;border-radius:30px;padding:10px 22px;box-shadow:0 8px 22px #0003;max-width:94vw;width:max-content;text-align:center;overflow-wrap:anywhere}
 #raiseBox{bottom:calc(100% + 6px);width:100%;min-width:300px;flex-wrap:wrap;gap:6px;background:#15141df7}
@@ -112,6 +126,8 @@ dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-be
   #moving{margin-bottom:5px;z-index:2}
   .tag{font-size:11px;padding:4px 6px}
   .tag small{font-size:10px}
+  .closeView .tag .did{font-size:12px;padding:2px 8px 3px}
+  .closeView .tag .did:is(.small,.big){font-size:11px}
   #lookHint{display:none}
 }
 @media(max-height:520px) and (orientation:landscape){
