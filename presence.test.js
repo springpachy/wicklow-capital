@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dress,presence} from './presence.js'
-import {reactions} from './public/social.js'
+import {reactions,options,validLook,fullLook,defaultLook} from './public/social.js'
 import {Game,player} from './game.js'
 
 function session(){
@@ -29,6 +29,25 @@ test('avatars allow only known customization options, and emotes stay at the sen
   emit({type:'emote',id:1,seat:1})
   emit({type:'emote',id:2})
   assert.deepEqual(messages,[0,1].map(i=>[i,{type:'emote',seat:0,id:1}]))
+})
+
+test('looks saved with six parts still work and keep their hat or glasses',()=>{
+  assert.ok(validLook(defaultLook('Theo')) && validLook([5,7,5,4,4,2]))
+  assert.deepEqual(fullLook([2,0,1,3,1,0]),[2,0,1,3,1,0,0,0,0,0,0,0,0])
+  assert.deepEqual(fullLook([0,2,3,0,3,1]),[0,2,3,0,0,1,1,0,0,0,0,0,0])
+  assert.deepEqual(fullLook([0,2,3,0,4,1]),[0,2,3,0,0,1,2,0,0,0,0,0,0])
+})
+
+test('a full look reaches the table, and one with an unknown part does not',()=>{
+  const {g,emit,messages}=session()
+  const last=options.map(list=>list.length-1)
+  assert.equal(fullLook(last),last)
+  for(let i=0;i<last.length;i++)assert.equal(validLook(last.with(i,last[i]+1)),false)
+  assert.equal(validLook([...last,0]),false)
+  assert.equal(validLook(last.slice(0,9)),false)
+  emit({type:'look',look:last})
+  assert.equal(messages.length,2)
+  assert.deepEqual(g.view(1).players[0].look,last)
 })
 
 test('each table phrase reaches both players with its own emote ID',()=>{

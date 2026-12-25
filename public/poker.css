@@ -82,14 +82,24 @@ body:not(.closeView) :is(.tag.own,.emote){display:none}
 #amount{flex:1}
 #raiseBox #size{width:75px;padding:8px}
 #raiseBox #all{padding:0 10px}
+dialog#wardrobe{width:min(460px,95vw)}
 dialog.pokerPanel{padding:0;width:min(400px,95vw);max-height:92dvh;overscroll-behavior:contain}
 .pokerPanel section{padding:20px}
 .pokerPanel h1{font-size:30px;margin:0 0 14px}
 .pokerPanel .dismiss{position:absolute;right:12px;top:6px;margin:0;width:40px;border:none;background:none;padding:0;font-size:24px}
 #mirror{width:100%;height:clamp(108px,24vh,210px);object-fit:contain;background:radial-gradient(ellipse at center,#605264,#2b2836 80%);border-radius:16px}
-#choices>div{display:flex;align-items:center;gap:8px;margin:10px 0}
+#lookTabs,#lookEnd{display:flex;gap:6px;margin-top:10px}
+#lookTabs button,#lookEnd button{margin:0;flex:1;width:auto}
+#lookTabs button{min-height:36px;padding:0 6px;font-size:14px}
+#lookTabs button[aria-pressed=true]{border-color:var(--gold);background:#58432a;color:var(--gold)}
+/* Every tab takes up the same space, so the panel keeps its size. */
+#choices{display:grid}
+#choices>div{grid-area:1/1}
+#choices>.off{visibility:hidden}
+#choices>div>div{display:flex;align-items:center;gap:8px;margin:10px 0}
 #choices span{width:67px;text-align:left;font-size:13px;color:var(--gold);flex-shrink:0}
-#choices>div>div{display:flex;flex-wrap:wrap;gap:5px;flex:1}
+#choices>div>div>div{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:1}
+#choices button:has(+.swatch):not(.swatch){flex:none}
 #choices button{font-size:12px;margin:0;min-height:34px;padding:0 8px;flex:1;width:auto}
 #choices button[aria-pressed=true]{border-color:var(--gold);background:#58432a}
 #choices .swatch{background:var(--color);border-radius:40px;width:28px;min-height:28px;flex:none}
