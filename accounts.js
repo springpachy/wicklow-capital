@@ -7,11 +7,24 @@ const minute=60000
 const lifetime=12*60*minute
 
 export function configure(env=process.env){
-  const {APP_ORIGIN:origin,SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:secret}=env
+  const url=env.SUPABASE_URL?.trim()
+  const pub=env.SUPABASE_PUBLISHABLE_KEY?.trim()
+  const secret=env.SUPABASE_SECRET_KEY?.trim()
   if(!url && !pub && !secret)return null
-  if(!url || !pub || !secret || !origin || new URL(url).protocol!=='https:' ||
-    new URL(origin).origin!==origin || !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)){
-    throw new Error('Check APP_ORIGIN and all three Supabase settings in .env')
+  // Use the deployment's trusted URL, never the Host header from a request.
+  const origin=(env.APP_ORIGIN?.trim() || env.RENDER_EXTERNAL_URL?.trim())?.replace(/\/$/,'')
+  const missing=[]
+  if(!url)missing.push('SUPABASE_URL')
+  if(!pub)missing.push('SUPABASE_PUBLISHABLE_KEY')
+  if(!secret)missing.push('SUPABASE_SECRET_KEY')
+  if(!origin)missing.push('APP_ORIGIN')
+  if(missing.length)throw new Error('Missing account settings: '+missing.join(', '))
+  if(!URL.canParse(url) || new URL(url).protocol!=='https:'){
+    throw new Error('SUPABASE_URL must be an HTTPS project URL.')
+  }
+  if(!URL.canParse(origin) || new URL(origin).origin!==origin ||
+    !/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)){
+    throw new Error('Set APP_ORIGIN to the game origin without a path, for example https://wicklow-capital.onrender.com')
   }
   return {
     origin,store:supabaseStore(url,secret),
