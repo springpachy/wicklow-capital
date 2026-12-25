@@ -258,6 +258,12 @@ button kbd{margin:0 0 0 8px;padding:1px 6px;font-size:11px;border-color:currentC
 .effect{display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid #fff2;padding:12px 0}
 .effect button{margin:0;width:86px;min-height:38px;flex-shrink:0;padding:0 6px;color:var(--gold);font-size:14px}
 .effect button:disabled{opacity:.55;cursor:default}
+#cutscene{position:relative;width:52px;min-height:30px;height:30px;padding:0;border-radius:15px;background:#fff2;transition:background .2s,border-color .2s}
+#cutscene:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#ccc7c6;transition:transform .2s,background .2s}
+#cutscene:after{content:"";position:absolute;inset:-8px} /* A finger-sized target around the small switch. */
+#cutscene[aria-checked=true]{background:var(--gold);border-color:var(--gold)}
+#cutscene[aria-checked=true]:before{transform:translateX(22px);background:#271b17}
+@media(prefers-reduced-motion:reduce){#cutscene,#cutscene:before{transition:none}}
 .effect small,#npcHint{display:block;color:#ccc7c6;font-size:13px;line-height:1.4;margin:4px 0 0}
 #npcHint{margin-bottom:10px}
 #effectStatus{position:fixed;left:3%;top:calc(3.6% + 65px);font-size:12px;background:var(--glass);border:1px solid #ffa58855;border-radius:12px;padding:6px 10px;max-width:32vw;pointer-events:none}

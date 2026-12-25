@@ -1673,8 +1673,7 @@ function showEffects(g){
   $('catHint').textContent=g.cat?'Exploring the house.':g.catOff?'Staying outside while the cutscene is off.':roaming?'Take a seat to let the cat in.':'The closest player opens the balcony door. Play pauses for 15 seconds.'
   // A private table gets one visit, so the setting has nothing left to change after it.
   $('cutsceneRow').hidden=!!g.ledger.closed || !!g.room && !!g.cat
-  $('cutscene').textContent=g.catOff?'Turn on':'Turn off'
-  $('cutscene').setAttribute('aria-label',$('cutscene').textContent+' the cat cutscene')
+  $('cutscene').setAttribute('aria-checked',!g.catOff)
   $('cutsceneHint').textContent=(g.catOff?'Off':'On')+(g.room?' for everyone. Any player can change it.':'. New practice hands keep this setting.')
   const restart=!g.room && inHand(g)
   const available=g.players.some((p,i)=>!p && !g.players.some(q=>q?.moving===i))
