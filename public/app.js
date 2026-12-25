@@ -872,8 +872,8 @@ function openTab(tab){
   }
   const audioOpen=tab===$('audioTab')
   $('dialog').classList.toggle('audioOpen',audioOpen)
-  // Otherwise Enter on a slider would press the hidden Center view button.
-  $('primary').disabled=audioOpen
+  // Otherwise Enter on a slider would press a button that isn't showing.
+  $('primary').disabled=audioOpen || $('primary').hidden
 }
 for(const tab of prefTabs){
   tab.onclick=()=>openTab(tab)
@@ -1450,6 +1450,7 @@ function modal(title,desc,primary,submit,opts={}){
   $('sitOut').hidden=!menu || roaming || !state?.room || !!state.ledger.closed
   $('tour').hidden=!opts.tour
   $('prefs').hidden=!menu
+  $('primary').hidden=!primary
   openTab($('viewTab'))
   showFov()
   $('switchSeat').hidden=!menu || !state || !!state.ledger.closed
@@ -1526,10 +1527,9 @@ function freshPractice(bomb){
   modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against '+(3+npcs.length)+' computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb,npcs)},{buy:true})
 }
 $('bombPractice').onclick=()=>freshPractice(true)
-$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'Center view',()=>{
+$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'',()=>{
   dialog.close()
-  if(roaming)sitDown()
-  else center()
+  sitDown()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
 function seatPlan(){
   const {players,you}=state,turn=inHand(state)?0:-1
