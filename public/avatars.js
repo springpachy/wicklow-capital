@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {scene,group,mesh,box,ball,cyl,texture} from './model.js'
 import {join} from './sight.js'
+import {drinkModel,drinkHeights} from './drinks.js'
 import {seats,tableOrigin,visitDuration,avatarSize,standingHip} from './layout.js'
-import {tones,colors,hairColors,trims,pants,shoes,defaultLook,fullLook} from './social.js'
+import {tones,colors,hairColors,trims,pants,shoes,defaultLook,fullLook,drinkIndex} from './social.js'
 
 const ink=0x211e2a, cream=0xffefd2, denim=0x313852, gold=0xe3b04b, white=0xf8f5ee
 const pi=Math.PI
@@ -360,20 +361,29 @@ export function portrait(canvas){
   key.position.set(2,4,3)
   stage.add(key,new T.HemisphereLight(0xfff8ee,0xd1c9fc,1.9))
   // Draws a look with its middle at height y, at least wide by high from there to each edge.
-  function draw(onto,look,y,wide,high,turn){
+  function draw(onto,look,y,wide,high,turn,drink=false){
     const {width,height}=onto
     renderer.getSize(size)
     if(size.x!==width || size.y!==height)renderer.setSize(width,height,false)
     const aspect=width/height,tall=Math.max(high,wide/aspect)
     Object.assign(camera,{left:-tall*aspect,right:tall*aspect,top:tall,bottom:-tall,near:.01,far:10})
-    camera.position.set(0,y+.075,3)
+    const lift=look[drinkIndex]===2?1.52:.88
+    camera.position.set(0,y+(drink?lift:.075),3)
     camera.lookAt(0,y,0)
     camera.updateProjectionMatrix()
-    const model=figure(stage,look)
-    model.pose(1,0)
-    model.root.rotation.y=turn
-    renderer.render(stage,camera)
-    model.dispose()
+    if(drink){
+      const item=drinkModel(look[drinkIndex])
+      item.rotation.y=turn
+      stage.add(item)
+      renderer.render(stage,camera)
+      item.removeFromParent()
+    }else{
+      const model=figure(stage,look)
+      model.pose(1,0)
+      model.root.rotation.y=turn
+      renderer.render(stage,camera)
+      model.dispose()
+    }
     const c=onto.getContext('2d')
     c.clearRect(0,0,width,height)
     c.drawImage(renderer.domElement,0,0)
@@ -387,21 +397,27 @@ export function portrait(canvas){
   }
   return {
     // Clothes show the whole figure. Everything else is closer up.
-    show(look,whole){
+    show(look,whole,drink){
       const sharp=Math.min(2,devicePixelRatio)
       const width=Math.round(canvas.clientWidth*sharp),height=Math.round(canvas.clientHeight*sharp)
       if(!width || !height)return
       canvas.width=width;canvas.height=height
-      if(whole)draw(canvas,look,.07,.42,1.02,.3)
+      if(drink)drawDrink(canvas,look)
+      else if(whole)draw(canvas,look,.07,.42,1.02,.3)
       // A tall frame shows more below the head, not more space above it.
       else draw(canvas,look,Math.min(.63,1.07-.4*height/width),.4,.44,.15)
     },
     // Small pictures of one part, each [look, canvas], framed as [y, size]. One
     // is drawn per frame, so opening a part never stalls the page.
-    tiles(pictures,[y,size]=[]){
-      queue=pictures.map(([look,tile])=>()=>draw(tile,look,y,size,size,.15))
+    tiles(pictures,[y,size]=[],drink=false){
+      queue=pictures.map(([look,tile])=>()=>drink?drawDrink(tile,look):draw(tile,look,y,size,size,.15))
       if(!frame)frame=requestAnimationFrame(next)
     }
+  }
+  function drawDrink(onto,look){
+    const id=look[drinkIndex]
+    const height=drinkHeights[id]
+    draw(onto,look,height/2,.071,Math.max(.07,height*.64),-.12,true)
   }
 }
 
@@ -445,7 +461,7 @@ export function cast(draw){
       const opening=g.cat?.seat===i && g.now-g.cat.started<visitDuration
       if(!p || !p.online && !opening){remove(i);return}
       const look=p.look||defaultLook(p.name)
-      const key=JSON.stringify([p.name,look])
+      const key=JSON.stringify([p.name,look.slice(0,drinkIndex)])
       let a=actors.get(i)
       if(a?.key!==key){
         remove(i)

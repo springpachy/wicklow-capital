@@ -8,8 +8,10 @@ import {chips,counts,ANTE} from './stakes.js'
 const top=.765, leather=material(0x26212a,{roughness:.54})
 const silver=material(0xb4aba0,{metalness:.36,roughness:.32})
 
-import {seats,straight,line,lineWidth,chipRadius,chipGap,betPlace,potPlace,roomy,cardDepth,stackOffset,buttonPlaces,buttonRadius} from './layout.js'
+import {seats,cupPlaces,straight,line,lineWidth,chipRadius,chipGap,betPlace,potPlace,roomy,cardDepth,stackOffset,buttonPlaces,buttonRadius} from './layout.js'
 import {collateral} from './actors.js'
+import {drinkIndex} from './social.js'
+import {drinkModel,drinkHeights} from './drinks.js'
 export const angle=([x,z])=>Math.atan2(x,z)
 const center=group(tableArea,0,top,0)
 const spots=[]
@@ -229,11 +231,10 @@ function buttonFace(zyn){
     if(zyn){
       disk(256,'#0c7542');disk(242,'#40bc64');disk(221,'#15844d')
       disk(212,'#f8faf2')
-      c.fillStyle='#128043';c.font='900 173px Arial';c.fillText('ZYN',0,45,360)
-      c.font='bold 51px Arial';c.fillText('P L O',0,121)
+      c.fillStyle='#128043';c.font='900 173px Arial';c.fillText('ZYN',0,76,360)
       for(let i=-2;i<=2;i++)diskDot(i)
       function diskDot(i){
-        c.beginPath();c.arc(i*35,-125,10,0,pi*2);c.fill()
+        c.beginPath();c.arc(i*35,-104,10,0,pi*2);c.fill()
       }
     }else{
       disk(256,'#ffd3bd');disk(240,'#241c1c')
@@ -451,10 +452,7 @@ export function buildTable(){
     double.push(boardX.map(x=>card(spread,x,z,.105)))
   }
   shadow(tableArea,0,.009,0,3.6,2.3)
-  for(const side of [-1,1])for(const end of [-1,1]){
-    cupHolder(side*.337,end*.519,side===1 && end===1)
-    cupHolder(side*(straight+.389),end*.344,false)
-  }
+  for(const [x,z] of cupPlaces)cupHolder(x,z)
   seats.forEach(([x,z],i)=>{
     const pos=group(tableArea,x,0,z)
     const dx=x-Math.max(-straight,Math.min(straight,x))
@@ -472,20 +470,36 @@ export function buildTable(){
   })
 }
 
-function cupHolder(x,z,withDrink){
-    const cup=group(tableArea,x,.813,z)
-    ring(cup,silver,0,0,0,.045,.006)
-    cyl(cup,0x423e3c,0,-.001,0,.044,.002)
-    ring(cup,0x777273,0,.001,0,.035,.002)
-    if(withDrink){
-      const plastic=material(0xf0e3d5,{transparent:true,opacity:.43,roughness:.23})
-      const drink=group(cup,0,0,0)
-      cyl(drink,plastic,0,.067,0,.035,.14,.047)
-      cyl(drink,0xa36a42,0,.046,0,.034,.098,.043)
-      cyl(drink,plastic,0,.14,0,.052,.011,.051)
-      ring(drink,silver,0,.142,0,.051,.002)
-      cyl(drink,0x147ac5,.009,.182,0,.004,.119).rotation.z=-.16
-    }
+const holders=[]
+function cupHolder(x,z){
+  const cup=group(tableArea,x,.813,z)
+  ring(cup,silver,0,0,0,.045,.006)
+  cyl(cup,0x423e3c,0,-.001,0,.044,.002)
+  ring(cup,0x777273,0,.001,0,.035,.002)
+  const slot=group(tableArea,x,.815,z)
+  const [sx,sz]=seats[holders.length]
+  // Face the label toward the person looking in from this seat.
+  const scale=(1.1+.45*Math.sin(angle([sx,sz]))**4)/Math.hypot(sx,sz)
+  slot.rotation.y=angle([scale*sx-x,scale*sz-z])
+  gameParts.push(slot)
+  holders.push(slot)
+}
+
+export function syncDrink(i,player){
+  const slot=holders[i]
+  const id=player?.online?player.look?.[drinkIndex]||0:0
+  if(slot.userData.drink===id)return
+  slot.userData.drink=id
+  slot.clear()
+  if(id)slot.add(drinkModel(id))
+}
+
+export function hitsDrink(ray,i){
+  const holder=holders[i]
+  const bottom=holder.getWorldPosition(new T.Vector3())
+  const top=bottom.clone()
+  top.y+=drinkHeights[holder.userData.drink]
+  return ray.distanceSqToSegment(bottom,top)<.055**2
 }
 
 export function syncTable(g){
@@ -510,6 +524,7 @@ export function syncTable(g){
   arrange()
   spots.forEach(({cards,four,stack,pledge,dealer,zyn},i)=>{
     const p=g.players[i]
+    syncDrink(i,p)
     const animation=pledge(p?.pledges,g.number,i)
     if(animation)toss=animation
     stack(counts(p?.stack||0))

@@ -1,6 +1,6 @@
 import {cast,portrait} from './avatars.js'
 import {allInCards} from './pack.js'
-import {tones,colors,hairColors,options,reactions,validLook,fullLook} from './social.js'
+import {tones,colors,hairColors,options,reactions,validLook,fullLook,drinkIndex} from './social.js'
 
 const $=id=>document.getElementById(id)
 function loadLook(){
@@ -56,7 +56,8 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
       ['Pants',10,['Denim','Black','Khaki','Gray','Burgundy','Cream','Olive']],
       ['Shoes',11,['Cream','Black','Red','Brown','Blue','Gold']]
     ]],
-    ['Extras',[['Hat',6,null,[.73,.37]],['Glasses',4,null,[.65,.24]],['Accessory',12,null,[.55,.4]]]]
+    ['Extras',[['Hat',6,null,[.73,.37]],['Glasses',4,null,[.65,.24]],['Accessory',12,null,[.55,.4]]]],
+    ['Drink',[['Drink',drinkIndex]]]
   ]
   let tab=0,part=0
   const press=(buttons,i)=>Array.from(buttons).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
@@ -68,15 +69,20 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
     return b
   }
   function paint(){
-    preview.show(draft,tabs[tab][0]==='Clothes')
+    preview.show(draft,tabs[tab][0]==='Clothes',tabs[tab][1][part][1]===drinkIndex)
     press($('choices').children,draft[tabs[tab][1][part][1]])
   }
   function show(i,j=0){
     tab=i;part=j
     const parts=tabs[i][1],[name,at,names,frame]=parts[j]
+    const drink=at===drinkIndex
+    $('mirror').ariaLabel=drink?'Drink preview':'Character preview'
+    $('lookTitle').textContent=drink?'Your drink':'Your avatar'
+    $('saveLook').textContent=drink?'Save drink':'Save look'
     press($('lookTabs').children,i)
     $('lookParts').replaceChildren()
-    parts.forEach(([title],k)=>button($('lookParts'),title,()=>{
+    if(drink)$('lookParts').textContent='In the cup holder to your right'
+    else parts.forEach(([title],k)=>button($('lookParts'),title,()=>{
       show(tab,k)
       $('lookParts').children[k].focus()
     }))
@@ -85,7 +91,7 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
     list.replaceChildren()
     list.scrollTop=0
     list.ariaLabel=name
-    list.className=names?'swatches':''
+    list.className=drink?'drinks':names?'swatches':''
     options[at].forEach((value,k)=>{
       const b=button(list,names?'':value,()=>{draft[at]=k;paint()})
       if(names){
@@ -103,19 +109,23 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
     })
     preview??=portrait($('mirror'))
     paint()
-    preview.tiles(pictures,frame??undefined)
+    preview.tiles(pictures,frame??undefined,drink)
   }
   tabs.forEach(([title],i)=>button($('lookTabs'),title,()=>show(i)))
   $('randomLook').onclick=()=>{
-    draft=options.map(list=>Math.floor(Math.random()*list.length))
+    const drink=tabs[tab][1][part][1]===drinkIndex
+    const random=list=>Math.floor(Math.random()*list.length)
+    if(drink)draft[drinkIndex]=random(options[drinkIndex])
+    else draft=options.map((list,i)=>i===drinkIndex?draft[i]:random(list))
     show(tab,part)
   }
   addEventListener('resize',()=>{if(editor.open)paint()})
-  $('profile').onclick=()=>{
+  function customize(i){
     draft=current.slice()
     open(editor)
-    show(0)
+    show(i)
   }
+  $('profile').onclick=()=>customize(0)
   $('saveLook').onclick=()=>{
     current=look=draft.slice()
     if(!signedIn)localStorage.setItem('wicklow-look',JSON.stringify(look))
@@ -251,5 +261,6 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
     sent=performance.now()
     send('pose',pose)
   }
-  return {sync,message,walk,animate:people.animate,resetWalk(){lastPose='';clearTimeout(pending)}}
+  return {sync,message,walk,animate:people.animate,chooseDrink:()=>customize(tabs.length-1),
+    resetWalk(){lastPose='';clearTimeout(pending)}}
 }

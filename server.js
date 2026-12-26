@@ -14,7 +14,7 @@ import {checkVisit,setCutscene,pauseLeft,turnClock,clearTurnClock,extend} from '
 import {BUY_IN, validAmount} from './public/stakes.js'
 
 const config=configure()
-const files = new Map(['career.js','career.css','avatars.js','social.js','pack.js','poker.wasm','poker.css','poker.js','odds-worker.js',
+const files = new Map(['career.js','career.css','avatars.js','drinks.js','social.js','pack.js','poker.wasm','poker.css','poker.js','odds-worker.js',
   'stakes.js','book.js','book.css','index.html','style.css','app.js','room.js','table.js','model.js',
   'house.js','walk.js','sight.js','decor.js','layout.js','effects.js','cat.js','patrol.js','kitchen.js','actors.js'].map(f=>['/'+f,'public/'+f]))
 for (const f of ['three.module.js','three.core.js']) files.set('/'+f,'node_modules/three/build/'+f)

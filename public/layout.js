@@ -16,6 +16,12 @@ export const opponents=[
 // ends are half circles around x = ±straight. Bets and the pot stay inside the
 // printed white line, and each player's own chips stay outside it.
 export const straight=.553
+// One holder to the right of each seat, following the rail counterclockwise.
+const corner=straight+.389
+export const cupPlaces=[
+  [.337,.519],[-.337,.519],[-corner,.344],[-corner,-.344],
+  [-.337,-.519],[.337,-.519],[corner,-.344],[corner,.344]
+]
 export const chipRadius=.0215
 export const chipGap=.046
 export const line={straight:.597,radius:.228}

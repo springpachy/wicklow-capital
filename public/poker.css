@@ -103,6 +103,17 @@ dialog#wardrobe{width:min(420px,95vw);overflow:hidden}
 #choices button{min-height:0;padding:0 0 8px;font-size:12px;font-weight:400;line-height:1.2;border:2px solid transparent;border-radius:14px;background:#ffffff0a;color:#d6cfd1}
 #choices canvas{display:block;width:100%;aspect-ratio:1;margin-bottom:5px;border-radius:12px}
 #choices button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#wardrobe:has(.drinks) #lookParts{color:#d6cfd1;font-size:13px;padding:5px 0}
+#wardrobe #choices.drinks{grid-template-columns:repeat(2,minmax(0,1fr))}
+#choices.drinks button{display:flex;flex-direction:column;align-items:center;justify-content:center;white-space:normal;text-wrap:balance;padding:6px;min-height:44px;font-size:13px}
+#choices.drinks canvas{width:min(108px,13dvh);margin:0 0 5px}
+#choices.drinks button:first-child{order:1;grid-column:1/-1;flex-direction:row;gap:6px}
+#choices.drinks button:first-child canvas{width:32px;margin:0}
+@media(max-width:799px) and (min-height:521px){
+  #wardrobe:has(.drinks) #mirror{height:clamp(100px,18dvh,185px)}
+  #choices.drinks canvas{width:clamp(46px,calc(24dvh - 112px),98px)}
+}
+@media(max-width:400px){#lookTabs button{font-size:13px}}
 #choices.swatches{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:14px 8px;justify-items:center;padding-top:10px}
 #choices.swatches button{width:46px;height:46px;padding:0;border:1px solid #ffffff2e;border-radius:50%;background:var(--color,#ffffff0a)}
 #choices.swatches button[aria-pressed=true]{box-shadow:0 0 0 3px #18161f,0 0 0 5px var(--gold)}

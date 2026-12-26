@@ -61,10 +61,12 @@ The table identifies active NPCs. They use play credit and deliberately change t
 
 Your cards sit face up on your own rail. Other players see their backs until a showdown. Folded cards stay private. Use the controls along the bottom of the screen or these shortcuts.
 
+Click the cup holder to your right, or press **P → Drink**. Pick **Tipp’s Purple Monster**, **Black coffee**, **Diet Dr Pepper**, **White Monster** or **No drink**, then select **Save drink**. Everyone sees your choice. It stays at the table while you walk around and follows you when you switch seats. **Surprise me** on the Drink tab changes only the drink.
+
 | Key | Action |
 | --- | --- |
 | G | Open room effects. |
-| P | Preview your avatar and save its face, hair, clothes and extras on this device. **Surprise me** picks a random look. |
+| P | Edit your avatar or drink. Signed-in players save their choices to their profile. Guests save them on this device. |
 | T | Send one of eleven animated table reactions. |
 | B | Switch between your seat and table view, which shows the cards and chips from above without the avatars. Emotes appear beside names. |
 | O | View the odds breakdown while the board runs out after an all-in. |

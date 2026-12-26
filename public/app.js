@@ -7,7 +7,7 @@ import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
 import {closetDoor,closetOpening,closetOpen} from './house.js'
 import {buildRoom,kitchenDoorway,doorwayLight,outdoors,places,den,divider,lights,tableArea,laundryHinge,laundryOpening,doorOpen,flames,burn,slider} from './room.js'
-import {buildTable,syncTable,slideChips,angle,gameParts,facing,focusOnCards,potLabel,roomyFelt} from './table.js'
+import {buildTable,syncTable,syncDrink,hitsDrink,slideChips,angle,gameParts,facing,focusOnCards,potLabel,roomyFelt} from './table.js'
 import {DEN,roomsInView,inPart,join} from './sight.js'
 import {reactions} from './social.js'
 import {seats,opponents} from './layout.js'
@@ -213,6 +213,11 @@ const doors=[
 ]
 let lastSlap, overDoorway=false
 const pointer=new T.Raycaster()
+function onDrink(e){
+  if(!state || roaming || overview || closeView || glide || effects.paused || effects.watching)return false
+  pointer.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera)
+  return hitsDrink(pointer.ray,state.you)
+}
 // The door under the pointer, if there is one.
 function onDoor(e){
   // The door moves out from under the pointer, so more clicks in the same spot
@@ -399,7 +404,7 @@ canvas.onpointermove=e=>{
   if(!drag){
     if(following && roaming && e.pointerType==='mouse')follow(e)
     const leaving=onDoorway(e)
-    canvas.style.cursor=leaving || onDoor(e)?'pointer':''
+    canvas.style.cursor=leaving || onDrink(e) || onDoor(e)?'pointer':''
     pointAtDoorway(leaving)
     return
   }
@@ -423,6 +428,7 @@ canvas.onpointerup=e=>{
   press=null
   if(dragged)takeMouse(true)
   if(!click)return
+  if(onDrink(at)){poker.chooseDrink();return}
   const door=!onDoorway(at) && onDoor(at)
   if(door)slapDoor(door,at)
   else if(onDoorway(at))roaming?sitDown():getUp()
@@ -571,7 +577,7 @@ function aim(){
   aimed=performance.now()
   const at=middle(),leaving=onDoorway(at)
   pointAtDoorway(leaving)
-  $('crosshair').classList.toggle('on',leaving || !!onDoor(at))
+  $('crosshair').classList.toggle('on',leaving || onDrink(at) || !!onDoor(at))
 }
 function blink(){
   if(!still.matches)$('fade').animate([{opacity:1},{opacity:1,offset:.25},{opacity:0}],{duration:420,easing:'ease-out'})
@@ -1661,7 +1667,14 @@ function connect(){
     }
     if(g.sessionStats){ledger.stats(g.sessionStats);return}
     if(g.type==='emote'){ledger.refreshStats();showEmote(g)}
-    if(['look','pose','emote'].includes(g.type)){poker.message(g);return}
+    if(['look','pose','emote'].includes(g.type)){
+      poker.message(g)
+      if(g.type==='look' && state?.players[g.seat]){
+        syncDrink(g.seat,state.players[g.seat])
+        renderer.shadowMap.needsUpdate=true
+      }
+      return
+    }
     if(g.history){ledger.csv(g.history);return}
     if(g.notice){
       notice(g.notice)
