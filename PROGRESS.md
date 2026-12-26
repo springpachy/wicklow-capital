@@ -1,6 +1,6 @@
 # Wicklow Capital progress
 
-Updated December 23, 2026
+Updated December 25, 2026
 
 [Wicklow Capital is live on Render](https://wicklow-capital.onrender.com/) for practice and private sessions with two to eight friends. It also runs locally. See the [README](README.md) for setup, house rules and banker instructions.
 
@@ -18,11 +18,13 @@ Updated December 23, 2026
 
 ## Poker avatars and odds
 
+- Hosts can choose blind presets or custom amounts and switch between ZYN rotation and manual game selection. Changes apply to the next hand. The session report accounts for mixed stakes. Career BB/100 needs the [blinds migration](supabase/migrations/202612250001_blinds.sql).
+
 [PR #9](https://github.com/springpachy/wicklow-capital/pull/9) added avatars, table controls and the Rust engine.
 
 - Players at the same private table can see each other sit, get up and walk. The avatar editor has tabs for face, hair, clothes and extras, with 13 choices in all. Hats and glasses can be worn together. Looks saved before that keep their appearance. Eleven animated reactions are available while seated.
 - Cards stay on the 3D table. Table view keeps the same table design. It enlarges the player's hand and a single board, moves the print beside that board outward, darkens the room and leaves the avatars out. Each player's last action hangs below their name in a pill colored by kind. In both views, bets and the pot stay inside the white line and each player's own chips stay outside it. Adjustable bets and pot presets are available alongside the [keyboard shortcuts](README.md#playing-at-the-table).
-- A shared Rust module handles hand evaluation, legal bets, contributions, side pots, refunds and payouts. A separate browser worker uses the same evaluator to estimate Hold’em wins and double-board Omaha equity from the flop onward.
+- A shared Rust module handles hand evaluation, legal bets, contributions, side pots, refunds and payouts. A separate browser worker uses the exposed hands to calculate Hold’em wins and double-board Omaha equity during all-in runouts.
 - Tested practice and private play locally in Edge, including two browser sessions and eight occupied seats. Verified avatar changes, walking, emotes, hidden cards, betting controls and the mobile layout.
 
 ## Room and table
@@ -39,12 +41,12 @@ Updated December 23, 2026
 ## Gameplay
 
 - Every player's stack and last action show in both views. Bets sit in front of the players and slide into the pot. All-ins deal one street at a time, and showdowns point out the winning cards.
-- Private tables have a 30-second turn clock with three time extensions, automatic dealing and sitting out. Players can choose check/fold, check or call before their turn. Odds appear in practice only.
+- Private tables have a 30-second turn clock with three time extensions, automatic dealing and sitting out. Players can choose check/fold, check or call before their turn. Odds appear after betting closes on an all-in.
 
 - The local Fisher–Yates shuffle mixes snapshots from up to six cameras in Hawaii, Hong Kong, Finland and New Zealand with fresh server randomness in Hold’em and PLO. Each hand uses a fresh AES-256-CTR stream and rejection sampling for the 51 swaps. The table menu identifies each hand’s image sources. The shuffle also works offline. See [how the shuffle works](README.md#how-the-shuffle-works).
 
 - Private invite links, practice bots, seat recovery and server-side dealing. Only the owner receives their hidden cards before showdown.
-- No-limit Hold’em with 10¢ / 20¢ blinds. Players can choose individual play-money buy-ins and buy back in after busting. The default is $20. Cream, pink, blue and purple chips are worth 10¢, 25¢, $1 and $5.
+- No-limit Hold’em with default 10¢ / 20¢ blinds. Players can choose individual play-money buy-ins and buy back in after busting. The default is $20. Cream, pink, blue and purple chips are worth 10¢, 25¢, $1 and $5.
 - Two triggers for double-board pot-limit Omaha. A same-suit Hold’em flop queues the next hand. When the dealer reaches the green ZYN marker, that deal is a bomb pot and ZYN moves one occupied seat counterclockwise afterward.
 - Two pinks per player, four hole cards and two labeled boards. The server enforces pot limits and the two-hole-card rule, then divides side pots, ties and odd cents.
 

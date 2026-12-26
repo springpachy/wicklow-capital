@@ -94,6 +94,7 @@ test('SQL migration enforces privacy, atomic snapshots, deduplication and friend
     insert into auth.users values ('${alice}'),('${bob}'),('${carol}');
   `)
   await db.exec(await readFile(new URL('./supabase/migrations/202612230001_career.sql',import.meta.url),'utf8'))
+  await db.exec(await readFile(new URL('./supabase/migrations/202612250001_blinds.sql',import.meta.url),'utf8'))
   for(const role of ['anon','authenticated']){
     await db.exec('set role '+role)
     await assert.rejects(db.exec('select * from public.wicklow_rooms'),/permission denied/)
@@ -126,4 +127,9 @@ test('SQL migration enforces privacy, atomic snapshots, deduplication and friend
   assert.equal(board[0].losses,1)
   assert.equal(board[1].me,true)
   assert.ok(!JSON.stringify(board).includes(bob))
+  const row=g.pendingResults.find(r=>r.user_id===alice)
+  assert.equal(row.big_blind,20)
+  await commit(5,[{...row,hand_no:2,net:50,big_blind:50},{...row,hand_no:3,net:20,big_blind:undefined}])
+  const mixed=(await db.query('select wicklow_career($1) as data',[alice])).rows[0].data
+  assert.equal(summarize(mixed.sessions).bb,'50.0')
 })

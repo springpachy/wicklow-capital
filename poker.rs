@@ -247,6 +247,15 @@ impl Samples {
 
 thread_local! {
     static RESULTS: Cell<[f64;6]> = const { Cell::new([0.0;6]) };
+    static EXPOSED: Cell<[[u8; 4]; 7]> = const { Cell::new([[0; 4]; 7]) };
+}
+#[no_mangle]
+pub extern "C" fn opponent(index: usize, hand: u32) {
+    EXPOSED.with(|hands| {
+        let mut cards = hands.get();
+        cards[index] = unpack(hand);
+        hands.set(cards);
+    });
 }
 #[no_mangle]
 pub extern "C" fn simulate(
@@ -260,7 +269,7 @@ pub extern "C" fn simulate(
     seed: u32,
 ) -> bool {
     if !matches!(width, 2 | 4)
-        || !(3..=5).contains(&street)
+        || !(matches!(street, 3..=5) || (street == 0 && width == 2))
         || !(2..=8).contains(&players)
         || !(1..=50000).contains(&trials)
     {
@@ -268,10 +277,13 @@ pub extern "C" fn simulate(
     }
     let boards = width / 2;
     let hero: [u8; 4] = unpack(hand);
+    let exposed = EXPOSED.with(|hands| hands.replace([[0; 4]; 7]));
+    let others = &exposed[..players - 1];
     let mut rows: [[u8; 5]; 2] = [unpack(first), unpack(second)];
     let mut known = 0u64;
     for &card in hero[..width]
         .iter()
+        .chain(others.iter().flat_map(|h| h[..width].iter()))
         .chain(rows[..boards].iter().flat_map(|b| b[..street].iter()))
     {
         if card >= 52 || known & (1u64 << card) != 0 {
@@ -289,11 +301,28 @@ pub extern "C" fn simulate(
     }
     let mut samples = Samples(seed.max(1));
     let mut sums = [0.0; 6];
-    for _ in 0..trials {
-        // Partial Fisher-Yates. Opponents keep the same four cards on both
-        // boards and no card can appear twice in the same simulated deal.
+    // Enumerate up to two remaining cards, including both PLO rivers.
+    // For larger runouts sample without replacement across both boards.
+    let missing = boards * (5 - street);
+    let count = match missing {
+        0 => 1,
+        1 => left,
+        2 => left * (left - 1),
+        _ => trials as usize,
+    };
+    for trial in 0..count {
         let mut cursor = 0;
         let mut draw = || {
+            if missing <= 2 {
+                let first = trial % left;
+                let second = trial / left;
+                cursor += 1;
+                return deck[if cursor == 1 {
+                    first
+                } else {
+                    second + usize::from(second >= first)
+                }];
+            }
             let j = cursor + samples.index(left - cursor);
             deck.swap(cursor, j);
             cursor += 1;
@@ -304,17 +333,11 @@ pub extern "C" fn simulate(
                 *c = draw();
             }
         }
-        let mut others = [[0; 4]; 7];
-        for opp in &mut others[..players - 1] {
-            for c in &mut opp[..width] {
-                *c = draw();
-            }
-        }
         let mut share = 0.0;
         for b in 0..boards {
             let score = best(&hero, &rows[b], width);
             let mut tied = 1;
-            for opp in &others[..players - 1] {
+            for opp in others {
                 let rank = best(opp, &rows[b], width);
                 if rank > score {
                     tied = 0;
@@ -339,7 +362,7 @@ pub extern "C" fn simulate(
             sums[5] += 1.0;
         }
     }
-    RESULTS.with(|r| r.set(sums.map(|v| v / trials as f64)));
+    RESULTS.with(|r| r.set(sums.map(|v| v / count as f64)));
     true
 }
 #[no_mangle]

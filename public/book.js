@@ -1,4 +1,4 @@
-import {money,BIG} from './stakes.js'
+import {money,SMALL,BIG} from './stakes.js'
 
 const $=id=>document.getElementById(id)
 const signed=n=>n<0?'−'+money(-n):n>0?'+'+money(n):'—'
@@ -32,7 +32,7 @@ export function statsRows({opened,closed,through,rows}){
   return [header,...rows.map(r=>[
     r.name,r.npc?'NPC':'Player',r.hands,r.net/100,r.holdem/100,r.plo/100,r.buyIn/100,
     r.rebuys,r.total/100,r.balance/100,r.holdemHands,r.ploHands,
-    r.holdemHands?Number((100*r.holdem/BIG/r.holdemHands).toFixed(2)):'',
+    r.holdemHands?Number((100*r.holdemBB/r.holdemHands).toFixed(2)):'',
     r.positive,r.streak,r.best/100,r.worst/100,r.comeback/100,
     r.tracked,r.uncontested,r.folds,r.vpip,r.pfr,r.threeBet,r.aggression,
     r.showdowns,r.won,r.winRate,r.scoops,r.foldsCaused,r.foldedTo,r.foldedOut,r.winsAgainst,r.nemesis,
@@ -205,8 +205,9 @@ export function sessionBook(send){
     }
     records.push([],['Time','Player','Entry','Amount'])
     for(const r of book.rows)r.deposits.forEach((d,i)=>records.push([date(d.time),r.name,d.item || (i?'Rebuy':'Buy-in'),d.amount/100]))
-    records.push([],['Hand','Game','Player','Net'])
-    for(const h of history)for(const c of h.changes)records.push([h.number,h.mode,book.rows[c.id].name,c.delta/100])
+    records.push([],['Hand','Game','Player','Net','Small blind ($)','Big blind ($)'])
+    for(const h of history)for(const c of h.changes)records.push([h.number,h.mode,book.rows[c.id].name,c.delta/100,
+      h.mode==='holdem'?(h.small??SMALL)/100:'',h.mode==='holdem'?(h.big??BIG)/100:''])
     download(records,'wicklow-'+book.opened+'.csv')
   }
   $('openBook').onclick=open

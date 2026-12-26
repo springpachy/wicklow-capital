@@ -11,7 +11,7 @@ export function beginHand(g){
   for(const p of players){
     const user_id=eligible?g.owners[p.id]:undefined
     rows[p.id]={user_id,seat_id:p.id,session_id:g.sessionId,hand_no:g.number,
-      mode:g.bomb?'plo':'holdem',heads_up:players.length===2,
+      mode:g.bomb?'plo':'holdem',big_blind:g.rules.big,heads_up:players.length===2,
       vpip:0,pfr:0,three_chance:0,three_bet:0,aggressive:0,calls:0}
   }
   return {rows,raises:0,folds:[]}

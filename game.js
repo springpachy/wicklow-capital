@@ -7,7 +7,7 @@ import {randomInt} from 'node:crypto'
 import {weakHand,findWin} from './aarush.js'
 import {opponents} from './public/layout.js'
 
-import { BUY_IN, SMALL, BIG, ANTE, money, validAmount } from './public/stakes.js'
+import { BUY_IN, BIG, ANTE, money, validAmount, defaults, validRules } from './public/stakes.js'
 
 // The top of the deck (popped last-in-first-out) is already reserved for
 // the boards. Only Sathvik's own cards and the undealt stub can be swapped.
@@ -79,6 +79,26 @@ export class Game {
   // Deal the next hand without being asked. Anyone can pause it between hands.
   auto = true
   get bomb(){return !!this.trigger}
+
+  rules = defaults
+  setRules(actor,rules){
+    if(actor!==0 || !this.code || this.ledger.closed || !validRules(rules))return false
+    const {small,big,mode}=rules
+    // The current hand keeps its blinds, minimum raise and button rules.
+    this.nextRules={small,big,mode}
+    if(!this.playing)this.applyRules()
+    return true
+  }
+
+  applyRules(){
+    if(!this.nextRules)return
+    this.rules=this.nextRules
+    delete this.nextRules
+    if(this.rules.mode!=='rotation'){
+      this.zyn=-1
+      this.queued=false
+    }
+  }
 
   toggleNPC(actor,npc){
     const spec=opponents.find(o=>o.id===npc)
@@ -170,10 +190,12 @@ export class Game {
     const {deck,source}=shuffle()
     for(const p of this.players.filter(p=>p?.moving!==undefined))this.settle(p)
     this.dealer=this.next(this.dealer,ready)
-    if(this.zyn<0)this.zyn=this.next(this.dealer,ready,-1)
-    else if(!ready(this.players[this.zyn]))this.zyn=this.next(this.zyn,ready,-1)
-    const hit=this.dealer===this.zyn
-    this.trigger=hit ? (this.queued?'ZYN + suited flop':'ZYN') : this.queued?'Suited flop':''
+    if(this.rules.mode==='rotation'){
+      if(this.zyn<0)this.zyn=this.next(this.dealer,ready,-1)
+      else if(!ready(this.players[this.zyn]))this.zyn=this.next(this.zyn,ready,-1)
+      const hit=this.dealer===this.zyn
+      this.trigger=hit ? (this.queued?'ZYN + suited flop':'ZYN') : this.queued?'Suited flop':''
+    }else this.trigger=this.rules.mode==='plo'?'Host choice':''
     this.queued=false
     this.deck=deck
     this.shuffleSource=source
@@ -183,7 +205,7 @@ export class Game {
     this.result=''
     this.winning=[]
     this.number++
-    this.price=this.increment=BIG
+    this.price=this.increment=this.rules.big
     for(const p of this.players){
       if(!p)continue
       this.ledger.enroll(p)
@@ -210,8 +232,8 @@ export class Game {
     const seated=p=>p.cards.length
     const small = this.active.length===2 ? this.dealer : this.next(this.dealer, seated)
     const big = this.next(small, seated)
-    this.pay(this.players[small],SMALL)
-    this.pay(this.players[big],BIG)
+    this.pay(this.players[small],this.rules.small)
+    this.pay(this.players[big],this.rules.big)
     this.players[small].action='Small blind'
     this.players[big].action='Big blind'
     this.advance(big)
@@ -299,12 +321,12 @@ export class Game {
       const n=row.length?1:3
       for(let j=0;j<n;j++)row.push(this.deck.pop())
     }
-    if(!this.bomb && this.street==='Flop' && this.board.every(c=>c[1]===this.board[0][1])){
+    if(this.rules.mode==='rotation' && !this.bomb && this.street==='Flop' && this.board.every(c=>c[1]===this.board[0][1])){
       this.queued=true
     }
     for(const p of this.players)if(p)Object.assign(p,{bet:0,actedAt:null,action:''})
     this.price=0
-    this.increment=BIG
+    this.increment=this.rules.big
   }
 
   finish(){
@@ -323,12 +345,14 @@ export class Game {
     this.ledger.record(this)
     completeHand(this,awards,showdown)
     if(this.zyn===this.dealer)this.zyn=this.next(this.zyn,p=>p.online && p.cards.length,-1)
+    this.applyRules()
   }
 
   view(you){
     const {street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,pending,winning,auto}=this
     const open=street==='Showdown' || pending==='runout' || pending==='showdown'
-    return {you,pending,winning,auto,shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
+    return {you,pending,winning,auto,rules:this.rules,nextRules:this.nextRules,
+      shuffleSource:this.shuffleSource,ledger:this.ledger.report(this,this.players[you]?.id),street,board,second,number,dealer,zyn,turn,price,result,pot,queued,trigger,options:this.options(you),
       players:this.players.map((p,i)=>p && ({
         name:p.name,look:p.look,pose:p.away?p.socket?.pose:undefined,
         stack:p.stack,online:p.online,bet:p.bet,folded:p.folded,action:p.action,

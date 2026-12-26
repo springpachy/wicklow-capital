@@ -1,7 +1,7 @@
 import {pokerUI,look as outfit,setProfile} from './poker.js'
 import {careerPanel} from './career.js'
 import {sessionBook} from './book.js'
-import {chips,BUY_IN,money,validAmount} from './stakes.js'
+import {chips,BUY_IN,money,validAmount,defaults,blinds,gameLabel,validRules} from './stakes.js'
 import * as T from 'three'
 import {scene} from './model.js'
 import {walker,stick,press as pressKey,halt,start as startWalk,step,roomAt} from './walk.js'
@@ -789,7 +789,7 @@ function playKey(e){
     const way={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[code]
     if(way){
       disarm()
-      $('amount').value=+$('amount').value+way*20*(e.shiftKey?5:1)
+      $('amount').value=+$('amount').value+way*state.rules.big*(e.shiftKey?5:1)
       $('amount').oninput()
       return true
     }
@@ -1251,6 +1251,10 @@ function controls(g){
         button.widest='Next hand · 8s'
         action('Pause',()=>send('pause'))
       }else if(g.room && g.number)status+='\nDealing is paused'
+      if(g.room && g.ledger.viewer===0 && g.rules.mode!=='rotation'){
+        const plo=g.rules.mode==='plo'
+        action(plo?'Switch to Hold’em':'Switch to PLO',()=>send('rules',{rules:{...g.rules,mode:plo?'holdem':'plo'}}))
+      }
     }
   }else if(g.you!==g.turn){
     status+=g.players[g.turn].name+' to act'
@@ -1372,6 +1376,11 @@ function show(g){
   if(!roaming && state && state.room===g.room && state.you!==g.you && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     glide={from:seatAngle(),start:performance.now()}
   }
+  if(g.room && state?.room===g.room){
+    const prev=state.nextRules||state.rules,next=g.nextRules||g.rules
+    if(prev.mode!==next.mode || prev.small!==next.small || prev.big!==next.big)
+      notice('Next deal · '+describeRules(next))
+  }
   state=g
   showEffects(g)
   if(closeView)setFov()
@@ -1392,9 +1401,11 @@ function show(g){
   markers(g,g.you,$('who'))
   $('stack').textContent=pretty(me.stack)
 
-  $('stakes').textContent=g.trigger?'PLO · 50¢ ante':'10¢ / 20¢ blinds'
-  $('boardReadout').textContent=g.trigger?'Double-board PLO · '+g.trigger:
-    g.queued?'Suited flop · PLO bomb pot next':''
+  const playingPLO=inHand(g)?g.trigger:g.rules.mode==='plo'
+  $('stakes').textContent=playingPLO?'PLO · 50¢ ante':blinds(g.rules)
+  $('boardReadout').textContent=g.nextRules?'Next deal · '+describeRules(g.nextRules):
+    inHand(g) && g.trigger?'Double-board PLO · '+g.trigger:
+    g.queued?'Suited flop · PLO bomb pot next':!inHand(g) && g.rules.mode!=='rotation'?'Next deal · '+gameLabel(g.rules):''
   $('mode').textContent=g.room?'Private table':'Practice'
   $('moving').hidden=me.moving===undefined
   if($('seatMap').open)seatPlan()
@@ -1438,10 +1449,55 @@ function show(g){
 }
 
 const dialog=$('dialog')
+const describeRules=r=>r.mode==='plo'?'Double-board PLO · 50¢ ante':blinds(r)+' · '+gameLabel(r)
+const small=$('smallBlind'),big=$('bigBlind')
+let manual=false,chosen='holdem'
+function readRules(){
+  return {small:Math.round(small.valueAsNumber*100),big:Math.round(big.valueAsNumber*100),mode:manual?chosen:'rotation'}
+}
+function refreshRules(){
+  const r=readRules()
+  big.setCustomValidity(r.small>r.big?'The big blind must be at least the small blind.':
+    big.value && small.value && !validRules(r)?'Enter positive amounts in dollars and cents.':'')
+  for(const b of document.querySelectorAll('[data-small]'))
+    b.setAttribute('aria-pressed',+b.dataset.small===r.small && r.big===2*r.small)
+  for(const b of document.querySelectorAll('[data-mode]'))
+    b.setAttribute('aria-pressed',manual===(b.dataset.mode==='manual'))
+  for(const b of document.querySelectorAll('[data-game]'))
+    b.setAttribute('aria-pressed',chosen===b.dataset.game)
+  $('manualChoice').hidden=!manual
+  $('ruleHint').textContent=manual?
+    'Stay on the selected game until you switch. PLO costs 50¢ each. ZYN and suited flops are off.':
+    'Play Hold’em. A suited flop or the dealer reaching ZYN triggers a double-board PLO bomb pot for 50¢ each.'
+}
+function setBlinds(s,b){
+  small.value=(s/100).toFixed(2)
+  big.value=(b/100).toFixed(2)
+  refreshRules()
+}
+small.oninput=big.oninput=refreshRules
+$('tableRules').onclick=e=>{
+  const {small:s,mode,game}=e.target.dataset
+  if(s)setBlinds(+s,2*s)
+  if(mode)manual=mode==='manual'
+  if(game)chosen=game
+  refreshRules()
+}
+$('editRules').onclick=()=>modal('Game settings','Changes start with the next deal. Everyone at the table will see them.','Save for next deal',()=>{
+  send('rules',{rules:readRules()})
+  dialog.close()
+},{rules:state.nextRules||state.rules})
 function modal(title,desc,primary,submit,opts={}){
   halt()
   freeMouse()
   const menu=title==='Table menu'
+  $('editRules').hidden=!menu || !state?.room || state.ledger.viewer!==0 || !!state.ledger.closed
+  $('tableRules').hidden=$('tableRules').disabled=!opts.rules
+  if(opts.rules){
+    manual=opts.rules.mode!=='rotation'
+    chosen=manual?opts.rules.mode:'holdem'
+    setBlinds(opts.rules.small,opts.rules.big)
+  }
   $('shuffleInfo').hidden=!menu
   $('shuffleInfo').open=false
   $('corner').hidden=!menu || roaming
@@ -1513,7 +1569,7 @@ function invite(){
       catch{$('link').select();$('primary').textContent='Select and copy link'}
     },{share:true})
   }else{
-    modal('Start a private table','Invite up to seven friends. Each player chooses their own buy-in. Blinds are 10¢ / 20¢.','Create table',()=>send('create',{name,token,buyIn}),{name:true,buy:true})
+    modal('Start a private table','Invite up to seven friends. Everyone chooses their own buy-in.','Create table',()=>send('create',{name,token,buyIn,rules:readRules()}),{name:true,buy:true,rules:defaults})
   }
 }
 $('invite').onclick=invite
@@ -1526,7 +1582,8 @@ function freshPractice(bomb){
   modal(bomb?'Practice PLO':'Practice Hold’em',bomb?'Four hole cards, two boards and two pinks per player. Use exactly two hole cards on each board.':'Play against '+(3+npcs.length)+' computer players at 10¢ / 20¢.', 'Start practice',()=>{setRoaming(false);practice(bomb,npcs)},{buy:true})
 }
 $('bombPractice').onclick=()=>freshPractice(true)
-$('settings').onclick=()=>modal('Table menu','10¢ / 20¢ Hold’em. A same-suit flop schedules a bomb pot. When the dealer reaches ZYN, play double-board PLO for two pinks each, then move ZYN one seat backward. Use two hole cards and three board cards.',roaming?state?'Return to seat':'Take a seat':'',()=>{
+$('settings').onclick=()=>modal('Table menu',describeRules(state?.nextRules||state?.rules||defaults)+
+  ((state?.nextRules||state?.rules||defaults).mode==='rotation'?'. Suited flops and ZYN trigger double-board PLO for 50¢ each.':'. The host chooses the game.'),roaming?state?'Return to seat':'Take a seat':'',()=>{
   dialog.close()
   sitDown()
 },{other:room?'Leave for practice':'New practice hand',run:()=>freshPractice(false)})
@@ -1571,8 +1628,9 @@ $('seatClose').onclick=()=>$('seatMap').close()
 $('stay').onclick=()=>send('seat',{to:state.you})
 function joinTable(){
   halt()
+  send('tableInfo',{room})
   const savedSeat=localStorage.getItem(seatKey(room))
-  modal('Take a seat','Choose your play stack. Blinds are 10¢ / 20¢ and bomb pots cost 50¢ each.','Join table',()=>send('join',{room,name,token,buyIn}),{
+  modal('Take a seat','Choose your play stack.','Join table',()=>send('join',{room,name,token,buyIn}),{
     name:true,buy:true,tour:!touring,other:savedSeat?'Resume last seat':'',
     run:()=>{token=savedSeat;send('join',{room,name,token,buyIn,resume:true})}
   })
@@ -1597,6 +1655,10 @@ function connect(){
   }
   socket.onmessage=e=>{
     const g=JSON.parse(e.data)
+    if(g.tableInfo){
+      if(g.room===room && $('title').textContent==='Take a seat')$('desc').textContent=describeRules(g.tableInfo)
+      return
+    }
     if(g.sessionStats){ledger.stats(g.sessionStats);return}
     if(g.type==='emote'){ledger.refreshStats();showEmote(g)}
     if(['look','pose','emote'].includes(g.type)){poker.message(g);return}

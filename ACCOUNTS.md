@@ -4,6 +4,8 @@ Open **Career** in the game header. Guests can keep playing without a Google acc
 
 ## Set up Supabase
 
+For an existing project, run only [the blinds migration](supabase/migrations/202612250001_blinds.sql) in the SQL editor before the first custom-stakes game. For a new project, run it after step 1 below. Older results without a recorded blind use 20¢. Until the migration runs, career stats show Hold’em dollars per 100 hands. Gameplay and session exports work either way.
+
 1. Create a dedicated project. Open its SQL editor and run [the migration](supabase/migrations/202612230001_career.sql) once. It creates three tables and two functions. The app uses a server-only secret key. Anonymous and authenticated browser clients have no direct access to the tables or functions.
 2. In **Authentication → URL Configuration**, allow the exact redirect `http://127.0.0.1:3000/auth/callback` and your production equivalent, for example `https://wicklow-capital.onrender.com/auth/callback`. Set Site URL to the canonical game origin.
 3. In **Authentication → Providers → Google**, copy the Supabase callback address. In [Google Auth Platform](https://console.cloud.google.com/auth/clients) create a web application client. Use the Supabase callback `https://<project-ref>.supabase.co/auth/v1/callback` as the Google authorized redirect URI. Allow the intended users if the Google application is in Testing. Enable Google in Supabase, enter the Google client ID and client secret there and save. See the [provider guide](https://supabase.com/docs/guides/auth/social-login/auth-google).
@@ -19,7 +21,7 @@ Render supplies settings directly to the process. A missing local `.env` file is
 
 - Each private room is a session. A signed-in player's results start with their next deal. A guest can play against a signed-in player, but the guest has no career entry. Practice and any hand dealt to a bot or NPC are excluded. Joining a table mid-hand and rebuying never count as wins or losses.
 - Net uses the server's per-hand stack change in integer cents of play money. The chart shows cumulative net by session, including completed hands in open rooms. Point to a session or use the arrow keys on the chart. The ledger remains the source for settlement. Its totals can differ if the room includes untracked hands.
-- Hold’em VPIP and PFR divide voluntary preflop entries and preflop raises by Hold’em hands. The 3-bet rate divides re-raises by opportunities to re-raise after exactly one preflop raise. BB/100 uses the 20¢ big blind. Aggression is postflop bets and raises divided by calls across both games.
+- Hold’em VPIP and PFR divide voluntary preflop entries and preflop raises by Hold’em hands. The 3-bet rate divides re-raises by opportunities to re-raise after exactly one preflop raise. BB/100 divides each Hold’em result by that hand’s big blind before averaging over 100 hands. Aggression is postflop bets and raises divided by calls across both games.
 - Showdown wins include any share won, including a tie or side pot. PLO scoops require winning both boards outright at showdown. Heads-up results use the sign of net change when exactly two players were dealt in.
 - Friends are signed-in accounts you have shared a qualifying hand with. They can see your poker name, all-time net and hand count. Only your own session history and detailed stats appear on your screen. Names are display labels and may repeat across tables.
 

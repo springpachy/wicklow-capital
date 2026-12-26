@@ -2,6 +2,14 @@
 export const BUY_IN = 2000
 export const SMALL = 10
 export const BIG = 20
+export const defaults = Object.freeze({small:SMALL,big:BIG,mode:'rotation'})
+export function validRules(r){
+  return validAmount(r?.small) && validAmount(r.big) && r.small<=r.big &&
+    ['rotation','holdem','plo'].includes(r.mode)
+}
+const stake=n=>n<100?n+'¢':money(n)
+export const blinds=r=>stake(r.small)+' / '+stake(r.big)+' blinds'
+export const gameLabel=r=>r.mode==='rotation'?'ZYN rotation':r.mode==='plo'?'Double-board PLO':'Hold’em'
 export const chips = [
   {name:'Cream', value:10, color:'#f5dfb5', label:'10¢'},
   {name:'Pink', value:25, color:'#ee72a0', label:'25¢'},

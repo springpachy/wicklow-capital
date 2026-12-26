@@ -32,6 +32,8 @@ test('Rust showdown ordering agrees with pokersolver on seeded Hold’em and Oma
 
 test('known locked hands, ties and PLO scoops from one shared deck',()=>{
   function estimate(cards,a,b=[]){
+    const opponents=[['2c','3c','4c','5c'],['6c','7c','8c','9c'],['Tc','Jc','Qc','Kc']]
+    opponents.forEach((h,i)=>wasm.opponent(i,pack(h.slice(0,cards.length))))
     assert.ok(wasm.simulate(pack(cards),pack(a),pack(b),cards.length,a.length,4,500,1024))
     return Array.from({length:6},(_,i)=>wasm.probability(i))
   }
@@ -39,6 +41,17 @@ test('known locked hands, ties and PLO scoops from one shared deck',()=>{
   assert.deepEqual(estimate(['2s','3s'],['Ah','Kh','Qh','Jh','Th']),[0,0,1,0,.25,0])
   assert.deepEqual(estimate(['As','Ks','Ah','Kh'],['Qs','Js','Ts'],['Qh','Jh','Th']),[1,1,0,0,1,1])
   assert.equal(wasm.simulate(pack(['As','Ks']),pack(['As','2s','3s']),0,2,3,4,10,100),0)
+})
+test('all-in odds exclude known blockers and enumerate the last card exactly',()=>{
+  const board=pack(['2s','3d','8c','9h'])
+  wasm.opponent(0,pack(['Ah','Ad']))
+  assert.ok(wasm.simulate(pack(['Ks','Kc']),board,0,2,4,2,1,7))
+  assert.equal(wasm.probability(0),2/44)
+  wasm.opponent(0,pack(['Ks','Ad']))
+  assert.equal(wasm.simulate(pack(['Ks','Kc']),board,0,2,4,2,10,7),0)
+  wasm.opponent(0,pack(['Ah','Ad']))
+  assert.ok(wasm.simulate(pack(['Ks','Kc']),0,0,2,0,2,5000,7))
+  assert.ok(wasm.probability(0)>.12 && wasm.probability(0)<.25)
 })
 test('pot fractions include the call, and oversized inputs cannot wrap into a legal raise',()=>{
   const g=new Game()

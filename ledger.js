@@ -33,7 +33,7 @@ export class Ledger {
       row.balance=p.stack
       changes.push({id:p.id,delta})
     }
-    this.hands.push({number:game.number,mode,changes})
+    this.hands.push({number:game.number,mode,big:game.rules.big,small:game.rules.small,changes})
   }
 
   report(game,viewer){

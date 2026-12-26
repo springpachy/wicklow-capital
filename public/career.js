@@ -1,5 +1,3 @@
-import {BIG} from './stakes.js'
-
 const $=id=>document.getElementById(id)
 function el(tag,text,cls){
   const node=document.createElement(tag)
@@ -17,7 +15,11 @@ export function summarize(sessions){
   for(const key of ['net','hands','holdem','plo','holdem_hands','vpip','pfr','raises','chances','aggressive','calls','showdowns','wins','scoops']){
     t[key]=sessions.reduce((sum,s)=>sum+s[key],0)
   }
-  t.bb=t.holdem_hands?(100*t.holdem/BIG/t.holdem_hands).toFixed(1):'—'
+  // Older databases only return dollar totals. Don't assume a fixed blind.
+  if(sessions.every(s=>Number.isFinite(s.holdem_bb))){
+    const bb=sessions.reduce((sum,s)=>sum+s.holdem_bb,0)
+    t.bb=t.holdem_hands?(100*bb/t.holdem_hands).toFixed(1):'—'
+  }
   t.profitable=percent(sessions.filter(s=>s.net>0).length,sessions.length)
   for(const s of sessions){
     t.high=Math.max(t.high,s.net)
@@ -128,7 +130,8 @@ function dashboard(container,{sessions,board}){
     Overview(){
       const pnl=(label,value)=>[label,amount(value),null,color(value)]
       page.append(metrics([
-        pnl('Hold’em',t.holdem),pnl('Double-board PLO',t.plo),['Hold’em BB / 100',t.bb],
+        pnl('Hold’em',t.holdem),pnl('Double-board PLO',t.plo),
+        t.bb!==undefined?['Hold’em BB / 100',t.bb]:['Hold’em $ / 100',t.holdem_hands?amount(Math.round(t.holdem*100/t.holdem_hands)):'—'],
         pnl('Biggest win',t.high),pnl('Biggest loss',t.low),['Profitable sessions',t.profitable]
       ]))
     },

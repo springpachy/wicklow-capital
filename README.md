@@ -4,7 +4,15 @@ First-person Texas Hold’em and double-board pot-limit Omaha for two to eight f
 
 [Play Wicklow Capital on Render](https://wicklow-capital.onrender.com/)
 
-Choose **Invite friends** to start a private table. Share the generated room link with your group. The homepage opens practice mode.
+Choose **Invite friends** to start a private table. Pick the blinds and PLO mode, then share the room link. The homepage opens practice mode.
+
+## Table rules
+
+The host can choose a blind preset or enter the small and big blinds in dollars and cents. During a session, open **Table menu → Change blinds & PLO**. Everyone can see changes scheduled for the next deal. The current hand keeps its original stakes.
+
+- **ZYN rotation** is the default. The dealer meeting ZYN or a same-suit Hold’em flop triggers a double-board PLO bomb pot.
+- **Host toggle** keeps the selected game until the host switches. Between hands, use **Switch to PLO** or **Switch to Hold’em** beside the deal button. Automatic PLO triggers are off. Use **Pause** to stop the deal countdown if you need more time.
+- PLO keeps the 50¢ ante. The configured big blind sets the minimum opening bet. The session CSV uses each hand’s stakes to calculate Hold’em BB/100. For lifetime BB/100, apply the [blinds migration](supabase/migrations/202612250001_blinds.sql) before playing at custom stakes.
 
 See [project progress](PROGRESS.md) for the current features, verification and limitations.
 
@@ -27,7 +35,7 @@ Use Node 22.9 or newer. From this folder, run `npm ci` and then `npm start`. Ope
 - To change places, press C and tap an open seat. On a phone, open the table menu and choose **Switch seat**. Between hands you move at once. During a hand the seat is reserved and you move at the next deal, unless you cancel. The dealer button and ZYN stay behind, so a move can bring a blind sooner or skip one.
 - Each player chooses a play-money buy-in in dollars and cents. The default is $20. A player with an empty stack can choose **Buy back in** or sit out. Bots refill automatically.
 - Private tables deal the next hand by themselves, 8 seconds after a showdown or 4½ after everyone folds. Anyone can choose **Next hand** to skip the wait or **Pause** to stop dealing until someone deals again. **Sit out next hand** in the table menu keeps your seat and chips until you choose **I’m back**. Practice waits for you to deal.
-- Blinds stay at 10¢ / 20¢. The cream chips are worth 10¢, pink 25¢, blue $1 and purple $5. Stack totals include leftover cents and the display caps each physical pile at 20 chips. Raise amounts are totals for the current round.
+- Blinds default to 10¢ / 20¢. The cream chips are worth 10¢, pink 25¢, blue $1 and purple $5. Stack totals include leftover cents and the display caps each physical pile at 20 chips. Raise amounts are totals for the current round.
 - Refresh the original tab to reconnect. After closing the tab, reopen the invite in the same browser profile and choose **Resume last seat**. A disconnected player checks or folds after 15 seconds on their turn when other players remain connected. Reconnecting in time restores what was left of the turn, or 10 seconds if that is more.
 
 ## Room effects
@@ -59,7 +67,7 @@ Your cards sit face up on your own rail. Other players see their backs until a s
 | P | Preview your avatar and save its face, hair, clothes and extras on this device. **Surprise me** picks a random look. |
 | T | Send one of eleven animated table reactions. |
 | B | Switch between your seat and table view, which shows the cards and chips from above without the avatars. Emotes appear beside names. |
-| O | In practice, view the odds breakdown from the flop onward while your hand is live. |
+| O | View the odds breakdown while the board runs out after an all-in. |
 | H | Use a time extension on your turn at a private table. |
 
 Press the same key again to close whatever it opened. This also works for the table menu (M), the seat map (C) and Effects (G).
@@ -78,11 +86,11 @@ At a private table each turn lasts 30 seconds, with a chime when 10 are left. Ev
 
 ### Estimated odds
 
-Odds appear in practice only.
+In practice and private rooms, odds appear only when an all-in has ended betting and there are still cards to come. Every player in the showdown can see their own odds, including someone who covered a shorter stack. Folded players and spectators see no estimate. Side betting must finish first.
 
-The browser runs 5,000 simulated deals each time the visible boards or number of active opponents changes. Hold’em shows the chance of an outright win. Double-board Omaha shows expected pot share, with a breakdown for winning each board, tying and scooping both. Every simulation deals unseen cards without replacement, using the same opponent hands on both boards. Each Omaha hand must use exactly two of its own cards and three community cards.
+Hold’em shows the chance of an outright win. Double-board Omaha shows expected pot share, with a breakdown for winning each board, tying and scooping both. Each Omaha hand must use exactly two of its own cards and three community cards.
 
-These are estimates against random opponents who all reach showdown. The calculation skips harmful NPC effects, betting ranges, fold probability, side pots and odd cents. It uses only your hand, the public boards and the number of live hands. It has no access to the actual deck or other private cards.
+The browser uses the exposed hands and public boards. With one or two cards left it checks every possible runout. With more cards left it samples 5,000 runouts without replacement across boards. It cannot see the deck or folded cards. Estimates exclude NPC card manipulation, side pots and odd cents.
 
 ### Rust engine
 
@@ -155,7 +163,7 @@ Private tables save to the server's ignored `.sessions/` directory and, when con
 
 ## House rules
 
-- A Hold’em flop with all three cards of one suit queues a fresh double-board PLO bomb pot for the next deal. Finish the current hand first.
+- In ZYN rotation, a Hold’em flop with all three cards of one suit queues a fresh double-board PLO bomb pot for the next deal. Finish the current hand first.
 - The green ZYN marker starts one occupied seat counterclockwise from the first dealer. When the dealer reaches it, that deal is a bomb pot. After the hand the marker moves one occupied seat counterclockwise. A suited-flop trigger alone leaves the marker in place. If both triggers coincide, play a single bomb pot. With only two players the two buttons meet on every subsequent deal.
 - Each player antes two pink chips (50¢) or their remaining stack if short. Everyone gets four cards. Both flops are dealt before betting begins. The **Pot** button sets the largest legal pot-limit bet or raise.
 - Use exactly two hole cards and three community cards per board. Each pot is split between A and B, with any odd cent going to A. Tied winners split their share clockwise from the dealer.

@@ -1,5 +1,6 @@
 import {evaluate} from './rules.js'
 import {reactions} from './public/social.js'
+import {BIG} from './public/stakes.js'
 
 // All session counters use the ledger's stable player ID, never a reusable seat.
 // Keep only counts, not the cards or a log of individual decisions.
@@ -84,13 +85,16 @@ function describe(g,r,money){
 // inflate the streak, high-water mark or recovery from a low point.
 export function sessionReport(g){
   const {accounts,hands,opened,closed}=g.ledger
-  const stats=accounts.map(()=>({hands:0,holdemHands:0,ploHands:0,positive:0,
+  const stats=accounts.map(()=>({hands:0,holdemHands:0,holdemBB:0,ploHands:0,positive:0,
     streak:0,best:0,worst:0,comeback:0,run:0,netSoFar:0,low:0}))
   for(const h of hands)for(const {id,delta} of h.changes){
     const s=stats[id]
     s.hands++
     if(h.mode==='plo')s.ploHands++
-    else s.holdemHands++
+    else{
+      s.holdemHands++
+      s.holdemBB+=delta/(h.big??BIG)
+    }
     if(delta>0)s.positive++
     s.run=delta>0?s.run+1:0
     s.streak=Math.max(s.streak,s.run)

@@ -1,4 +1,5 @@
 import {cast,portrait} from './avatars.js'
+import {allInCards} from './pack.js'
 import {tones,colors,hairColors,options,reactions,validLook,fullLook} from './social.js'
 
 const $=id=>document.getElementById(id)
@@ -169,27 +170,25 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
 
   let last='',job=0,worker
   function odds(g){
-    const me=g.players[g.you]
-    const players=g.players.filter(p=>p?.cards.length && !p.folded).length
-    // Private tables play without help. Practice shows the odds.
-    const live=!g.room && g.turn>=0 && g.board.length>=3 && !me.folded && me.cards.length && players>=2
-    $('odds').hidden=!live
-    if(!live){
+    const data=allInCards(g)
+    $('odds').hidden=!data
+    if(!data){
       if(stats.open)stats.close()
       if(last)job++
+      $('oddsNow').textContent=''
+      $('oddsRows').replaceChildren()
+      $('oddsText').textContent=''
       last=''
       return
     }
     $('oddsEffects').hidden=!g.players.some(p=>p?.npc==='sathvik' || p?.npc==='aarush')
-    // Never send opponent cards, room state, tokens or the remaining deck.
-    const data={cards:me.cards,board:g.board,second:g.second,players}
     const key=JSON.stringify([g.room,g.number,data])
     if(last===key)return
     last=key
     const id=++job
     const plo=!!g.trigger
     $('oddsNow').textContent=plo?'Equity …':'Win …'
-    $('oddsText').textContent='Sampling possible hands…'
+    $('oddsText').textContent='Checking possible boards…'
     $('oddsRows').replaceChildren()
     function failed(){
       if(job!==id)return
@@ -216,8 +215,8 @@ export function pokerUI({send,draw,freeMouse,takeMouse,getState,focus}){
           row.append(name,amount)
           $('oddsRows').append(row)
         }
-        const opponents=players-1
-        $('oddsText').textContent=result.trials.toLocaleString()+' simulated deals against '+opponents+' random '+(opponents===1?'hand':'hands')+'. Expected share includes ties'+(plo?' and gives each board half the pot':'')+'. Assumes everyone reaches showdown. Ignores betting ranges and side pots.'
+        const method=result.exact?'All possible boards':result.trials.toLocaleString()+' simulated boards'
+        $('oddsText').textContent=method+' against the hands shown. Expected share includes ties'+(plo?' and gives each board half the pot':'')+'. Side pots are excluded.'
       }
       worker.postMessage({id,...data})
     }catch{failed()}

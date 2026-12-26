@@ -125,6 +125,7 @@ async function join(ws,msg) {
   else if (msg.type==='create') {
     g = new Game()
     g.code = randomBytes(12).toString('hex')
+    if(msg.rules!==undefined && !g.setRules(0,msg.rules))return send(ws,{error:'Invalid table rules.'})
     rooms.set(g.code,g)
   } else {
     g=rooms.get(msg.room)
@@ -198,6 +199,15 @@ wss.on('connection',(ws,req)=>{
     try { msg = JSON.parse(data) } catch { return }
     if (!msg || typeof msg!=='object') return
     if(ws.joining || ws.readyState!==WebSocket.OPEN)return
+    if(msg.type==='tableInfo' && !ws.game && !ws.previewed && typeof msg.room==='string'){
+      ws.previewed=true
+      const preview=g=>{
+        if(g && !expired(g) && !g.ledger.closed)send(ws,{tableInfo:g.nextRules||g.rules,room:g.code})
+      }
+      if(rooms.has(msg.room))preview(rooms.get(msg.room))
+      else storage.load(msg.room).then(preview).catch(()=>{})
+      return
+    }
     if(['practice','create','join'].includes(msg.type)){
       ws.joining=true
       return join(ws,msg).catch(()=>send(ws,{error:'Cannot load this table right now. Try again shortly.'}))
@@ -212,6 +222,11 @@ wss.on('connection',(ws,req)=>{
       return
     }
     const actor=g.players[ws.seat].id
+    if(msg.type==='rules'){
+      if(g.setRules(actor,msg.rules))update(g)
+      else send(ws,{notice:'Only the host can set valid rules for an open table.'})
+      return
+    }
     if(msg.type==='sessionStats'){
       send(ws,{sessionStats:sessionReport(g)})
       return
